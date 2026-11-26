@@ -146,8 +146,8 @@ the figure, or the tombstone.
   settle) while its ground shadow shrinks and fades under it, and blinks (closed eyes for about
   130ms every 3.4s). A sick pet shivers and a fading one barely breathes. A tap's reaction plays on
   top. Reduced motion stills all of it.
-- Prototype, web only: a healthy Baby pig draws as a live 3D figure instead
-  (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js). It is modeled on a
+- Prototype, web only: a healthy Baby or Juvenile pig draws as a live 3D figure instead
+  (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js). The Baby is modeled on a
   soft clay toy: a big round head with full cheeks, wider than it is tall and domed on top, on a
   chubby round body nearly as wide as the head, widest at the hips and narrowing a little toward
   the neck (each an egg-like form,
@@ -173,7 +173,7 @@ the figure, or the tombstone.
   soles inside a pink rim (each sole is painted on the leg's own surface, so a hand resting close
   by never bites into its color); wide-set glossy dark-brown eyes with a lighter brown rim and one highlight, level with the
   top of a short, round coral snout with deep nostrils; a thin smile; and soft blush. The
-  proportions (`SHAPE` in `pigShape.ts`) were fitted to a photo of the reference toy by matching
+  proportions (`BABY` in `pigShape.ts`) were fitted to a photo of the reference toy by matching
   its outline (about 94% overlap; most of the rest is the photo's floor shadow and a pixel of edge
   all round). The shape is one signed distance field (`pet3d/pigShape.ts`) whose parts melt into
   each other with narrow creases (neck, arms, and legs), meshed
@@ -214,7 +214,14 @@ the figure, or the tombstone.
   (breathing, a wandering head, swaying ears with an occasional flick, a nose twitch, a blink). A
   tap's reaction plays inside the scene from the same `PET_REACTION_MOTION` keys: the body hops
   and tilts while the legs lift and the arms flap (and paddle in a dance), the ears trail, the snout squishes on
-  landing, and a happy tap opens the mouth and squints the eyes. The canvas itself never moves. `PetModel`
+  landing, and a happy tap opens the mouth and squints the eyes. The canvas itself never moves.
+  The Juvenile is the same toy a little older (`JUVENILE` in `pigShape.ts`, after the SVG
+  template's proportions; there is no reference photo for it): it stands on two chubby legs, each
+  foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
+  slimmer and shallower, with its hands resting lower on the tummy. Its head is the Baby's at 92%
+  (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
+  shrink with it), and the camera stands a little further back so the taller figure fits. Each
+  stage meshes once per page, the first time it shows. `PetModel`
   picks the 3D or SVG figure for both the pet page and the pet pop-up, so the look never switches
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a

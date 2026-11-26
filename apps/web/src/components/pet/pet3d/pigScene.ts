@@ -2,13 +2,13 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { onSurface, PIG_BONES, PIG_FACE, pigMesh } from "./pigShape";
+import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
-// PROTOTYPE: the Baby pig as a real 3D figure, modeled on a soft clay toy (the shape is in
-// pigShape.ts): one seamless, smoothly blended body in matte pastel peach with a soft velvet sheen,
-// a deeper snout with deep nostrils, rose-brown split hooves and round soles, wide-set glossy brown
-// eyes with one highlight, a thin smile, and soft blush, lit like a bright white studio product
-// shot. The other species, stages, and health looks still draw the SVG figure (PetFigure.tsx)
+// PROTOTYPE: the Baby and Juvenile pig as a real 3D figure, modeled on a soft clay toy (the
+// shapes are in pigShape.ts): one seamless, smoothly blended body in matte pastel peach with a soft
+// velvet sheen, a deeper snout with deep nostrils, rose-brown split hooves, round soles or trotters,
+// wide-set glossy brown eyes with one highlight, a thin smile, and soft blush, lit like a bright
+// white studio product shot. The other species, stages, and health looks still draw the SVG figure (PetFigure.tsx)
 // until this is approved and rolled out.
 
 interface Palette {
@@ -153,8 +153,8 @@ function softSkin(o: Palette) {
   return material;
 }
 
-/** A soft round shadow texture for the floor under the pet. */
-function contactShadow() {
+/** A soft round shadow on the floor under the pet, `width` by `depth`, `z` forward. */
+function contactShadow([width, depth, z]: readonly [number, number, number]) {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -169,11 +169,11 @@ function contactShadow() {
   // Read as sRGB; as linear data the dark shadow brightens into a pink haze on the white card.
   texture.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 1.9),
+    new THREE.PlaneGeometry(width, depth),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
   );
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(0, 0.002, 0.25);
+  mesh.position.set(0, 0.002, z);
   return mesh;
 }
 
@@ -187,13 +187,15 @@ function facing(object: THREE.Object3D, normal: readonly [number, number, number
 
 /**
  * An eye: a glossy dark-brown bead with a lighter brown rim, set into the face along its surface
- * normal, with one bright highlight to the upper right. Its group scales on y to blink.
+ * normal, with one bright highlight to the upper right, sized with the head. Its group scales on y
+ * to blink.
  */
-function eye(side: number, head: THREE.Object3D, headAt: THREE.Vector3) {
-  const { point, normal } = onSurface(side * PIG_FACE.eye.x, PIG_FACE.eye.y);
+function eye(side: number, model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
+  const { face } = model;
+  const { point, normal } = model.onSurface(side * face.eye.x, face.eye.y);
   const group = new THREE.Group();
   group.position.set(point[0], point[1], point[2]).sub(headAt);
-  group.position.addScaledVector(new THREE.Vector3(...normal), -0.03);
+  group.position.addScaledVector(new THREE.Vector3(...normal), -0.03 * face.scale);
   facing(group, normal);
   const glossy = (color: string) =>
     new THREE.MeshPhysicalMaterial({
@@ -213,30 +215,34 @@ function eye(side: number, head: THREE.Object3D, headAt: THREE.Vector3) {
   );
   spark.scale.set(0.05, 0.054, 0.02);
   spark.position.set(0.06, 0.068, 0.075);
-  group.add(iris, pupil, spark);
+  const bead = new THREE.Group();
+  bead.scale.setScalar(face.scale);
+  bead.add(iris, pupil, spark);
+  group.add(bead);
   head.add(group);
   return group;
 }
 
 /** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
-function mouth(head: THREE.Object3D, headAt: THREE.Vector3) {
-  const { y, halfWidth } = PIG_FACE.smile;
+function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
+  const { scale } = model.face;
+  const { y, halfWidth } = model.face.smile;
   const points: THREE.Vector3[] = [];
   for (let i = 0; i <= 8; i += 1) {
     const x = -halfWidth + (2 * halfWidth * i) / 8;
     const u = x / halfWidth;
-    const { point, normal } = onSurface(x, y - 0.034 * (1 - u * u));
+    const { point, normal } = model.onSurface(x, y - 0.034 * scale * (1 - u * u));
     points.push(
       new THREE.Vector3(...point).addScaledVector(new THREE.Vector3(...normal), 0.004).sub(headAt),
     );
   }
   const smile = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.012, 8, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.012 * scale, 8, false),
     new THREE.MeshStandardMaterial({ color: "#6E3029", roughness: 0.7 }),
   );
   head.add(smile);
 
-  const { point, normal } = onSurface(0, y - 0.03);
+  const { point, normal } = model.onSurface(0, y - 0.03 * scale);
   const open = new THREE.Group();
   open.position.set(point[0], point[1], point[2]).sub(headAt);
   facing(open, normal);
@@ -251,19 +257,18 @@ function mouth(head: THREE.Object3D, headAt: THREE.Vector3) {
   );
   tongue.scale.set(0.06, 0.035, 0.03);
   tongue.position.set(0, -0.03, 0.02);
-  open.add(throat, tongue);
+  const inside = new THREE.Group();
+  inside.scale.setScalar(scale);
+  inside.add(throat, tongue);
+  open.add(inside);
   open.scale.setScalar(0.001);
   head.add(open);
   return { smile, open };
 }
 
-function bone(name: string, bones: THREE.Bone[]) {
-  return bones[PIG_BONES.findIndex((b) => b.name === name)]!;
-}
-
-function buildPig(o: Palette) {
+function buildPig(model: PigModel, o: Palette) {
   const root = new THREE.Group();
-  const shape = pigMesh();
+  const shape = model.mesh();
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(shape.positions, 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(shape.normals, 3));
@@ -275,9 +280,9 @@ function buildPig(o: Palette) {
   geometry.setIndex(new THREE.BufferAttribute(shape.indices, 1));
 
   // The rig: every bone at its pivot, so turning one swings its part around the joint.
-  const bones = PIG_BONES.map(() => new THREE.Bone());
-  PIG_BONES.forEach(({ at, parent }, i) => {
-    const from = PIG_BONES[parent]?.at ?? [0, 0, 0];
+  const bones = model.bones.map(() => new THREE.Bone());
+  model.bones.forEach(({ at, parent }, i) => {
+    const from = model.bones[parent]?.at ?? [0, 0, 0];
     bones[i]!.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
     if (parent >= 0) bones[parent]!.add(bones[i]!);
   });
@@ -291,29 +296,26 @@ function buildPig(o: Palette) {
   skin.updateMatrixWorld(true);
   skin.bind(new THREE.Skeleton(bones));
   root.add(skin);
+  const bone = (name: string) => bones[model.bones.findIndex((b) => b.name === name)]!;
 
-  const head = bone("head", bones);
-  const headAt = new THREE.Vector3(...PIG_BONES[2]!.at);
-  const eyes = [eye(-1, head, headAt), eye(1, head, headAt)];
-  const { smile, open } = mouth(head, headAt);
+  const head = bone("head");
+  const headAt = new THREE.Vector3(...model.bones[2]!.at);
+  const eyes = [eye(-1, model, head, headAt), eye(1, model, head, headAt)];
+  const { smile, open } = mouth(model, head, headAt);
 
   return {
     root,
-    body: bone("body", bones),
+    body: bone("body"),
     head,
-    ears: [bone("earL", bones), bone("earR", bones)],
-    snout: bone("snout", bones),
-    arms: [bone("armL", bones), bone("armR", bones)],
-    legs: [bone("legL", bones), bone("legR", bones)],
+    ears: [bone("earL"), bone("earR")],
+    snout: bone("snout"),
+    arms: [bone("armL"), bone("armR")],
+    legs: [bone("legL"), bone("legR")],
     eyes,
     smile,
     open,
   };
 }
-
-// Where the head and snout bones rest; the idle breath and twitch move them around these.
-const HEAD_Y = PIG_BONES[2]!.at[1];
-const SNOUT_Y = PIG_BONES[5]!.at[1] - HEAD_Y;
 
 /** A running pig scene: `react` plays a tap's reaction, `dispose` frees the GPU resources. */
 export interface PigScene {
@@ -351,18 +353,24 @@ function keyed(at: number[], values: number[], p: number) {
   return values[values.length - 1]!;
 }
 
-// A reaction's hop is a fraction of the figure's height, as in the SVG figure's CSS.
+// A reaction's hop is a fraction of the figure's height (the Baby's, scaled with the view), as in
+// the SVG figure's CSS.
 const FIGURE_HEIGHT = 3;
 
 /**
- * Renders the pig into `canvas` and animates it unless `still`: an idle life (breathing, a head
- * that wanders, ears that sway and now and then flick, a nose that twitches, a blink), and each
- * tap's reaction played inside the scene so the whole body follows through.
+ * Renders the `stage` pig into `canvas` and animates it unless `still`: an idle life (breathing, a
+ * head that wanders, ears that sway and now and then flick, a nose that twitches, a blink), and
+ * each tap's reaction played inside the scene so the whole body follows through.
  */
 export function mountPigScene(
   canvas: HTMLCanvasElement,
-  { body, still }: { body: string; still: boolean },
+  { body, still, stage }: { body: string; still: boolean; stage: PigStage },
 ): PigScene {
+  const model = pigModel(stage);
+  // Where the head and snout bones rest; the idle breath and twitch move them around these.
+  const headY = model.bones[2]!.at[1];
+  const snoutY = model.bones[5]!.at[1] - headY;
+
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
@@ -377,10 +385,11 @@ export function mountPigScene(
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.15;
 
-  // Framed with headroom above the ears for the hop and the dance.
+  // Framed with headroom above the ears for the hop and the dance; a taller pig's camera stands
+  // back and up in proportion, so it fills the canvas the same way.
   const camera = new THREE.PerspectiveCamera(25, canvas.clientWidth / canvas.clientHeight, 0.1, 50);
-  camera.position.set(0, 2.0, 9.4);
-  camera.lookAt(0, 1.66, 0.2);
+  camera.position.set(0, 2.0 * model.view, 9.4 * model.view);
+  camera.lookAt(0, 1.66 * model.view, 0.2);
 
   // Bright white studio lighting like a product shot: a strong key low from the right that leaves
   // the left side in warm shade, a rim behind, a glow along the right edge, and a little bounce
@@ -422,10 +431,10 @@ export function mountPigScene(
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const shadow = contactShadow();
+  const shadow = contactShadow(model.shadow);
   scene.add(shadow);
 
-  const pet = buildPig(pigPalette(body));
+  const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
 
   // Springs for the parts that follow the body. Ears are loose and wobbly, legs a little firmer.
@@ -459,7 +468,7 @@ export function mountPigScene(
       const p = (t - reaction.start) / (motion.ms / 1000);
       if (p >= 1) reaction = null;
       else {
-        lift = -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT;
+        lift = -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view;
         tilt = (keyed(motion.at, motion.tilt, p) * Math.PI) / 180;
         squash = keyed(motion.at, motion.squash, p);
         if (reaction.kind === "happy" || reaction.kind === "combo") joy = Math.sin(Math.PI * p);
@@ -477,7 +486,7 @@ export function mountPigScene(
 
     // The head rides a touch behind the breath, wanders slowly, and nods as the body moves.
     const nod = nodSpring.step(-rise * 0.05, dt);
-    pet.head.position.y = HEAD_Y + Math.sin((t / BREATH) * Math.PI * 2 - 0.5) * 0.012;
+    pet.head.position.y = headY + Math.sin((t / BREATH) * Math.PI * 2 - 0.5) * 0.012;
     pet.head.rotation.x = Math.sin(t * 0.5) * 0.03 + nod;
     pet.head.rotation.z = Math.sin(t * 0.7) * 0.05 + Math.sin(t * 0.23) * 0.03;
     pet.head.rotation.y = Math.sin(t * 0.31) * 0.08;
@@ -514,7 +523,7 @@ export function mountPigScene(
     const twitching = t > twitchAt ? Math.sin(((t - twitchAt) / 0.45) * Math.PI * 4) : 0;
     const squish = snoutSpring.step(-rise * 0.03, dt);
     pet.snout.scale.set(1 - squish * 0.5 + twitching * 0.04, 1 + squish - twitching * 0.05, 1);
-    pet.snout.position.y = SNOUT_Y + twitching * 0.012;
+    pet.snout.position.y = snoutY + twitching * 0.012;
     pet.snout.rotation.z = twitching * 0.05;
 
     // The mouth opens into a happy smile with the joy curve.
