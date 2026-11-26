@@ -218,7 +218,13 @@ the figure, or the tombstone.
   The Juvenile is the same toy a little older (`JUVENILE` in `pigShape.ts`, after the SVG
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
-  slimmer and shallower, with its hands resting lower on the tummy. Its head is the Baby's at 92%
+  slimmer and shallower. Its arms hang at its sides, just clear of the body below the shoulder,
+  each with an elbow (a forearm bone; the skin blends from upper arm to forearm across it), and a
+  happy tap (or a dance) makes it wave hello with both hands (`waves`, Juvenile only): the elbows
+  bend the forearms up a beat ahead of the upper arms swinging out, the hands wag side to side
+  about the elbows, and the arms come back down, 1.6s in all. Past a waving arm's shoulder the skin
+  blend narrows so the arm lifts away without dragging the body's skin with it; the Baby's arms lie
+  on its belly, so they never wave. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
   shrink with it), and the camera stands a little further back so the taller figure fits. Each
   stage meshes once per page, the first time it shows. `PetModel`

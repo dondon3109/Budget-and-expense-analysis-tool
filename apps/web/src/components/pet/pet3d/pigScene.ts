@@ -310,6 +310,7 @@ function buildPig(model: PigModel, o: Palette) {
     ears: [bone("earL"), bone("earR")],
     snout: bone("snout"),
     arms: [bone("armL"), bone("armR")],
+    forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
     eyes,
     smile,
@@ -356,6 +357,16 @@ function keyed(at: number[], values: number[], p: number) {
 // A reaction's hop is a fraction of the figure's height (the Baby's, scaled with the view), as in
 // the SVG figure's CSS.
 const FIGURE_HEIGHT = 3;
+
+// How long a happy tap's wave lasts, in seconds: the hands swing up, wag, and come back down.
+const WAVE = 1.6;
+
+/**
+ * The wave's pose, in radians: how far each upper arm swings out from the side (`shoulder`), how
+ * far the elbow bends the forearm up (`elbow`), and how far the forearm swings either way about
+ * the elbow as the hand wags (`wag`), `rate` times a second.
+ */
+const WAVE_POSE = { shoulder: 0.9, elbow: 2.2, wag: 0.35, rate: 2.6 };
 
 /**
  * Renders the `stage` pig into `canvas` and animates it unless `still`: an idle life (breathing, a
@@ -447,6 +458,7 @@ export function mountPigScene(
   const BREATH = 3.6;
   const BLINK = 3.4;
   let reaction: { kind: PetReaction; start: number } | null = null;
+  let waveStart = -Infinity;
   let lastLift = 0;
   let lastTime = 0;
   // Idle moments, each scheduled a few seconds apart so the pet never loops like a machine.
@@ -511,11 +523,28 @@ export function mountPigScene(
     pet.legs.forEach((leg, i) => {
       leg.rotation.x = -tuck + (i === 0 ? paddle : -paddle) + Math.sin(t * 0.8 + i) * 0.02;
     });
-    // Arms lift off the belly while airborne and wave during a dance.
+    // Arms lift off the belly while airborne and paddle during a dance. Arms that hang free wave
+    // after a happy tap instead, like a child saying hi with both hands: the elbows bend the
+    // forearms up a beat ahead of the upper arms swinging out (and straighten a beat after them on
+    // the way down), so the hands rise beside the body rather than sweeping out level, then wag
+    // side to side about the elbows. All three are 0 outside a wave; the sine is never taken of an
+    // unbounded time, whose NaN would collapse every vertex the arm bones touch, even at zero weight.
+    const waving = t - waveStart;
+    let raised = 0;
+    let bent = 0;
+    let wag = 0;
+    if (waving < WAVE) {
+      const { smoothstep } = THREE.MathUtils;
+      raised = smoothstep(waving, 0, 0.3) * (1 - smoothstep(waving, WAVE - 0.4, WAVE));
+      bent = smoothstep(waving, 0, 0.2) * (1 - smoothstep(waving, WAVE - 0.3, WAVE));
+      wag = raised * Math.sin(Math.max(waving - 0.2, 0) * Math.PI * 2 * WAVE_POSE.rate);
+    }
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
-      arm.rotation.z = side * flap * 0.7 + side * Math.abs(paddle) * 0.6;
+      arm.rotation.z =
+        side * (flap * 0.7 + Math.abs(paddle) * 0.6 * (1 - raised) + raised * WAVE_POSE.shoulder);
       arm.rotation.x = Math.sin(t * 0.9 + i * 2) * 0.03;
+      pet.forearms[i]!.rotation.z = side * (bent * WAVE_POSE.elbow + wag * WAVE_POSE.wag);
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.
@@ -570,6 +599,7 @@ export function mountPigScene(
   return {
     react(kind) {
       reaction = { kind, start: clock.getElapsedTime() };
+      if (model.waves && (kind === "happy" || kind === "combo")) waveStart = reaction.start;
     },
     dispose,
   };

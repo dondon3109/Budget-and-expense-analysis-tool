@@ -86,8 +86,19 @@ const BABY = {
   handR: 0.15,
   handDroop: 0.12,
   // Below the shoulder, how far each arm's center line sits off the body, as a share of its radius,
-  // so the arm rests on the belly with most of its round showing instead of sinking into it.
+  // so the arm rests on the belly with most of its round showing instead of sinking into it (or,
+  // past 1, hangs just clear of it). `restOut` is how much of that push may go sideways rather
+  // than forward: a little, so an arm on the belly comes forward off it without widening the
+  // outline; all of it for an arm hanging at the side.
   armRest: 0.6,
+  restOut: 0.25,
+  // How far down the arm (0 at the shoulder, 1 at the wrist) it starts to settle onto that rest,
+  // and over how much of its length.
+  restFrom: 0.2,
+  restOver: 0.5,
+  // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
+  // away: an arm lying on the belly would drag the belly's skin up with it.
+  waves: false,
   // The hoof: a cone `hoofR` thick reaching `hoofLen` from the wrist and narrowing to `hoofPoint`
   // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
   // line, so it continues the hand to a point. Its color starts `hoofStart` past the wrist along
@@ -154,11 +165,29 @@ const JUVENILE: PigShape = {
   tummyY: 1.02,
   tummyZ: 0.5,
   tummyRy: 0.6,
+  // The arms hang at the sides, clear of the body below the shoulder, so a tap can wave them.
+  shoulderX: 0.6,
   shoulderY: 1.5,
-  elbowX: 0.95,
-  elbowY: 1.1,
-  elbowZ: 0.5,
-  wristY: 1.15,
+  shoulderZ: 0.15,
+  elbowX: 1.0,
+  elbowY: 1.12,
+  elbowZ: 0.3,
+  wristX: 0.86,
+  wristY: 0.86,
+  wristZ: 0.6,
+  armR: 0.24,
+  handR: 0.16,
+  handDroop: 0.15,
+  hoofR: 0.15,
+  hoofLen: 0.26,
+  hoofPoint: 0.4,
+  hoofDown: 0.8,
+  hoofBack: -0.25,
+  armRest: 1.3,
+  restOut: 1,
+  restFrom: 0.05,
+  restOver: 0.25,
+  waves: true,
   stands: true,
   hipX: 0.42,
   hipY: 0.55,
@@ -187,6 +216,12 @@ const ARM_R = 6;
 const LEG_L = 7;
 const LEG_R = 8;
 const PARTS = 9;
+// The forearm bones (left, right) after the part bones, so an arm can bend at the elbow.
+const FOREARM = PARTS + 1;
+// Where the elbow sits along the arm (0 at the shoulder, 1 at the wrist), and how far either
+// side of it the skin blends from the upper arm to the forearm, so a bent elbow stays round.
+const ELBOW_AT = 0.5;
+const ELBOW_BLEND = 0.12;
 
 /**
  * A flat, tapered petal from `a` to `b`: a round cone squashed along `normal` to `thickness` of its
@@ -307,6 +342,8 @@ export interface PigModel {
     blush: { x: number; y: number; radius: number };
     scale: number;
   };
+  /** Whether a tap waves the arms (only arms that hang clear of the body can). */
+  waves: boolean;
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */
   view: number;
   shadow: Vec3;
@@ -358,8 +395,8 @@ function buildModel(S: PigShape): PigModel {
 
   /**
    * `p` pushed out from the body until it is at least `gap` off its surface: along the body's
-   * normal but mostly forward (its sideways part damped, and never up), so the arm comes off the
-   * belly without widening the figure's outline or lifting into a shrug. A few Newton steps on the
+   * normal, its sideways part damped by `restOut` and never up, so an arm on the belly comes off
+   * it without widening the figure's outline or lifting into a shrug. A few Newton steps on the
    * body's distance, close to exact near the surface.
    */
   function settle(p: Vec3, gap: number): Vec3 {
@@ -373,7 +410,7 @@ function buildModel(S: PigShape): PigModel {
         torso(q[0], q[1] + h, q[2]) - torso(q[0], q[1] - h, q[2]),
         torso(q[0], q[1], q[2] + h) - torso(q[0], q[1], q[2] - h),
       ]);
-      const n = unit([g[0] * 0.25, Math.min(g[1], 0) * 0.25, g[2]]);
+      const n = unit([g[0] * S.restOut, Math.min(g[1], 0) * 0.25, g[2]]);
       // How far a step along `n` moves the point off the surface, so the step lands on `gap`.
       const rate = Math.max(dot(n, g), 0.3);
       q = [
@@ -403,7 +440,7 @@ function buildModel(S: PigShape): PigModel {
     // The shoulder stays where it is, melting into the body; the rest settles onto it.
     const settled = Array.from({ length: steps + 1 }, (_, i) => {
       const t = i / steps;
-      const rise = Math.min(Math.max((t - 0.2) / 0.5, 0), 1);
+      const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
       const gap = radius(t) * S.armRest * rise * rise * (3 - 2 * rise);
       // The hand turns down at the end, so the hoof continues the forearm instead of hanging off
       // a knuckle.
@@ -442,10 +479,29 @@ function buildModel(S: PigShape): PigModel {
     const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
     const across = unit(cross(dir, front));
     return {
+      shoulder,
+      elbow: points[Math.round(steps * ELBOW_AT)]!,
       wrist,
       forearm,
       front,
       across,
+      /** How far along the arm (0 at the shoulder, 1 at the wrist and hoof) a point lies. */
+      along(x: number, y: number, z: number) {
+        let best = Infinity;
+        let at = 0;
+        for (let i = 0; i < steps; i += 1) {
+          const a = points[i]!;
+          const ab = sub(points[i + 1]!, a);
+          const ap = sub([x, y, z], a);
+          const f = Math.min(Math.max(dot(ap, ab) / dot(ab, ab), 0), 1);
+          const gap = Math.hypot(ap[0] - ab[0] * f, ap[1] - ab[1] * f, ap[2] - ab[2] * f);
+          if (gap < best) {
+            best = gap;
+            at = (i + f) / steps;
+          }
+        }
+        return at;
+      },
       bound: bound([...points, tip], [...points.map((_, i) => radius(i / steps)), hoofR]),
       distance(x: number, y: number, z: number) {
         let d = Infinity;
@@ -659,12 +715,37 @@ function buildModel(S: PigShape): PigModel {
       partDistances(x, y, z, d);
       const nearest = Math.min(...d);
 
-      // Skin: the four nearest parts, fading out over a band so creases bend smoothly.
+      // Skin: the four nearest parts, fading out over a band so creases bend smoothly. A waving
+      // arm swings far from the body, so past its shoulder the band narrows until a vertex follows
+      // only the part it lies on: a wide band there drags the belly up with the arm and leaves the
+      // arm's underside behind.
       order.sort((a, b) => d[a]! - d[b]!);
+      let band = 0.12;
+      const nearArm = [order[0], order[1]].some((part) => part === ARM_L || part === ARM_R);
+      if (S.waves && nearArm) {
+        const shoulder = arms[x < 0 ? 0 : 1]!.shoulder;
+        band -= 0.095 * smooth(0.15, 0.35, Math.hypot(...sub([x, y, z], shoulder)));
+      }
+      // An arm's share splits between its upper arm and forearm across the elbow; the four
+      // strongest bones are kept.
+      const influences: Array<[number, number]> = [];
+      for (let i = 0; i < 4; i += 1) {
+        const part = order[i]!;
+        const w = Math.max(0, 1 - (d[part]! - nearest) / band) ** 2;
+        if (part !== ARM_L && part !== ARM_R) {
+          influences.push([part + 1, w]);
+          continue;
+        }
+        const side = part - ARM_L;
+        const fore =
+          w === 0 ? 0 : smooth(-ELBOW_BLEND, ELBOW_BLEND, arms[side]!.along(x, y, z) - ELBOW_AT);
+        influences.push([part + 1, w * (1 - fore)], [FOREARM + side, w * fore]);
+      }
+      influences.sort((a, b) => b[1] - a[1]);
       let total = 0;
       for (let i = 0; i < 4; i += 1) {
-        const w = Math.max(0, 1 - (d[order[i]!]! - nearest) / 0.12) ** 2;
-        skinIndex[v * 4 + i] = order[i]! + 1;
+        const [boneIndex, w] = influences[i]!;
+        skinIndex[v * 4 + i] = boneIndex;
         skinWeight[v * 4 + i] = w;
         total += w;
       }
@@ -795,8 +876,11 @@ function buildModel(S: PigShape): PigModel {
       { name: "armR", parent: 0, at: [S.shoulderX, S.shoulderY, S.shoulderZ] },
       { name: "legL", parent: 0, at: [-S.hipX, S.hipY, S.hipZ] },
       { name: "legR", parent: 0, at: [S.hipX, S.hipY, S.hipZ] },
+      { name: "foreL", parent: 6, at: arms[0]!.elbow },
+      { name: "foreR", parent: 7, at: arms[1]!.elbow },
     ],
     face,
+    waves: S.waves,
     view: S.view,
     shadow: S.shadow,
     mesh,
