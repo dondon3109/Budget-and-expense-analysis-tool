@@ -270,6 +270,12 @@ export function smax(a: number, b: number, k: number) {
   return -smin(-a, -b, k);
 }
 
+/** Smoothstep: 0 at `edge0`, 1 at `edge1`, easing in and out between. */
+export const smooth = (edge0: number, edge1: number, x: number) => {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
 /** An ellipsoid centered at the origin with radii `rx`, `ry`, `rz` (a close distance bound). */
 export function ellipsoid(x: number, y: number, z: number, rx: number, ry: number, rz: number) {
   // Plain square roots: Math.hypot is several times slower, and this runs millions of times.

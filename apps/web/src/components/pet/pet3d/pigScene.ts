@@ -87,7 +87,7 @@ function pigColors(regions: Float32Array, o: Palette) {
  * scattering inside soft material would. The squared term adds back more of the color's own hue
  * than of its lightness, so the shadows stay a warm, saturated pink and never go grey.
  */
-function softSkin(o: Palette) {
+function softSkin(o: Palette, dual: DualSkin | null) {
   const material = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     roughness: 0.45,
@@ -97,6 +97,7 @@ function softSkin(o: Palette) {
     sheenColor: new THREE.Color(mix(o.body, "#FFF4EE", 0.6)),
   });
   material.onBeforeCompile = (shader) => {
+    dual?.patch(shader);
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
     // one pixel, so the edge is as crisp as the eyes' however coarse the mesh is there. Where an
     // arm or a leg meets the body, an ear meets the head, and the head sits on the body, round
@@ -141,16 +142,106 @@ function softSkin(o: Palette) {
       "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
-    // way it scatters into soft material, so its edge never draws a hard line across a curve.
+    // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
+    // pig whose arms wave, the shine takes only the light that truly reaches the surface: just past
+    // an edge the wrapped light meets a shine with no falloff there, which draws a thin white line
+    // round an arm held up in front of the body or the head.
+    const wrapped = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+      "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );",
+      "float lit = saturate( ( dot( geometryNormal, directLight.direction ) + 0.12 ) / 1.12 );\n\tfloat dotNL = lit * lit;",
+    );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_physical_pars_fragment>",
-      THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-        "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );",
-        "float lit = saturate( ( dot( geometryNormal, directLight.direction ) + 0.12 ) / 1.12 );\n\tfloat dotNL = lit * lit;",
-      ),
+      dual
+        ? wrapped
+            .replace(
+              "vec3 irradiance = dotNL * directLight.color;",
+              "vec3 irradiance = dotNL * directLight.color;\n\tvec3 reaching = saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color;",
+            )
+            .replace("irradiance * BRDF_GGX(", "reaching * BRDF_GGX(")
+        : wrapped,
     );
   };
   return material;
+}
+
+/**
+ * Dual quaternion skinning, for a pig whose arms wave. Linear skinning averages the bones'
+ * matrices, which pinches a far bend thin: a waving arm's elbow knots and its armpit folds to a
+ * point. This blends each bone's turn and move as a dual quaternion instead, so a bend keeps its
+ * thickness and rounds like a soft toy's. Whatever else a bone does (the breath's stretch, the
+ * snout's squish) still blends linearly, so a vertex on one bone moves exactly as before.
+ */
+const DUAL_SKIN = /* glsl */ `
+uniform vec4 boneTurn[ DUAL_BONES ];
+uniform vec4 boneMove[ DUAL_BONES ];
+vec3 turnedBy( vec4 q, vec3 v ) { return v + 2.0 * cross( q.xyz, cross( q.xyz, v ) + q.w * v ); }
+vec3 movedBy( vec4 q, vec4 d ) { return 2.0 * ( q.w * d.xyz - d.w * q.xyz + cross( q.xyz, d.xyz ) ); }
+// What to add to linear skinning's result for the dual quaternion one; point is 0 for a direction.
+vec3 dualGap( vec3 v, float point ) {
+	ivec4 bone = ivec4( skinIndex );
+	vec4 turn = vec4( 0.0 );
+	vec4 move = vec4( 0.0 );
+	vec3 linear = vec3( 0.0 );
+	for ( int i = 0; i < 4; i ++ ) {
+		vec4 q = boneTurn[ bone[ i ] ];
+		vec4 d = boneMove[ bone[ i ] ];
+		linear += skinWeight[ i ] * ( turnedBy( q, v ) + point * movedBy( q, d ) );
+		// q and -q are the same turn: blend each on the first bone's side.
+		float w = dot( q, boneTurn[ bone.x ] ) < 0.0 ? - skinWeight[ i ] : skinWeight[ i ];
+		turn += w * q;
+		move += w * d;
+	}
+	move /= length( turn );
+	turn /= length( turn );
+	return turnedBy( turn, v ) + point * movedBy( turn, move ) - linear;
+}
+`;
+
+type DualSkin = ReturnType<typeof dualSkin>;
+
+/** The uniforms, shader patch, and per-frame update for `DUAL_SKIN` over `count` bones. */
+function dualSkin(count: number) {
+  const boneTurn = { value: Array.from({ length: count }, () => new THREE.Vector4(0, 0, 0, 1)) };
+  const boneMove = { value: Array.from({ length: count }, () => new THREE.Vector4()) };
+  const matrix = new THREE.Matrix4();
+  const turn = new THREE.Quaternion();
+  const move = new THREE.Vector3();
+  const stretch = new THREE.Vector3();
+  return {
+    patch(shader: THREE.WebGLProgramParametersWithUniforms) {
+      Object.assign(shader.uniforms, { boneTurn, boneMove });
+      shader.defines = { ...shader.defines, DUAL_BONES: count };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <skinning_pars_vertex>", `#include <skinning_pars_vertex>\n${DUAL_SKIN}`)
+        .replace(
+          "#include <skinnormal_vertex>",
+          "vec3 unskinnedNormal = objectNormal;\n#include <skinnormal_vertex>\nobjectNormal += dualGap( unskinnedNormal, 0.0 );",
+        )
+        .replace(
+          "#include <skinning_vertex>",
+          "vec3 unskinned = transformed;\n#include <skinning_vertex>\ntransformed += dualGap( unskinned, 1.0 );",
+        );
+    },
+    /** Reads each bone's turn and move since the bind, as a dual quaternion, into the uniforms. */
+    update(skin: THREE.SkinnedMesh) {
+      skin.updateMatrixWorld(true);
+      const { bones, boneInverses } = skin.skeleton;
+      bones.forEach((bone, i) => {
+        matrix.multiplyMatrices(skin.bindMatrixInverse, bone.matrixWorld);
+        matrix.multiply(boneInverses[i]!).multiply(skin.bindMatrix).decompose(move, turn, stretch);
+        const { x, y, z, w } = turn.normalize();
+        boneTurn.value[i]!.set(x, y, z, w);
+        // Half the move times the turn.
+        boneMove.value[i]!.set(
+          0.5 * (w * move.x + move.y * z - move.z * y),
+          0.5 * (w * move.y + move.z * x - move.x * z),
+          0.5 * (w * move.z + move.x * y - move.y * x),
+          -0.5 * (move.x * x + move.y * y + move.z * z),
+        );
+      });
+    },
+  };
 }
 
 /** A soft round shadow on the floor under the pet, `width` by `depth`, `z` forward. */
@@ -286,10 +377,17 @@ function buildPig(model: PigModel, o: Palette) {
     bones[i]!.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
     if (parent >= 0) bones[parent]!.add(bones[i]!);
   });
-  const skin = new THREE.SkinnedMesh(geometry, softSkin(o));
+  const dual = model.waves ? dualSkin(bones.length) : null;
+  const skin = new THREE.SkinnedMesh(geometry, softSkin(o, dual));
   // It casts the floor shadow but takes none itself: a shadow map speckles a curved surface, and
   // the crease shading (`CREASE`) already darkens the folds more softly.
   skin.castShadow = true;
+  if (dual) {
+    skin.customDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+    });
+    skin.customDepthMaterial.onBeforeCompile = (shader) => dual.patch(shader);
+  }
   // The hop and the dance carry the pig past its rest bounds; never cull it.
   skin.frustumCulled = false;
   skin.add(bones[0]!);
@@ -311,7 +409,13 @@ function buildPig(model: PigModel, o: Palette) {
     snout: bone("snout"),
     arms: [bone("armL"), bone("armR")],
     forearms: [bone("foreL"), bone("foreR")],
+    // The pieces of each arm between its elbow joints, from the shoulder out (waving stages only).
+    bends: ["L", "R"].map((side) =>
+      bones.filter((_, i) => model.bones[i]!.name.startsWith(`bend${side}`)),
+    ),
     legs: [bone("legL"), bone("legR")],
+    // Called once the bones are posed, before each frame is drawn.
+    skinned: () => dual?.update(skin),
     eyes,
     smile,
     open,
@@ -362,11 +466,81 @@ const FIGURE_HEIGHT = 3;
 const WAVE = 1.6;
 
 /**
- * The wave's pose, in radians: how far each upper arm swings out from the side (`shoulder`), how
- * far the elbow bends the forearm up (`elbow`), and how far the forearm swings either way about
- * the elbow as the hand wags (`wag`), `rate` times a second.
+ * The wave, a child's two-handed hello. Raised, each hoof faces the viewer beside the head, on a
+ * forearm standing `tilt` (radians) out from upright, far enough that the hoof stays clear of the
+ * cheek as it wags. The elbow wags it from side to side in the picture's plane by `wag` either way,
+ * `rate` times a second, and the whole arm sways with it about the shoulder by `sway`. Each of the
+ * elbow's joints turns about a point `inset` inside the bend. `bend` is how far the elbow swings
+ * the forearm up from where the raised upper arm leaves it, which sets how high the upper arm
+ * lifts. Halfway up, the upper arm has turned `lift` of the way and the forearm points up and
+ * forward along `rising`, so the hands come up in front of the body rather than out to the sides.
  */
-const WAVE_POSE = { shoulder: 0.9, elbow: 2.2, wag: 0.35, rate: 2.6 };
+const WAVE_POSE = {
+  tilt: 0.45,
+  bend: 1.2,
+  wag: 0.3,
+  sway: 0.2,
+  rate: 2.6,
+  inset: 0.2,
+  lift: 0.15,
+  rising: [0, 1, 0.8],
+} as const;
+
+/**
+ * A waving arm's poses, from where it hangs: how the upper arm turns, and which way the forearm
+ * then points in the upper arm's own frame (`dir`). Raised, the upper arm turns so the hoof faces
+ * the viewer and the forearm lies across the picture, and the elbow bends the forearm up about the
+ * hinge that turn leaves pointing at the viewer (`hinge`), so the wag swings it in the picture's
+ * plane, which is what makes it read from the front. That bends the elbow the other way from how
+ * it rests, so the arm cannot get there by bending the resting elbow further; halfway, the forearm
+ * already points up and forward.
+ */
+function waveArm(model: PigModel, i: number) {
+  const side = i === 0 ? -1 : 1;
+  const elbowName = i === 0 ? "foreL" : "foreR";
+  const elbow = new THREE.Vector3(...model.bones.find((b) => b.name === elbowName)!.at);
+  const { wrist, front } = model.hands[i]!;
+  const forearm = new THREE.Vector3(...wrist).sub(elbow).normalize();
+  const facing = new THREE.Vector3(...front).projectOnPlane(forearm).normalize();
+  // A direction in the picture's plane, `angle` up from pointing straight out to this side.
+  const across = (angle: number) => new THREE.Vector3(side * Math.cos(angle), Math.sin(angle), 0);
+  const upright = across(Math.PI / 2 - WAVE_POSE.tilt);
+  const laid = across(Math.PI / 2 - WAVE_POSE.tilt - WAVE_POSE.bend);
+  const basis = (a: THREE.Vector3, b: THREE.Vector3) =>
+    new THREE.Matrix4().makeBasis(a, b, a.clone().cross(b));
+  // The raised upper arm's turn alone leaves the forearm along `laid`, its hoof facing the viewer.
+  const raised = new THREE.Quaternion().setFromRotationMatrix(
+    basis(laid, new THREE.Vector3(0, 0, 1)).multiply(basis(forearm, facing).transpose()),
+  );
+  const halfway = new THREE.Quaternion().slerp(raised, WAVE_POSE.lift);
+  const rising = new THREE.Vector3(...WAVE_POSE.rising)
+    .normalize()
+    .applyQuaternion(halfway.clone().invert());
+  const toUpperArm = raised.clone().invert();
+  return {
+    forearm,
+    hinge: laid.cross(upright).normalize().applyQuaternion(toUpperArm),
+    poses: [
+      { upper: new THREE.Quaternion(), dir: forearm },
+      { upper: halfway, dir: rising },
+      { upper: raised, dir: upright.clone().applyQuaternion(toUpperArm) },
+    ],
+  };
+}
+
+/**
+ * How far a waving arm is lifted (0 at rest, about 1 up), `waving` seconds into the wave: it
+ * springs up like a soft limb with some weight (a damped spring's response to a step, which starts
+ * still, overshoots by under a tenth, and settles), and eases back down over the wave's last
+ * `fall` seconds.
+ */
+function lifted(waving: number, fall: number) {
+  const decay = 6.5;
+  const ring = 9;
+  const spring = Math.exp(-decay * waving);
+  const rise = 1 - spring * (Math.cos(ring * waving) + (decay / ring) * Math.sin(ring * waving));
+  return rise * (1 - THREE.MathUtils.smoothstep(waving, WAVE - fall, WAVE));
+}
 
 /**
  * Renders the `stage` pig into `canvas` and animates it unless `still`: an idle life (breathing, a
@@ -447,6 +621,24 @@ export function mountPigScene(
 
   const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
+  const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
+  // Each waving arm's pieces past the shoulder, from its elbow joints out to the forearm, and the
+  // point each turns about (where it sits at rest).
+  const pieces = pet.bends.map((bends, i) => [...bends, pet.forearms[i]!]);
+  const pivots = pieces.map((arm) => arm.map((piece) => piece.position.clone()));
+  const step = new THREE.Quaternion();
+  const rolled = new THREE.Quaternion();
+  const shift = new THREE.Vector3();
+  const moved = new THREE.Vector3();
+  const pivot = new THREE.Vector3();
+  const inside = new THREE.Vector3();
+  const unturned = new THREE.Quaternion();
+  const upperTurn = new THREE.Quaternion();
+  const sweep = new THREE.Quaternion();
+  const fullSweep = new THREE.Quaternion();
+  const reach = new THREE.Vector3();
+  const wagTurn = new THREE.Quaternion();
+  const swayAxis = new THREE.Vector3();
 
   // Springs for the parts that follow the body. Ears are loose and wobbly, legs a little firmer.
   const earSprings = [new Spring(140, 6), new Spring(140, 6)];
@@ -524,27 +716,69 @@ export function mountPigScene(
       leg.rotation.x = -tuck + (i === 0 ? paddle : -paddle) + Math.sin(t * 0.8 + i) * 0.02;
     });
     // Arms lift off the belly while airborne and paddle during a dance. Arms that hang free wave
-    // after a happy tap instead, like a child saying hi with both hands: the elbows bend the
-    // forearms up a beat ahead of the upper arms swinging out (and straighten a beat after them on
-    // the way down), so the hands rise beside the body rather than sweeping out level, then wag
-    // side to side about the elbows. All three are 0 outside a wave; the sine is never taken of an
-    // unbounded time, whose NaN would collapse every vertex the arm bones touch, even at zero weight.
+    // after a happy tap instead: they spring up through the halfway pose (hands coming up in front
+    // of the body) to the raised one, wag, and come back down the same way. All of it is 0 outside
+    // a wave; the sine is never taken of an unbounded time, whose NaN would collapse every vertex
+    // the arm bones touch, even at zero weight.
     const waving = t - waveStart;
-    let raised = 0;
-    let bent = 0;
+    let up = 0;
     let wag = 0;
     if (waving < WAVE) {
       const { smoothstep } = THREE.MathUtils;
-      raised = smoothstep(waving, 0, 0.3) * (1 - smoothstep(waving, WAVE - 0.4, WAVE));
-      bent = smoothstep(waving, 0, 0.2) * (1 - smoothstep(waving, WAVE - 0.3, WAVE));
-      wag = raised * Math.sin(Math.max(waving - 0.2, 0) * Math.PI * 2 * WAVE_POSE.rate);
+      up = lifted(waving, 0.5);
+      const wagging =
+        smoothstep(waving, 0.3, 0.55) * (1 - smoothstep(waving, WAVE - 0.6, WAVE - 0.35));
+      wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
     }
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
-      arm.rotation.z =
-        side * (flap * 0.7 + Math.abs(paddle) * 0.6 * (1 - raised) + raised * WAVE_POSE.shoulder);
-      arm.rotation.x = Math.sin(t * 0.9 + i * 2) * 0.03;
-      pet.forearms[i]!.rotation.z = side * (bent * WAVE_POSE.elbow + wag * WAVE_POSE.wag);
+      // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
+      arm.rotation.set(
+        Math.sin(t * 0.9 + i * 2) * 0.03,
+        0,
+        side * (flap * 0.7 + Math.abs(paddle) * 0.6) * (1 - Math.min(up, 1)),
+      );
+      const waveArm = waveArms[i];
+      if (!waveArm) return;
+      // Between two poses the upper arm turns the shortest way, and the forearm sweeps the
+      // shortest way, in the upper arm's frame, between where the two poses point it, so the
+      // elbow only ever bends it, never twisting it. Only the forearm swings on past the raised
+      // pose as the spring overshoots: the upper arm turning past would crumple the shoulder.
+      const [from, to] = up < 0.5 ? waveArm.poses.slice(0, 2) : waveArm.poses.slice(1);
+      const along = up < 0.5 ? up * 2 : up * 2 - 1;
+      arm.quaternion.premultiply(
+        upperTurn.slerpQuaternions(from!.upper, to!.upper, Math.min(along, 1)),
+      );
+      sweep.slerpQuaternions(unturned, fullSweep.setFromUnitVectors(from!.dir, to!.dir), along);
+      reach.copy(from!.dir).applyQuaternion(sweep);
+      // The wag swings the whole arm a little about the shoulder and the forearm further about
+      // the elbow, both toward the viewer's axis, so the hand sways side to side in the picture.
+      arm.quaternion.premultiply(
+        wagTurn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
+      );
+      const forearm = pet.forearms[i]!;
+      forearm.quaternion.setFromUnitVectors(waveArm.forearm, reach);
+      forearm.quaternion.premultiply(wagTurn.setFromAxisAngle(waveArm.hinge, wag * WAVE_POSE.wag));
+      // The elbow's turn is shared evenly among its joints, so the arm rolls into one round curve
+      // instead of folding at a corner. Each joint turns about a point `inset` inside the bend, so
+      // the inside of the curve keeps its length and the outside stretches, as a soft toy's arm
+      // does: the inside does not crumple, and the hand keeps its reach.
+      const { x, y, z, w } = forearm.quaternion;
+      inside
+        .set(x, y, z)
+        .cross(waveArm.forearm)
+        .setLength(w < 0.9999 ? WAVE_POSE.inset : 0);
+      step.slerpQuaternions(unturned, forearm.quaternion, 1 / pieces[i]!.length);
+      rolled.identity();
+      shift.set(0, 0, 0);
+      pieces[i]!.forEach((piece, k) => {
+        pivot.copy(pivots[i]![k]!).add(inside);
+        shift.add(moved.copy(pivot).applyQuaternion(rolled));
+        rolled.multiply(step);
+        shift.sub(moved.copy(pivot).applyQuaternion(rolled));
+        piece.quaternion.copy(rolled);
+        piece.position.copy(pivots[i]![k]!).applyQuaternion(rolled).add(shift);
+      });
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.
@@ -569,6 +803,7 @@ export function mountPigScene(
     const blinking = t % BLINK > BLINK - 0.14;
     const eyeOpen = blinking ? 0.12 : 1 - joy * 0.75;
     for (const eye of pet.eyes) eye.scale.y = eyeOpen;
+    pet.skinned();
   }
 
   const dispose = () => {

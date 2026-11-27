@@ -218,13 +218,38 @@ the figure, or the tombstone.
   The Juvenile is the same toy a little older (`JUVENILE` in `pigShape.ts`, after the SVG
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
-  slimmer and shallower. Its arms hang at its sides, just clear of the body below the shoulder,
-  each with an elbow (a forearm bone; the skin blends from upper arm to forearm across it), and a
-  happy tap (or a dance) makes it wave hello with both hands (`waves`, Juvenile only): the elbows
-  bend the forearms up a beat ahead of the upper arms swinging out, the hands wag side to side
-  about the elbows, and the arms come back down, 1.6s in all. Past a waving arm's shoulder the skin
-  blend narrows so the arm lifts away without dragging the body's skin with it; the Baby's arms lie
-  on its belly, so they never wave. Its head is the Baby's at 92%
+  slimmer and shallower. Its arms hang at its sides, close to the body but clear of it below the
+  shoulder (only the shoulder melts in, `melt`), with a slight bend at the elbow and a blunt hoof
+  cap that continues the forearm. Each has an elbow (a forearm bone). A happy tap (or a dance)
+  makes it wave hello with both hands (`waves`, Juvenile only), like a child saying hi: the arms
+  spring up with a little overshoot, the hands coming up in front of the body, to a raised pose
+  with the upper arms out and a little forward, the forearms leaning a little out from upright,
+  and the hooves facing the viewer beside the head at cheek height. There the forearms wag side to
+  side in the picture's plane, the whole arm swaying with them at the shoulder, so the wave reads
+  from the front; the lean keeps each hoof clear of the cheek at the inward end. Then the arms come
+  back down, 1.6s in all (`WAVE_POSE` in `pigScene.ts`). Each upper arm turns the shortest way
+  between poses, and each forearm only bends at its elbow, never twisting against the upper arm.
+  A waving arm's elbow bends at four joints spread over a wide blend (`ELBOW_JOINTS`,
+  `elbowBlend`, bones `bendL1`..`bendR3` between the upper arm and the forearm), each turning an
+  even share about a point on the inside of the bend, so the arm rolls into one round curve whose
+  inside keeps its length, like a plush toy's, instead of folding at a corner. A waving pig's skin
+  is dual quaternion skinned (`DUAL_SKIN`), so a far bend keeps its thickness: the elbow and the
+  armpit round instead of pinching; the breath's stretch and the snout's squish still blend
+  linearly. Its shine takes only the light that truly reaches the surface, not the wrapped light
+  that softens the rest of the toy, which would draw a thin white line along a raised arm's edges
+  and the toe split. Next to a waving arm each vertex follows only the part it lies on, and the
+  skin round each shoulder then gets a smooth blend from all arm to body and head beyond
+  (`blendShoulders` in `pet3d/pigSkin.ts`, which holds the skin weights, the elbow split, and the
+  bend bones; `pigShape.ts` hands it each vertex's distances to the parts). The blend averages
+  each vertex's whole set of weights over the mesh's own neighbors, the arm's bones counted as one,
+  within 0.5 of the shoulder and fading out over its edge, so it reaches the belly only through
+  the shoulder, and only down the arm's top 30%, or the body's share creeps along the inside of
+  the arm and knots the elbow. It takes in the head's underside above the shoulder too: left out,
+  the skin between head and body jumps from one to the other there, and a raised arm's top folds
+  it over where it tucks under the head (a white notch at the inward end of the wave). So the arm
+  lifts away without dragging the body's skin, tearing streaks under it, or folding the neck. The
+  Baby's arms lie on its belly, so they never wave, and it keeps linear skinning and the wrapped
+  shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
   shrink with it), and the camera stands a little further back so the taller figure fits. Each
   stage meshes once per page, the first time it shows. `PetModel`
