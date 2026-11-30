@@ -357,7 +357,7 @@ function guidePageStructuredData(guide: FinanceGuide): StructuredDataGraph {
   });
 }
 const FAQ_LAST_MODIFIED = "2026-11-21";
-const CHANGELOG_LAST_MODIFIED = "2026-11-21";
+const CHANGELOG_LAST_MODIFIED = "2026-11-30";
 const TERMS_LAST_MODIFIED = "2026-10-19";
 const PRIVACY_LAST_MODIFIED = "2026-10-19";
 const COOKIE_POLICY_LAST_MODIFIED = "2026-10-22";
