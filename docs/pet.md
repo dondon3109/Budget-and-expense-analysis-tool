@@ -227,7 +227,11 @@ the figure, or the tombstone.
   continues the forearm. Each arm has two bones, the upper arm and the forearm, split at mid-arm
   over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a dance) makes it wave hello with
   both hands (`waves`, Juvenile only), like a child saying hi: each arm stays as stiff as a plush
-  toy's and springs up with a little overshoot. The upper arm turns at the shoulder until it
+  toy's and springs up with a little overshoot. The upper arm turns at its root, three quarters of the way from the shoulder
+  (sunk in the body) to the elbow (`ARM_PIVOT` in `pigShape.ts`), not deep in the body: turned
+  from inside, a raised arm swings its root out and up off the side and drags the body's skin
+  under it into a web at the armpit, while turned at its root the armpit's skin stays put and only
+  the top of the shoulder folds. It turns until it
   points out to the side and a little up and forward, while the forearm swings round the elbow
   keeping its bend, from hanging down through pointing at the viewer to standing up, so the hands
   come up in front of the body and end beside the jaw with the hooves facing the viewer. Short arms

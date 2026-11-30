@@ -362,6 +362,12 @@ function egg(
 // standing proud.
 const SNOUT_UP = -0.17;
 
+// Where the upper arm turns, as a share of the way from the shoulder (sunk in the body) to the
+// elbow: out at the arm's root rather than deep in the body. Turned from inside the body, a raised
+// arm swings its root out and up off the side and drags the body's skin under it into a web at
+// the armpit; turned at its root, the armpit's skin stays put and only the shoulder's top folds.
+const ARM_PIVOT = 0.75;
+
 /** The meshed pig with its skin and the per-vertex regions its colors come from. */
 export interface PigMesh extends SdfMesh {
   skinIndex: Uint16Array;
@@ -400,6 +406,8 @@ export interface PigModel {
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;
+  /** Each shoulder (left, right), where the arm starts inside the body. */
+  shoulders: readonly Vec3[];
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
@@ -894,6 +902,15 @@ function buildModel(S: PigShape): PigModel {
     return { point: [x, y, z], normal };
   }
 
+  const armPivot = (i: number): Vec3 => {
+    const { shoulder, elbow } = arms[i]!;
+    return [
+      shoulder[0] + (elbow[0] - shoulder[0]) * ARM_PIVOT,
+      shoulder[1] + (elbow[1] - shoulder[1]) * ARM_PIVOT,
+      shoulder[2] + (elbow[2] - shoulder[2]) * ARM_PIVOT,
+    ];
+  };
+
   return {
     bones: [
       { name: "root", parent: -1, at: [0, 0, 0] },
@@ -902,8 +919,8 @@ function buildModel(S: PigShape): PigModel {
       { name: "earL", parent: 2, at: fromHead([-S.earX, S.earUp, 0]) },
       { name: "earR", parent: 2, at: fromHead([S.earX, S.earUp, 0]) },
       { name: "snout", parent: 2, at: fromHead([0, SNOUT_UP, 0.95]) },
-      { name: "armL", parent: 0, at: [-S.shoulderX, S.shoulderY, S.shoulderZ] },
-      { name: "armR", parent: 0, at: [S.shoulderX, S.shoulderY, S.shoulderZ] },
+      { name: "armL", parent: 0, at: armPivot(0) },
+      { name: "armR", parent: 0, at: armPivot(1) },
       { name: "legL", parent: 0, at: [-S.hipX, S.hipY, S.hipZ] },
       { name: "legR", parent: 0, at: [S.hipX, S.hipY, S.hipZ] },
       { name: "foreL", parent: 6, at: arms[0]!.elbow },
@@ -911,6 +928,7 @@ function buildModel(S: PigShape): PigModel {
     ],
     face,
     waves: S.waves,
+    shoulders: arms.map(({ shoulder }) => shoulder),
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
     torso,
