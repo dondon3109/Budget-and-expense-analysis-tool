@@ -25,17 +25,22 @@ const notes = (version: string) =>
 describe("current release notes", () => {
   it("lists only what the running version shipped", () => {
     expect(currentRelease.changes.map((change) => change.title)).toEqual([
-      "A quicker first setup",
-      "Create an account in the Android app",
-      "Steadier receipt scanning",
-      "Android 0.2.69 installs on more devices",
+      "Income edits save again",
+      "50/30/20 on web and mobile",
+      "Faster sign-in and sync",
+      "Update prompts and pet voices",
     ]);
 
     const copy = currentRelease.changes
       .map((change) => `${change.title} ${change.description}`)
       .join(" ");
-    expect(copy).toMatch(/Android 0\.2\.69/);
+    expect(copy).toMatch(/Android 0\.2\.70/);
     expect(copy).not.toMatch(/Android Beta/);
+  });
+
+  it("keeps the setup and receipt notes as 4.10.0", () => {
+    expect(titles("4.10.0")).toContain("A quicker first setup");
+    expect(notes("4.10.0")).toMatch(/Android 0\.2\.69/);
   });
 
   it("keeps the bill edit and shared balance notes as 4.9.0", () => {
@@ -261,6 +266,7 @@ describe("current release notes", () => {
 
   it("lists each shipped version once, newest first", () => {
     expect(releaseHistory.slice(1).map((entry) => entry.version)).toEqual([
+      "4.10.0",
       "4.9.0",
       "4.8.0",
       "4.7.0",
