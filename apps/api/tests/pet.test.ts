@@ -61,7 +61,7 @@ async function hatch(harness: Harness, tenantId: string) {
   await petRepository.chooseEgg(
     harness.env,
     tenantId,
-    { species: "hippo", name: "Bao", color: "original" },
+    { species: "panda", name: "Bao", color: "original" },
     new Date(T0),
   );
   for (let day = 0; day < 7; day += 1) {
@@ -128,14 +128,14 @@ describe("pet routes", () => {
     expect(
       (
         await call("/api/app/pet/egg", ALICE, "PUT", {
-          species: "hippo",
+          species: "panda",
           name: "Gloria",
           color: "original",
         })
       ).status,
     ).toBe(200);
     expect(await (await call("/api/app/pet", ALICE)).json()).toMatchObject({
-      species: "hippo",
+      species: "panda",
       name: "Gloria",
     });
     expect(await (await call("/api/app/pet", BOB)).json()).toMatchObject({ species: null });
@@ -171,7 +171,7 @@ describe("pet routes", () => {
     expect(
       (
         await call("/api/app/pet/egg", ALICE, "PUT", {
-          species: "hippo",
+          species: "panda",
           name: "Bao",
           color: "original",
         })
@@ -218,15 +218,15 @@ describe("pet routes", () => {
       petRepository.chooseEgg(
         harness.env,
         tenantId,
-        { species: "hippo", name: "Gloria", color: "pink" },
+        { species: "panda", name: "Gloria", color: "pink" },
         new Date(T0),
       ),
       petRepository.checkIn(harness.env, tenantId, new Date(T0 + 1000)),
     ]);
-    expect(chosen.species).toBe("hippo");
+    expect(chosen.species).toBe("panda");
     expect(checkedIn).toBeDefined();
     expect(await petRepository.get(harness.env, tenantId, new Date(T0 + 2000))).toMatchObject({
-      species: "hippo",
+      species: "panda",
       name: "Gloria",
       color: "pink",
     });
@@ -411,10 +411,10 @@ describe("pet activity", () => {
     const egg = await petRepository.chooseEgg(
       env,
       tenantId,
-      { species: "hippo", name: "Gloria", color: "original" },
+      { species: "panda", name: "Gloria", color: "original" },
       new Date(hatchedAt + 73 * HOUR),
     );
-    expect(egg).toMatchObject({ species: "hippo", name: "Gloria", diedAt: null, eggStreakDays: 0 });
+    expect(egg).toMatchObject({ species: "panda", name: "Gloria", diedAt: null, eggStreakDays: 0 });
   });
 
   it("pauses the clock while turned off and restarts it when turned back on", async () => {
@@ -425,10 +425,10 @@ describe("pet activity", () => {
 
     await petRepository.setEnabled(env, tenantId, false, new Date(hatchedAt + HOUR));
     const off = await petRepository.get(env, tenantId, new Date(hatchedAt + 10 * DAY));
-    expect(off).toMatchObject({ enabled: false, species: "hippo", healthState: "healthy" });
+    expect(off).toMatchObject({ enabled: false, species: "panda", healthState: "healthy" });
 
     const on = await petRepository.setEnabled(env, tenantId, true, new Date(hatchedAt + 10 * DAY));
-    expect(on).toMatchObject({ enabled: true, species: "hippo", health: 100 });
+    expect(on).toMatchObject({ enabled: true, species: "panda", health: 100 });
     expect(
       await petRepository.get(env, tenantId, new Date(hatchedAt + 10 * DAY + 30 * HOUR)),
     ).toMatchObject({ healthState: "sick" });

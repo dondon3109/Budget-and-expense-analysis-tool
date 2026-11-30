@@ -41,7 +41,7 @@ import { renderWithProviders } from "./helpers/render";
 
 const babyPet: PetView = {
   enabled: true,
-  species: "hippo",
+  species: "panda",
   name: "Bao",
   color: "original",
   stage: "baby",
@@ -108,20 +108,20 @@ describe("pet on the web", () => {
 
   it("lets a new user pick an egg", async () => {
     vi.mocked(checkInPet).mockResolvedValue(noPet);
-    vi.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "hippo", name: "Gloria" });
+    vi.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "panda", name: "Gloria" });
     renderWithProviders(<PetPage />);
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Hippo" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Panda" }));
     fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
     expect(screen.getByRole("button", { name: "Give it a name" })).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "Name your pet" }), {
       target: { value: " Gloria " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Choose the Hippo egg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose the Panda egg" }));
 
     expect(await screen.findByRole("heading", { name: "Gloria" })).toBeInTheDocument();
     expect(vi.mocked(choosePetEgg).mock.calls[0]?.[1]).toEqual({
-      species: "hippo",
+      species: "panda",
       name: "Gloria",
       color: "pink",
     });
@@ -148,7 +148,7 @@ describe("pet on the web", () => {
   });
 
   it("hatches a ready egg on the tenth click", async () => {
-    vi.mocked(checkInPet).mockResolvedValue({ ...noPet, species: "hippo", eggStreakDays: 7 });
+    vi.mocked(checkInPet).mockResolvedValue({ ...noPet, species: "panda", eggStreakDays: 7 });
     vi.mocked(hatchPet).mockResolvedValue(babyPet);
     renderWithProviders(<PetPage />);
 
@@ -160,12 +160,12 @@ describe("pet on the web", () => {
 
     expect(await screen.findByRole("heading", { name: "Bao" })).toBeInTheDocument();
     expect(hatchPet).toHaveBeenCalledTimes(1);
-    expect(unlockPetHatchAudio).toHaveBeenCalledWith("hippo");
-    expect(playPetHatch).toHaveBeenCalledWith("hippo");
+    expect(unlockPetHatchAudio).toHaveBeenCalledWith("panda");
+    expect(playPetHatch).toHaveBeenCalledWith("panda");
   });
 
   it("settles a ready egg back when the hatch fails", async () => {
-    vi.mocked(checkInPet).mockResolvedValue({ ...noPet, species: "hippo", eggStreakDays: 7 });
+    vi.mocked(checkInPet).mockResolvedValue({ ...noPet, species: "panda", eggStreakDays: 7 });
     vi.mocked(hatchPet).mockRejectedValue(new Error("offline"));
     renderWithProviders(<PetPage />);
 
@@ -185,7 +185,7 @@ describe("pet on the web", () => {
     const pet = screen.getByRole("button", { name: "Pet Bao" });
     fireEvent.click(pet);
     expect(pet.querySelector(".pet-hearts")).toBeNull();
-    expect(playPetReaction).toHaveBeenLastCalledWith("hippo", "baby", "happy");
+    expect(playPetReaction).toHaveBeenLastCalledWith("panda", "baby", "happy");
   });
 
   it("answers a click on a sick pet weakly, in its sad voice", async () => {
@@ -196,7 +196,7 @@ describe("pet on the web", () => {
     fireEvent.click(pet);
 
     expect(pet.querySelector(".pet-hearts")).toHaveTextContent("🤒");
-    expect(playPetReaction).toHaveBeenLastCalledWith("hippo", "baby", "sick");
+    expect(playPetReaction).toHaveBeenLastCalledWith("panda", "baby", "sick");
   });
 
   it("tells a free user their pet needs a paid plan to grow", async () => {

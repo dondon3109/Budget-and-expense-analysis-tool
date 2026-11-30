@@ -17,7 +17,7 @@ import type { PetView } from "./schemas/pet";
 
 export const petSpeciesLabels: Record<PetSpecies, string> = {
   pig: "Pig",
-  hippo: "Hippo",
+  panda: "Panda",
 };
 
 export const petColorLabels: Record<PetColor, string> = {

@@ -6,9 +6,9 @@ the web it has its own page (`/app/pet`) in the sidebar. The rules live in
 
 ## Rules
 
-- The user picks one of two eggs (pig or hippo) and names it (1 to
+- The user picks one of two eggs (pig or panda) and names it (1 to
   20 characters, trimmed; `PET_NAME_MAX_LENGTH`). A pet stored as a retired species (hedgehog,
-  hamster, penguin, or panda; `retiredPetSpecies`) is read back as a pig with its name, color,
+  hamster, penguin, or hippo; `retiredPetSpecies`) is read back as a pig with its name, color,
   points, and stage, so no stored pet fails to load. The name is kept after death for the memorial
   and replaced by the next egg's. Pets stored before names existed go by their species label. An egg is ready
   after 7 consecutive Manila days with an app check-in; a missed day before then resets the count.
@@ -80,7 +80,7 @@ two seconds make it dance with a shower of sparkles, a slight celebratory pitch 
 sparkle jingle (then three seconds before the next dance). A sick pet wobbles with a 🤒 and a
 fading one barely stirs with a 💤, both in that stage's sad voice, quieter and slightly slower when
 fading. Every species and hatched stage (Baby, Juvenile, Adult, Legend) has its own happy and sad clip,
-growing from baby squeaks and grunts to full adult calls (like a hippo bellow-roar or a pig's
+growing from baby squeaks and grunts to full adult calls (like a panda's warm bleat or a pig's
 oink) and resonant Legend calls with a subtle chime flourish.
 `scripts/generate-pet-sounds.mjs` (backed by `scripts/pet-sounds/`) synthesizes all 17 loudness-matched
 clips into `apps/mobile/assets/sounds/pet/` and `apps/web/public/pet/sounds/` and writes the mobile
@@ -135,9 +135,11 @@ the figure, or the tombstone.
   and Adult stand a little taller with slightly smaller eyes; Legend is the Adult in an outfit), and
   younger stages are scaled around the feet. Two stubby front legs stand under the body; only a
   Legend's prize-holding arms stick out at the sides. The species adds its parts: pig floppy ears
-  and snout, hippo wide head, small round ears, muzzle, and nostrils.
+  and snout; panda round black ears, tear-drop eye patches (the eyes ringed in white so they read on
+  black, with light lids), a cream muzzle, a rounded nose, and black legs (and Legend arms) on a
+  white body with no separate belly.
 - Legend outfits, all gold with no glow or sparkles: pig in a top hat and purple sash holding a
-  gold coin, hippo in a lotus crown and teal sash holding a golden lotus.
+  gold coin, panda in a straw hat and red sash holding a golden bamboo staff.
 - Health looks: a sick pet goes pale and slightly green, with half-closed droopy eyes, a wavy
   mouth, a sweat drop, and a thermometer; a fading pet washes out toward grey, slumps lower and
   wider, and its eyes are flat lines.
@@ -259,7 +261,7 @@ the figure, or the tombstone.
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a
   browser without WebGL2 keeps the SVG figure.
-- Panda prototype, preview only (not shown in the app yet, since panda is a retired species): a
+- Prototype, web only: a healthy Baby panda draws as a live 3D figure too (`PetModel`), a
   Baby panda built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
   with a panda's parts, so the two can be tuned apart until both are approved and share one
   builder). It keeps the Baby pig's body, arms, legs, and rig, with a rounder head
@@ -279,11 +281,12 @@ the figure, or the tombstone.
 ### Colors
 
 A pet color changes only the body (skin), so cheeks, bellies, eyes, and Legend
-outfits stay as drawn, and Pink is the same pink on both species.
+outfits stay as drawn, and Pink is the same pink on both species, a panda's
+black fur included.
 `tintPetHex` (`packages/shared/src/petArt/colors.ts`) maps a body color's luminance onto the
 color's dark-to-light ramp, so shading survives: eggs tint their body fills, and figures tint the
-species' base body color before deriving its shading (pig and hippo derive their snout, muzzle,
-and belly from the tinted body too).
+species' base body color before deriving its shading (the pig derives its snout and belly from
+the tinted body too, and the panda tints its black fur the same way).
 
 ## Notifications
 

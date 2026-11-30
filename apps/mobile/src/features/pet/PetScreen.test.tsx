@@ -51,18 +51,18 @@ describe("PetScreen", () => {
   it("lets a new user pick an egg", async () => {
     usePetStore.setState({ pet: noPet });
     jest.mocked(getPet).mockResolvedValue(noPet);
-    jest.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "hippo" });
+    jest.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "panda" });
     await render(<PetScreen />);
 
     expect(mockStackTitle).toHaveBeenLastCalledWith("Meet your pet");
-    await fireEvent.press(screen.getByRole("radio", { name: "Hippo egg" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Panda egg" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Pink" }));
     expect(screen.getByRole("button", { name: "Give it a name" })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("Name your pet"), "  Gloria ");
-    await fireEvent.press(screen.getByRole("button", { name: "Choose the Hippo egg" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Choose the Panda egg" }));
 
-    await waitFor(() => expect(usePetStore.getState().pet?.species).toBe("hippo"));
-    expect(choosePetEgg).toHaveBeenCalledWith({ accessToken: "token" }, "hippo", "Gloria", "pink");
+    await waitFor(() => expect(usePetStore.getState().pet?.species).toBe("panda"));
+    expect(choosePetEgg).toHaveBeenCalledWith({ accessToken: "token" }, "panda", "Gloria", "pink");
   });
 
   it("asks the owner of a pet from before colors to pick one, once", async () => {
@@ -97,7 +97,7 @@ describe("PetScreen", () => {
     await render(<PetScreen />);
 
     expect(screen.getByText("Bao")).toBeTruthy();
-    expect(screen.getByText("Hippo · Baby")).toBeTruthy();
+    expect(screen.getByText("Panda · Baby")).toBeTruthy();
     expect(screen.getByLabelText("120 of 350 points to grow")).toBeTruthy();
     expect(screen.getByLabelText("Health 100 of 100")).toBeTruthy();
     expect(screen.getByLabelText("Today 30 of 100 points")).toBeTruthy();
@@ -120,7 +120,7 @@ describe("PetScreen", () => {
     await render(<PetScreen />);
 
     expect(screen.getByLabelText("Growth path: Baby now")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("imagebutton", { name: "Bao, Hippo · Baby" }));
+    await fireEvent.press(screen.getByRole("imagebutton", { name: "Bao, Panda · Baby" }));
     expect(screen.queryByText("💖")).toBeNull();
   });
 
@@ -130,7 +130,7 @@ describe("PetScreen", () => {
     jest.mocked(getPet).mockResolvedValue(sick);
     await render(<PetScreen />);
 
-    await fireEvent.press(screen.getByRole("imagebutton", { name: "Bao, Hippo · Baby" }));
+    await fireEvent.press(screen.getByRole("imagebutton", { name: "Bao, Panda · Baby" }));
 
     expect(screen.getByText("🤒")).toBeTruthy();
   });
@@ -171,7 +171,7 @@ describe("PetScreen", () => {
   });
 
   describe("a ready egg", () => {
-    const readyEgg = { ...noPet, species: "hippo" as const, eggStreakDays: 7 };
+    const readyEgg = { ...noPet, species: "panda" as const, eggStreakDays: 7 };
     const tapTenTimes = async () => {
       for (let tap = 0; tap < 10; tap += 1) {
         await fireEvent.press(screen.getByRole("imagebutton"));

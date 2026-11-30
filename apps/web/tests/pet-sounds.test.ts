@@ -56,7 +56,7 @@ describe("petSounds", () => {
     soundEffectsPreference.set(false);
     const { warmUpPetVoices } = await import("../src/lib/petSounds");
 
-    warmUpPetVoices("hippo", "adult");
+    warmUpPetVoices("panda", "adult");
 
     expect(created).toHaveLength(0);
   });
@@ -64,11 +64,11 @@ describe("petSounds", () => {
   it("preloads only the current stage's happy, sad, and sparkle clips", async () => {
     const { warmUpPetVoices } = await import("../src/lib/petSounds");
 
-    warmUpPetVoices("hippo", "adult");
+    warmUpPetVoices("panda", "adult");
 
     expect(created.map((audio) => audio.src)).toEqual([
-      "/pet/sounds/hippo-adult-happy.wav",
-      "/pet/sounds/hippo-adult-sad.wav",
+      "/pet/sounds/panda-adult-happy.wav",
+      "/pet/sounds/panda-adult-sad.wav",
       "/pet/sounds/sparkle.wav",
     ]);
     expect(created.every((audio) => audio.preservesPitch === false)).toBe(true);
@@ -77,9 +77,9 @@ describe("petSounds", () => {
   it("plays each stage's own clip and staggers sparkle on a combo dance", async () => {
     const { playPetReaction } = await import("../src/lib/petSounds");
 
-    playPetReaction("hippo", "legend", "combo");
+    playPetReaction("panda", "legend", "combo");
 
-    expect(created.map((audio) => audio.src)).toEqual(["/pet/sounds/hippo-legend-happy.wav"]);
+    expect(created.map((audio) => audio.src)).toEqual(["/pet/sounds/panda-legend-happy.wav"]);
     expect(created[0]?.play).toHaveBeenCalledTimes(1);
     expect(created[0]?.playbackRate).toBe(1.06);
     expect(created[0]?.volume).toBe(0.9);
@@ -87,7 +87,7 @@ describe("petSounds", () => {
     vi.advanceTimersByTime(90);
 
     expect(created.map((audio) => audio.src)).toEqual([
-      "/pet/sounds/hippo-legend-happy.wav",
+      "/pet/sounds/panda-legend-happy.wav",
       "/pet/sounds/sparkle.wav",
     ]);
     expect(created[1]?.play).toHaveBeenCalledTimes(1);
@@ -97,10 +97,10 @@ describe("petSounds", () => {
   it("unlocks hatch audio muted during the gesture and plays sparkle before baby voice", async () => {
     const { playPetHatch, unlockPetHatchAudio } = await import("../src/lib/petSounds");
 
-    unlockPetHatchAudio("hippo");
+    unlockPetHatchAudio("panda");
     expect(created.map((audio) => audio.src)).toEqual([
       "/pet/sounds/sparkle.wav",
-      "/pet/sounds/hippo-baby-happy.wav",
+      "/pet/sounds/panda-baby-happy.wav",
     ]);
     expect(created[0]?.muted).toBe(true);
     expect(created[1]?.muted).toBe(true);
@@ -111,7 +111,7 @@ describe("petSounds", () => {
     expect(created[1]?.pause).toHaveBeenCalledTimes(1);
     expect(created[1]?.muted).toBe(false);
 
-    playPetHatch("hippo");
+    playPetHatch("panda");
     expect(created[0]?.play).toHaveBeenCalledTimes(2);
     expect(created[1]?.play).toHaveBeenCalledTimes(1);
 

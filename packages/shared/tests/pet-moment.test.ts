@@ -6,7 +6,7 @@ import type { PetSeen, PetView } from "../src/schemas/pet";
 
 const baby: PetView = {
   enabled: true,
-  species: "hippo",
+  species: "panda",
   name: "Bao",
   color: "original",
   stage: "baby",
@@ -21,7 +21,7 @@ const baby: PetView = {
   diedAt: null,
 };
 const seenBaby: PetSeen = {
-  species: "hippo",
+  species: "panda",
   stage: "baby",
   unwell: false,
   ready: false,

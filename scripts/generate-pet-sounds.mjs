@@ -13,7 +13,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { hippoAndPigClips } from "./pet-sounds/clips-hippo-pig.mjs";
+import { pigAndPandaClips } from "./pet-sounds/clips-pig-panda.mjs";
 import { SAMPLE_RATE, encodeWav, finalizeClip, measureLoudness } from "./pet-sounds/dsp.mjs";
 
 export { SAMPLE_RATE, encodeWav, measureLoudness };
@@ -23,7 +23,7 @@ const MOBILE_ASSET_MAP = "apps/mobile/src/features/pet/pet-sound-assets.ts";
 
 /** Every clip by file name (without `.wav`), loudness-matched and peak-limited in [-1, 1]. */
 export function petClips() {
-  const raw = hippoAndPigClips();
+  const raw = pigAndPandaClips();
 
   return Object.fromEntries(
     Object.entries(raw)
