@@ -557,6 +557,24 @@ describe("durable local transaction mutations", () => {
     ).toEqual({ description: "Edited offline", amount_minor: -20_000 });
   });
 
+  it("edits an income entry, which carries no debt link", async () => {
+    const mutations = repository(database);
+    const categoryId = await mutations.createCategory({
+      name: "Salary",
+      kind: "income",
+      color: "#ABCDEF",
+    });
+    const id = await mutations.createTransaction({ ...input, kind: "income", categoryId });
+    // The editor sends the whole form back, so the edit names the kind it keeps.
+    await mutations.updateTransaction(id, { kind: "income", amountMinor: 230_000, notes: "" });
+
+    expect(
+      database.native
+        .prepare("SELECT kind, amount_minor, debt_id FROM transactions WHERE id = ?")
+        .get(id),
+    ).toEqual({ kind: "income", amount_minor: 230_000, debt_id: null });
+  });
+
   it("applies acknowledgement atomically and removes the outbox operation", async () => {
     const mutations = repository(database);
     const id = await mutations.createTransaction(input);
