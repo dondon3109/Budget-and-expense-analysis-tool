@@ -120,11 +120,11 @@ const BABY = {
   // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
   // line, so it continues the hand to a point. Its color starts `hoofStart` past the wrist along
   // the forearm, so the whole end of the hand is brown.
-  hoofR: 0.125,
-  hoofLen: 0.22,
-  hoofDown: 0.15,
+  hoofR: 0.14,
+  hoofLen: 0.1,
+  hoofDown: 0.05,
   hoofStart: -0.02,
-  hoofPoint: 0.3,
+  hoofPoint: 0.9,
   hoofBack: 0.1,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
@@ -427,11 +427,11 @@ function buildModel(S: PandaShape): PigModel {
         const bun = ellipsoid(u, w, n, earR, earR * 0.95, earThick);
         const cup = ellipsoid(
           u,
-          w - 0.02,
-          n - earThick * 0.95,
-          earR * 0.62,
-          earR * 0.58,
-          earThick * 0.6,
+          w - 0.03,
+          n - earThick * 1.15,
+          earR * 0.55,
+          earR * 0.5,
+          earThick * 0.55,
         );
         return smax(bun, -cup, 0.05);
       }),
@@ -566,7 +566,7 @@ function buildModel(S: PandaShape): PigModel {
       }
       // The black fur, painted with the hooves' sharp cut (the shader cuts this field at 0.5): the
       // ears, arms, and legs whole, up to their crease with the head or the body; a tear-shaped
-      // patch round each eye, leaning out at the bottom; and a band over the back of the shoulders
+      // patch round each eye, leaning out at the bottom; and a saddle over the back of the shoulders
       // joining the arms. Each ramps up over a few vertices across its edge so it cuts cleanly.
       const normal: Vec3 = [
         mesh.normals[v * 3]!,
@@ -587,7 +587,13 @@ function buildModel(S: PandaShape): PigModel {
         black = Math.max(black, onHead * smooth(1.12, 0.88, r));
       }
       const onBody = smooth(0.04, 0, d[BODY]! - nearest);
-      const band = smooth(-0.06, 0.06, y - (S.shoulderY - 0.3)) * smooth(0.4, 0.1, z) * onBody;
+      // The band's lower edge sweeps down at the sides into the arms and arches up toward the
+      // spine, so it reads as a saddle over the shoulders rather than a belt.
+      const sideways = Math.min(Math.abs(x) / S.bodyRx, 1);
+      const lower = S.shoulderY + 0.04 - 0.5 * sideways * sideways;
+      // Its front edge runs diagonally down and back from the shoulder, like a vest's armhole.
+      const front = Math.min(0.05 + 0.7 * (y - S.shoulderY + 0.25), 0.3);
+      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
       black = Math.max(black, band);
       // A pink pad on each sole, cut out of the black.
       let pad = 0;

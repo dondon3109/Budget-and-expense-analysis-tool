@@ -267,8 +267,9 @@ the figure, or the tombstone.
   front, and a soft white muzzle melted into the lower face with a rounded black nose on top. The
   black fur (`PANDA_PATCH`, on white `PANDA_BODY`) uses the hooves' sharp 0.5 cut: the ears, arms,
   and legs whole up to their creases, a tear-drop patch round each eye leaning out at the bottom
-  (`PATCH`), and a band over the back of the shoulders joining the arms, with a pink pad cut out of
-  each sole. `pandaPalette` in `pigScene.ts` drops the hooves' groove at the color's edge, shades
+  (`PATCH`), and a saddle over the back of the shoulders joining the arms (its lower edge arching up
+  toward the spine, its front edge running diagonally down and back like a vest's armhole), with
+  a pink pad cut out of each sole. The paws are blunt and round rather than the pig's pointed hooves. `pandaPalette` in `pigScene.ts` drops the hooves' groove at the color's edge, shades
   creases a neutral grey instead of the pig's warm rose, scatters less of its color (white fur
   otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
