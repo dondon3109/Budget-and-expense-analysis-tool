@@ -39,10 +39,10 @@ import {
 // Units: the floor is y = 0, the figure faces +z, and the Baby stands about 3 units tall.
 
 type Vec3 = readonly [number, number, number];
-type Field = (x: number, y: number, z: number) => number;
+export type Field = (x: number, y: number, z: number) => number;
 
 /** The stages that draw as the 3D pig. */
-export type PigStage = Extract<PetHatchedStage, "baby" | "juvenile" | "adult">;
+export type PigStage = PetHatchedStage;
 
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -166,6 +166,8 @@ const BABY = {
   // and the soft floor shadow's width, depth, and how far forward it sits.
   view: 1,
   shadow: [3.4, 1.9, 0.25] as Vec3,
+  // Whether it wears the Legend's outfit (pigOutfit.ts).
+  outfit: false,
 };
 
 type PigShape = typeof BABY;
@@ -273,7 +275,15 @@ const ADULT: PigShape = {
   shadow: [2.8, 1.5, 0.15],
 };
 
-const SHAPES: Record<PigStage, PigShape> = { baby: BABY, juvenile: JUVENILE, adult: ADULT };
+/** The Legend: the Adult in its outfit, framed taller for the top hat. */
+const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.2 };
+
+const SHAPES: Record<PigStage, PigShape> = {
+  baby: BABY,
+  juvenile: JUVENILE,
+  adult: ADULT,
+  legend: LEGEND,
+};
 
 /**
  * A flat, tapered petal from `a` to `b`: a round cone squashed along `normal` to `thickness` of its
@@ -390,6 +400,10 @@ export interface PigModel {
   waves: boolean;
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
+  /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
+  outfit: boolean;
+  torso: Field;
+  skull: Field;
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */
   view: number;
   shadow: Vec3;
@@ -896,6 +910,9 @@ function buildModel(S: PigShape): PigModel {
     face,
     waves: S.waves,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
+    outfit: S.outfit,
+    torso,
+    skull: inHead(skull),
     view: S.view,
     shadow: S.shadow,
     mesh,

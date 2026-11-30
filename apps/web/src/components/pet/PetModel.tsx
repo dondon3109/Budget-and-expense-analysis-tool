@@ -9,18 +9,14 @@ import { lazy, Suspense } from "react";
 
 import { PetFigure } from "./PetFigure";
 import { canDraw3D } from "./pet3d/canDraw3D";
-import type { PigStage } from "./pet3d/pigShape";
 
-// PROTOTYPE: a healthy Baby, Juvenile, or Adult pig draws as a live 3D figure; three.js loads only
+// PROTOTYPE: a healthy pig (every stage, the Legend in its outfit) draws as a live 3D figure; three.js loads only
 // when it does.
 const PetFigure3D = lazy(() => import("./PetFigure3D"));
 
-/** The stages a pig draws in 3D: all but the Legend, whose outfit is still SVG only. */
-const isPig3DStage = (stage: PetHatchedStage): stage is PigStage => stage !== "legend";
-
 /** Whether a pet draws as the 3D figure, which plays tap reactions inside its own scene. */
-export function hasFigure3D(species: PetSpecies, stage: PetHatchedStage, health: PetFigureHealth) {
-  return species === "pig" && isPig3DStage(stage) && health === "healthy" && canDraw3D();
+export function hasFigure3D(species: PetSpecies, health: PetFigureHealth) {
+  return species === "pig" && health === "healthy" && canDraw3D();
 }
 
 /**
@@ -47,7 +43,7 @@ export function PetModel({
   tap?: { reaction: PetReaction; id: number } | null;
   className?: string;
 }) {
-  if (hasFigure3D(species, stage, health) && isPig3DStage(stage))
+  if (hasFigure3D(species, health))
     return (
       <Suspense fallback={<span className="pet-figure-3d" style={{ width: size, height: size }} />}>
         <PetFigure3D

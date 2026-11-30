@@ -32,8 +32,7 @@ export function PetPicture({
   const reacting = useRef<HTMLSpanElement>(null);
   const health = pet.stage === "egg" ? null : petFigureHealth(pet);
   // The 3D figure plays reactions inside its scene; moving its canvas too would look rigid.
-  const figure3D =
-    health !== null && pet.stage !== "egg" && hasFigure3D(pet.species, pet.stage, health);
+  const figure3D = health !== null && pet.stage !== "egg" && hasFigure3D(pet.species, health);
 
   useEffect(() => {
     const element = reacting.current;

@@ -146,7 +146,7 @@ the figure, or the tombstone.
   settle) while its ground shadow shrinks and fades under it, and blinks (closed eyes for about
   130ms every 3.4s). A sick pet shivers and a fading one barely breathes. A tap's reaction plays on
   top. Reduced motion stills all of it.
-- Prototype, web only: a healthy Baby, Juvenile, or Adult pig draws as a live 3D figure instead
+- Prototype, web only: a healthy pig at any stage draws as a live 3D figure instead
   (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js). The Baby is modeled on a
   soft clay toy: a big round head with full cheeks, wider than it is tall and domed on top, on a
   chubby round body nearly as wide as the head, widest at the hips and narrowing a little toward
@@ -258,7 +258,17 @@ the figure, or the tombstone.
   Juvenile grown up: it stands taller on longer legs that show below the belly, its body a little
   fuller and deeper, its arms a little longer and thicker with the same nearly straight rest and
   the same wave, and its head the Baby's at 86%, so it has less of a baby face; the camera stands
-  back again to fit it. The Legend keeps the SVG figure until its outfit is modeled. Each
+  back again to fit it. The Legend is the Adult in its outfit (`pet3d/pigOutfit.ts`, after the
+  SVG figure's): a small charcoal top hat with a gold band, sunk onto the crown between the ears
+  and tipped a little back and to the right; a matte purple satin sash from the left shoulder,
+  under the arm, across the belly to the right hip and round the back, with a gold medallion on
+  the chest; and a gold coin with a raised rim and inner ring, held upright under the right hoof.
+  Each piece is a rigid mesh hung on one bone (hat on the head, sash on the body, coin on the right
+  forearm), so the hat bobs with the head and the coin rises with the wave. The sash is fitted to
+  the body's own distance field (`torso`), each cross-section a flat rounded strip laid on the
+  surface, so it hugs the belly. The gold is a soft brushed metal that reflects the studio
+  environment directly (the clay turns the scene's environment down, which would leave it brown),
+  with no glow. The camera stands back a little further than the Adult's for the hat. Each
   stage meshes once per page, the first time it shows. `PetModel`
   picks the 3D or SVG figure for both the pet page and the pet pop-up, so the look never switches
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js

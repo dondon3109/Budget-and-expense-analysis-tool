@@ -2,13 +2,14 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
-// PROTOTYPE: the Baby, Juvenile, and Adult pig as a real 3D figure, modeled on a soft clay toy (the
+// PROTOTYPE: the pig at every stage as a real 3D figure, modeled on a soft clay toy (the
 // shapes are in pigShape.ts): one seamless, smoothly blended body in matte pastel peach with a soft
 // velvet sheen, a deeper snout with deep nostrils, rose-brown split hooves, round soles or trotters,
 // wide-set glossy brown eyes with one highlight, a thin smile, and soft blush, lit like a bright
-// white studio product shot. The other species, stages, and health looks still draw the SVG figure (PetFigure.tsx)
+// white studio product shot. The other species and health looks still draw the SVG figure (PetFigure.tsx)
 // until this is approved and rolled out.
 
 interface Palette {
@@ -518,6 +519,12 @@ export function mountPigScene(
 
   const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
+  if (model.outfit)
+    dressPig(
+      model,
+      { head: pet.head, body: pet.body, forearm: pet.forearms[1]! },
+      scene.environment,
+    );
   const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
