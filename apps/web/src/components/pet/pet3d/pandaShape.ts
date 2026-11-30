@@ -1,0 +1,667 @@
+import {
+  ARM_L,
+  ARM_R,
+  BODY,
+  EAR_L,
+  EAR_R,
+  ELBOW_AT,
+  HEAD,
+  LEG_L,
+  LEG_R,
+  PARTS,
+  pigSkin,
+  SNOUT,
+} from "./pigSkin";
+import type { PigMesh, PigModel } from "./pigShape";
+import {
+  blurAttribute,
+  ellipsoid,
+  meshNeighbors,
+  meshSdf,
+  relaxMesh,
+  roundCone,
+  smax,
+  smin,
+  smooth,
+} from "./sdfMesh";
+
+// The panda's shape: the same soft clay toy as the pig (pigShape.ts), built the same way, with a
+// panda's parts. Round cupped ears sit on the head's top corners; a soft white muzzle with a
+// rounded black nose sits low on the face; and the black fur (ears, eye patches, arms, legs, and a
+// band over the shoulders) is painted with the hooves' sharp cut instead of a hoof. The Baby sits
+// with its legs stretched forward, showing round paw pads.
+//
+// PROTOTYPE: this copies the pig's builder so the two can be tuned apart; once both are approved
+// they share one builder.
+//
+// Units: the floor is y = 0, the figure faces +z, and the Baby stands about 3 units tall.
+
+type Vec3 = readonly [number, number, number];
+type Field = (x: number, y: number, z: number) => number;
+
+const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const unit = (a: Vec3): Vec3 => {
+  const length = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / length, a[1] / length, a[2] / length];
+};
+const mirror = (side: number, p: Vec3): Vec3 => [p[0] * side, p[1], p[2]];
+
+/**
+ * The Baby's proportions, fitted to the reference toy's photo (its outline and where its features
+ * sit). Lengths are in figure units; `p` is a superellipse exponent (2 is a plain ellipse).
+ */
+const BABY = {
+  headY: 2.01,
+  headRx: 1.14,
+  headRy: 0.96,
+  headRz: 0.92,
+  headTaper: 0.16,
+  headP: 2.05,
+  // The head and everything on it (ears, snout, eyes, mouth, blush) is modeled at the Baby's size
+  // around the head's middle (head space); an older pig's is scaled by `headScale` around `headY`.
+  headScale: 1,
+  bodyY: 0.705,
+  bodyRx: 0.95,
+  bodyRy: 1.11,
+  bodyRz: 1.0,
+  bodyTaper: 0.12,
+  bodyP: 2,
+  // A round tummy swelling out of the belly's front between the arms, melted in over a wide blend.
+  tummyY: 0.66,
+  tummyZ: 0.58,
+  tummyRx: 0.65,
+  tummyRy: 0.55,
+  tummyRz: 0.6,
+  tummyBlend: 0.3,
+  // Each arm follows a curve from the shoulder, sunk into the body's side under the cheek (so its
+  // top never rises toward the neck in a shrug), bowed out toward the elbow point (which it does
+  // not reach) so it hugs the side, to the wrist on the belly. It tapers only gently from `armR`
+  // to `handR` (a fat shoulder over a thin hand reads as muscle), and its last stretch drops by
+  // `handDroop` so the hand turns down into the hoof.
+  shoulderX: 0.55,
+  shoulderY: 0.98,
+  shoulderZ: 0.3,
+  elbowX: 1.05,
+  elbowY: 0.72,
+  elbowZ: 0.55,
+  wristX: 0.36,
+  wristY: 0.9,
+  wristZ: 0.98,
+  armR: 0.26,
+  handR: 0.15,
+  handDroop: 0.12,
+  // Below the shoulder, how far each arm's center line sits off the body, as a share of its radius,
+  // so the arm rests on the belly with most of its round showing instead of sinking into it (or,
+  // past 1, hangs just clear of it). `restOut` is how much of that push may go sideways rather
+  // than forward: a little, so an arm on the belly comes forward off it without widening the
+  // outline; all of it for an arm hanging at the side.
+  armRest: 0.6,
+  restOut: 0.25,
+  // How far down the arm (0 at the shoulder, 1 at the wrist) it starts to settle onto that rest,
+  // and over how much of its length.
+  restFrom: 0.2,
+  restOver: 0.5,
+  // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
+  melt: 3,
+  // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
+  // away: an arm lying on the belly would drag the belly's skin up with it.
+  waves: false,
+  // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
+  // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
+  // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
+  elbowBlend: [-0.12, 0.12] as readonly [number, number],
+  // The hoof: a cone `hoofR` thick reaching `hoofLen` from the wrist and narrowing to `hoofPoint`
+  // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
+  // line, so it continues the hand to a point. Its color starts `hoofStart` past the wrist along
+  // the forearm, so the whole end of the hand is brown.
+  hoofR: 0.125,
+  hoofLen: 0.22,
+  hoofDown: 0.15,
+  hoofStart: -0.02,
+  hoofPoint: 0.3,
+  hoofBack: 0.1,
+  // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
+  // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
+  // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
+  stands: false,
+  hipX: 0.72,
+  hipY: 0.34,
+  hipZ: 0.2,
+  footX: 0.74,
+  footY: 0.33,
+  footZ: 0.94,
+  legR: 0.38,
+  footR: 0.28,
+  trotter: 0,
+  // Each ear (in head space) is a round, flattened bun centered at (`earX`, `earUp`), half sunk
+  // into the head's top corner, `earR` wide and tall and `earThick` thick, turned out by `earTurn`
+  // and back by `earTilt` (radians), with a soft hollow cupped into its front.
+  earX: 0.74,
+  earUp: 0.64,
+  earR: 0.3,
+  earThick: 0.16,
+  earTurn: 0.55,
+  earTilt: 0.25,
+  // The top of the box the shape is meshed in, just above the ears.
+  top: 3.15,
+  // How far back the camera stands, as a share of the Baby's view, so the figure fits the canvas,
+  // and the soft floor shadow's width, depth, and how far forward it sits.
+  view: 1,
+  shadow: [3.4, 1.9, 0.25] as Vec3,
+};
+
+type PandaShape = typeof BABY;
+
+/** A point on the quadratic Bézier curve from `a` to `c` bent toward `b`, at `t` from 0 to 1. */
+function bezier(a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 {
+  const u = 1 - t;
+  return [
+    u * u * a[0] + 2 * u * t * b[0] + t * t * c[0],
+    u * u * a[1] + 2 * u * t * b[1] + t * t * c[1],
+    u * u * a[2] + 2 * u * t * b[2] + t * t * c[2],
+  ];
+}
+
+/** A sphere holding every ball (`points` with their `radii`), so far points skip a part's field. */
+function bound(points: Vec3[], radii: number[]) {
+  const lo = [0, 1, 2].map((c) => Math.min(...points.map((p) => p[c]!)));
+  const hi = [0, 1, 2].map((c) => Math.max(...points.map((p) => p[c]!)));
+  const center: Vec3 = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
+  const reach = Math.max(...points.map((p, i) => Math.hypot(...sub(p, center)) + radii[i]!));
+  return { center, reach };
+}
+
+/**
+ * An egg: an ellipsoid (centered at the origin) whose front outline is a superellipse of exponent
+ * `p` (2 is a plain ellipse, higher is fuller in the corners) while it stays round front to back,
+ * and whose width narrows toward the top by `taper` of its radius, so it is widest low down. Its
+ * distance is the first-order estimate (value over gradient), close near the surface, which is
+ * where the blends and the mesher need it.
+ */
+function egg(
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  taper: number,
+  p: number,
+) {
+  const s = Math.max(1 - (taper * y) / ry, 0.3);
+  const ax = Math.abs(x) / (rx * s);
+  const ay = Math.abs(y) / ry;
+  const az = Math.abs(z) / (rz * s);
+  const m = (ax ** p + ay ** p) ** (1 / p);
+  const n = Math.sqrt(m * m + az * az);
+  if (m === 0 || n === 0) return (n - 1) * Math.min(rx * s, ry, rz * s);
+  const k = m ** (2 - p) / n;
+  const gx = (k * ax ** (p - 1)) / (rx * s);
+  const gy = (k * ay ** (p - 1)) / ry;
+  const gz = az / n / (rz * s);
+  return (n - 1) / Math.sqrt(gx * gx + gy * gy + gz * gz);
+}
+
+/**
+ * The eye patches, in head space: each an oval centered at (`x`, `y`), `rx` by `ry`, its long axis
+ * leaning out at the bottom by `tilt` (radians), and `drop` wider at the bottom than the top, so
+ * it reads as a panda's tear-drop patch.
+ */
+const PATCH = { x: 0.43, y: -0.04, rx: 0.25, ry: 0.33, tilt: 0.6, drop: 0.3 };
+
+// The muzzle sits low between the eyes (in head space), soft and round, with the nose on its top.
+const SNOUT_UP = -0.27;
+
+let baby: PigModel | null = null;
+
+/** The Baby panda, built once per page. */
+export function pandaModel(): PigModel {
+  baby ??= buildModel(BABY);
+  return baby;
+}
+
+function buildModel(S: PandaShape): PigModel {
+  const hs = S.headScale;
+  /** A field modeled in head space, evaluated at a point of the figure. */
+  const inHead =
+    (field: Field): Field =>
+    (x, y, z) =>
+      field(x / hs, (y - S.headY) / hs, z / hs) * hs;
+  /** A head-space point placed on the figure. */
+  const fromHead = (p: Vec3): Vec3 => [p[0] * hs, S.headY + p[1] * hs, p[2] * hs];
+
+  const torso = (x: number, y: number, z: number) =>
+    smax(
+      smin(
+        egg(x, y - S.bodyY, z - 0.02, S.bodyRx, S.bodyRy, S.bodyRz, S.bodyTaper, S.bodyP),
+        ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
+        S.tummyBlend,
+      ),
+      0.03 - y,
+      0.16,
+    );
+
+  /** The skull, in head space. */
+  const skull = (x: number, y: number, z: number) =>
+    egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
+
+  /**
+   * `p` pushed out from the body until it is at least `gap` off its surface: along the body's
+   * normal, its sideways part damped by `restOut` and never up, so an arm on the belly comes off
+   * it without widening the figure's outline or lifting into a shrug. A few Newton steps on the
+   * body's distance, close to exact near the surface.
+   */
+  function settle(p: Vec3, gap: number): Vec3 {
+    let q: [number, number, number] = [p[0], p[1], p[2]];
+    const h = 0.001;
+    for (let i = 0; i < 6; i += 1) {
+      const d = torso(q[0], q[1], q[2]);
+      if (d >= gap - 0.001) break;
+      const g = unit([
+        torso(q[0] + h, q[1], q[2]) - torso(q[0] - h, q[1], q[2]),
+        torso(q[0], q[1] + h, q[2]) - torso(q[0], q[1] - h, q[2]),
+        torso(q[0], q[1], q[2] + h) - torso(q[0], q[1], q[2] - h),
+      ]);
+      const n = unit([g[0] * S.restOut, Math.min(g[1], 0) * 0.25, g[2]]);
+      // How far a step along `n` moves the point off the surface, so the step lands on `gap`.
+      const rate = Math.max(dot(n, g), 0.3);
+      q = [
+        q[0] + (n[0] * (gap - d)) / rate,
+        q[1] + (n[1] * (gap - d)) / rate,
+        q[2] + (n[2] * (gap - d)) / rate,
+      ];
+    }
+    return q;
+  }
+
+  /**
+   * An arm on `side` (-1 viewer's left, 1 right): a soft round arm that comes out of the body's
+   * side under the cheek, bows out along the side as it comes down, and turns in across the belly,
+   * tapering a little to a small split hoof that points down and in above the legs. It is one
+   * smooth tube along a curve (no elbow corner), and only its shoulder melts into the body: the
+   * rest lies against it as a limb of its own, with a crease all along.
+   */
+  function arm(side: number) {
+    const { armR, handR } = S;
+    const shoulder = mirror(side, [S.shoulderX, S.shoulderY, S.shoulderZ]);
+    const elbow = mirror(side, [S.elbowX, S.elbowY, S.elbowZ]);
+    const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
+    const steps = 12;
+    // Thick at the shoulder, tapering evenly to the hand, like a drumstick.
+    const radius = (t: number) => armR + (handR - armR) * t;
+    // The shoulder stays where it is, melting into the body; the rest settles onto it.
+    const settled = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
+      const gap = radius(t) * S.armRest * rise * rise * (3 - 2 * rise);
+      // The hand turns down at the end, so the hoof continues the forearm instead of hanging off
+      // a knuckle.
+      const turn = Math.max((t - 0.6) / 0.4, 0) ** 2 * S.handDroop;
+      const [px, py, pz] = bezier(shoulder, elbow, guide, t);
+      return settle([px, py - turn, pz], gap);
+    });
+    // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
+    // or the arm shows a lump at every joint.
+    let points: Vec3[] = settled;
+    for (let pass = 0; pass < 3; pass += 1)
+      points = points.map((p, i) => {
+        if (i === 0 || i === steps) return p;
+        const [a, b] = [points[i - 1]!, points[i + 1]!];
+        return [
+          (a[0] + 2 * p[0] + b[0]) / 4,
+          (a[1] + 2 * p[1] + b[1]) / 4,
+          (a[2] + 2 * p[2] + b[2]) / 4,
+        ];
+      });
+    const wrist = points[steps]!;
+    const segments = points
+      .slice(1)
+      .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
+    // The hoof turns down and in off the forearm, so its tip points onto the belly.
+    const forearm = unit(sub(wrist, points[steps - 2]!));
+    const dir = unit([forearm[0], forearm[1] - S.hoofDown, forearm[2] - S.hoofBack]);
+    const { hoofR, hoofLen } = S;
+    const tip: Vec3 = [
+      wrist[0] + dir[0] * hoofLen,
+      wrist[1] + dir[1] * hoofLen,
+      wrist[2] + dir[2] * hoofLen,
+    ];
+    const hoof = roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
+    // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
+    const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
+    const across = unit(cross(dir, front));
+    return {
+      shoulder,
+      elbow: points[Math.round(steps * ELBOW_AT)]!,
+      wrist,
+      forearm,
+      front,
+      across,
+      /** How far along the arm (0 at the shoulder, 1 at the wrist and hoof) a point lies. */
+      along(x: number, y: number, z: number) {
+        let best = Infinity;
+        let at = 0;
+        for (let i = 0; i < steps; i += 1) {
+          const a = points[i]!;
+          const ab = sub(points[i + 1]!, a);
+          const ap = sub([x, y, z], a);
+          const f = Math.min(Math.max(dot(ap, ab) / dot(ab, ab), 0), 1);
+          const gap = Math.hypot(ap[0] - ab[0] * f, ap[1] - ab[1] * f, ap[2] - ab[2] * f);
+          if (gap < best) {
+            best = gap;
+            at = (i + f) / steps;
+          }
+        }
+        return at;
+      },
+      bound: bound([...points, tip], [...points.map((_, i) => radius(i / steps)), hoofR]),
+      distance(x: number, y: number, z: number) {
+        let d = Infinity;
+        for (const segment of segments) d = Math.min(d, segment(x, y, z));
+        return smin(d, hoof(x, y, z), 0.06);
+      },
+      /**
+       * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
+       * upper arm melts in; the rest meets the body in a narrow crease, so it reads as a limb of
+       * its own.
+       */
+      joined(rest: number, x: number, y: number, z: number) {
+        let top = Infinity;
+        let d = Infinity;
+        for (let i = 0; i < steps; i += 1) {
+          const segment = segments[i]!(x, y, z);
+          if (i < S.melt) top = Math.min(top, segment);
+          d = Math.min(d, segment);
+        }
+        d = smin(d, hoof(x, y, z), 0.06);
+        return smin(smin(rest, top, 0.12), d, 0.04);
+      },
+    };
+  }
+
+  /**
+   * A leg on `side`: a short thick stump from the hip, either stretched forward to a flat round
+   * sole (sitting) or standing flat on the floor (standing).
+   */
+  function leg(side: number) {
+    const hip = mirror(side, [S.hipX, S.hipY, S.hipZ]);
+    const foot = mirror(side, [S.footX, S.footY, S.footZ]);
+    const dir = unit(sub(foot, hip));
+    const stump = roundCone(hip, foot, S.legR, S.footR);
+    const [fx, fy, fz] = foot;
+    return {
+      foot,
+      dir,
+      bound: bound([hip, foot], [S.legR, S.footR]),
+      distance(x: number, y: number, z: number) {
+        if (S.stands) return smax(stump(x, y, z), -y, 0.08);
+        const along = (x - fx) * dir[0] + (y - fy) * dir[1] + (z - fz) * dir[2];
+        return smax(stump(x, y, z), along - 0.13, 0.1);
+      },
+    };
+  }
+
+  /**
+   * An ear on `side`: a round flattened bun sunk into the head's top corner, facing forward and
+   * out, with a shallow hollow cupped into its front, like a plush panda's.
+   */
+  function ear(side: number) {
+    const center: Vec3 = [side * S.earX, S.earUp, -0.06];
+    const facingOut = unit([side * Math.sin(S.earTurn), Math.sin(S.earTilt), Math.cos(S.earTurn)]);
+    const across = unit(cross([0, 1, 0], facingOut));
+    const up = cross(facingOut, across);
+    const { earR, earThick } = S;
+    return {
+      bound: { center: fromHead(center), reach: earR * hs * 1.1 },
+      distance: inHead((x, y, z) => {
+        const p = sub([x, y, z], center);
+        const u = dot(p, across);
+        const w = dot(p, up);
+        const n = dot(p, facingOut);
+        const bun = ellipsoid(u, w, n, earR, earR * 0.95, earThick);
+        const cup = ellipsoid(
+          u,
+          w - 0.02,
+          n - earThick * 0.95,
+          earR * 0.62,
+          earR * 0.58,
+          earThick * 0.6,
+        );
+        return smax(bun, -cup, 0.05);
+      }),
+    };
+  }
+
+  /** How far forward the face is at (`x`, `y`) in head space, before the snout is added. */
+  function faceDepth(x: number, y: number) {
+    let z = 2;
+    for (let i = 0; i < 200; i += 1) {
+      const d = skull(x, y, z);
+      if (d < 0.0005) break;
+      z -= Math.max(d, 0.001);
+    }
+    return z;
+  }
+  const FACE_Z = faceDepth(0, SNOUT_UP);
+
+  /**
+   * The muzzle, in head space: a soft white oval standing out of the lower face, melted in over a
+   * wide blend, with a rounded nose on its top front. `nose` alone picks the nose's black.
+   */
+  const noseAt: Vec3 = [0, SNOUT_UP + 0.11, FACE_Z + 0.09];
+  const noseHead = (x: number, y: number, z: number) =>
+    ellipsoid(x, y - noseAt[1], z - noseAt[2], 0.125, 0.08, 0.07);
+  const snout = inHead((x, y, z) =>
+    smin(ellipsoid(x, y - SNOUT_UP, z - (FACE_Z - 0.1), 0.36, 0.25, 0.22), noseHead(x, y, z), 0.03),
+  );
+  const nose = inHead(noseHead);
+  const snoutBound = { center: fromHead([0, SNOUT_UP, FACE_Z]), reach: 0.5 * hs };
+  const head = inHead(skull);
+
+  const arms = [arm(-1), arm(1)];
+  const legs = [leg(-1), leg(1)];
+  const ears = [ear(-1), ear(1)];
+
+  /** Each part's own distance at a point, by part index. */
+  function partDistances(x: number, y: number, z: number, out: Float64Array) {
+    out[BODY] = torso(x, y, z);
+    out[HEAD] = head(x, y, z);
+    out[EAR_L] = ears[0]!.distance(x, y, z);
+    out[EAR_R] = ears[1]!.distance(x, y, z);
+    out[SNOUT] = snout(x, y, z);
+    out[ARM_L] = arms[0]!.distance(x, y, z);
+    out[ARM_R] = arms[1]!.distance(x, y, z);
+    out[LEG_L] = legs[0]!.distance(x, y, z);
+    out[LEG_R] = legs[1]!.distance(x, y, z);
+  }
+
+  /** How far a point is outside a part's bounding sphere, so far points skip its exact distance. */
+  const outside = (x: number, y: number, z: number, b: { center: Vec3; reach: number }) =>
+    Math.sqrt((x - b.center[0]) ** 2 + (y - b.center[1]) ** 2 + (z - b.center[2]) ** 2) - b.reach;
+
+  /** The whole panda: every part melted together, with the creases a clay toy has between them. */
+  function pandaDistance(x: number, y: number, z: number) {
+    let d = smin(torso(x, y, z), head(x, y, z), 0.07);
+    for (let side = 0; side < 2; side += 1) {
+      if (outside(x, y, z, arms[side]!.bound) < d + 0.12) d = arms[side]!.joined(d, x, y, z);
+      if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
+        d = smin(d, legs[side]!.distance(x, y, z), 0.06);
+      if (outside(x, y, z, ears[side]!.bound) < d + 0.12)
+        d = smin(d, ears[side]!.distance(x, y, z), 0.06);
+    }
+    if (outside(x, y, z, snoutBound) < d + 0.12) {
+      d = smin(d, snout(x, y, z), 0.12);
+    }
+    return d;
+  }
+
+  const face = {
+    eye: { x: 0.4 * hs, y: S.headY + 0.03 * hs },
+    smile: { y: S.headY + (SNOUT_UP - 0.1) * hs, halfWidth: 0.09 * hs },
+    blush: { x: 0.7 * hs, y: S.headY - 0.36 * hs, radius: 0.2 * hs },
+    scale: hs,
+  };
+
+  let cached: PigMesh | null = null;
+
+  /**
+   * Meshes the panda and skins it: each vertex follows the bones of the parts it is closest to,
+   * blended across the creases so a bend stays soft.
+   */
+  function mesh(): PigMesh {
+    if (cached) return cached;
+    const mesh = meshSdf(pandaDistance, [-1.6, -0.1, -1.1], [1.6, S.top, 1.45], 0.024);
+    const count = mesh.positions.length / 3;
+    // Soften the shading a little everywhere but the muzzle, whose exact normals keep the nose
+    // crisp. More passes than this blur the creases and the body loses its form.
+    const neighbors = meshNeighbors(mesh.indices, count);
+    const exactNormals = mesh.normals.slice();
+    relaxMesh(mesh, neighbors, 3, 2);
+    const skin = pigSkin(count, arms, S);
+    const regions = new Float32Array(count * 3);
+    const field = new Float32Array(count);
+    const hoofs = new Float32Array(count * 3);
+    const creases = new Float32Array(count * 3);
+    const d = new Float64Array(PARTS);
+    const order = Array.from({ length: PARTS }, (_, i) => i);
+    for (let v = 0; v < count; v += 1) {
+      const x = mesh.positions[v * 3]!;
+      const y = mesh.positions[v * 3 + 1]!;
+      const z = mesh.positions[v * 3 + 2]!;
+      partDistances(x, y, z, d);
+      const nearest = Math.min(...d);
+
+      // Skin (`pigSkin`), from the parts sorted nearest first.
+      order.sort((a, b) => d[a]! - d[b]!);
+      skin.weigh(v, x, y, z, d, order, nearest);
+
+      // The crease between the two nearest parts (an arm or a leg and the body, an ear and the
+      // head, the head and the body). The pair is ordered by part, so the difference keeps its
+      // sign across the seam and changes about linearly through 0 on it. In a blend of width k
+      // both distances are k / 4 on the seam, so the narrow creases (0.04 to 0.07) are told from
+      // the wide shoulder blend (0.12). The snout stands proud of the face with no crease, so it
+      // gets none.
+      const a = Math.min(order[0]!, order[1]!);
+      const b = Math.max(order[0]!, order[1]!);
+      creases[v * 3] = d[a]! - d[b]!;
+      creases[v * 3 + 1] = b === SNOUT ? 0 : smooth(0.028, 0.02, (d[a]! + d[b]!) / 2);
+
+      // Colors: the muzzle where it stands out of the face, keeping its exact normals, the nose,
+      // the black fur, pink paw pads, and a soft blush on each cheek.
+      const snoutAmount = smooth(-0.015, 0.015, Math.min(d[HEAD]!, d[BODY]!) - d[SNOUT]!);
+      if (snoutAmount > 0) {
+        const n = [0, 1, 2].map(
+          (c) =>
+            mesh.normals[v * 3 + c]! +
+            (exactNormals[v * 3 + c]! - mesh.normals[v * 3 + c]!) * snoutAmount,
+        );
+        const length = Math.hypot(n[0]!, n[1]!, n[2]!) || 1;
+        for (let c = 0; c < 3; c += 1) mesh.normals[v * 3 + c] = n[c]! / length;
+      }
+      // The black fur, painted with the hooves' sharp cut (the shader cuts this field at 0.5): the
+      // ears, arms, and legs whole, up to their crease with the head or the body; a tear-shaped
+      // patch round each eye, leaning out at the bottom; and a band over the back of the shoulders
+      // joining the arms. Each ramps up over a few vertices across its edge so it cuts cleanly.
+      const normal: Vec3 = [
+        mesh.normals[v * 3]!,
+        mesh.normals[v * 3 + 1]!,
+        mesh.normals[v * 3 + 2]!,
+      ];
+      let black = 0;
+      for (const part of [EAR_L, EAR_R, ARM_L, ARM_R, LEG_L, LEG_R])
+        black = Math.max(black, smooth(0.04, 0, d[part]! - nearest));
+      const onHead = smooth(0.04, 0, d[HEAD]! - nearest) * (1 - snoutAmount);
+      if (onHead > 0 && z > 0) {
+        const hx = Math.abs(x) / hs - PATCH.x;
+        const hy = (y - S.headY) / hs - PATCH.y;
+        const [c, s] = [Math.cos(PATCH.tilt), Math.sin(PATCH.tilt)];
+        const along = -hx * s + hy * c;
+        const across = (hx * c + hy * s) / (1 - PATCH.drop * (along / PATCH.ry));
+        const r = Math.hypot(across / PATCH.rx, along / PATCH.ry);
+        black = Math.max(black, onHead * smooth(1.12, 0.88, r));
+      }
+      const onBody = smooth(0.04, 0, d[BODY]! - nearest);
+      const band = smooth(-0.06, 0.06, y - (S.shoulderY - 0.3)) * smooth(0.4, 0.1, z) * onBody;
+      black = Math.max(black, band);
+      // A pink pad on each sole, cut out of the black.
+      let pad = 0;
+      legs.forEach((foot, side) => {
+        const onLeg = smooth(0.04, 0, d[LEG_L + side]! - nearest);
+        const end = smooth(0.06, 0.1, dot(sub([x, y, z], foot.foot), foot.dir));
+        pad = Math.max(pad, onLeg * end * smooth(0.72, 0.9, dot(normal, foot.dir)));
+      });
+      black *= 1 - pad;
+      const inNose = smooth(0.02, 0.004, nose(x, y, z));
+      const { x: bx, y: by, radius } = face.blush;
+      const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
+      const blush = z > 0.2 * hs ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
+      regions.set([snoutAmount, inNose, Math.max(blush, pad)], v * 3);
+      field[v] = black;
+    }
+    // Two light passes smooth out the grid's small steps without moving the 0.5 level.
+    for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
+    for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
+    if (S.waves) skin.blendShoulders(mesh.positions, neighbors, field);
+    // A crease's shadow reaches further than the narrow band where its line shows, so its strength
+    // spreads a few vertices out from the seam, a little weaker with each step (which also fades
+    // the shadow out along the seam where it reaches the shoulder).
+    const shade = new Float32Array(count);
+    for (let v = 0; v < count; v += 1) shade[v] = creases[v * 3 + 1]!;
+    for (let pass = 0; pass < 5; pass += 1) {
+      const next = shade.slice();
+      for (let v = 0; v < count; v += 1)
+        for (let n = neighbors.start[v]!; n < neighbors.start[v + 1]!; n += 1)
+          next[v] = Math.max(next[v]!, shade[neighbors.list[n]!]! * 0.9);
+      shade.set(next);
+    }
+    for (let v = 0; v < count; v += 1) creases[v * 3 + 2] = shade[v]!;
+    cached = { ...mesh, skinIndex: skin.index, skinWeight: skin.weight, regions, hoofs, creases };
+    return cached;
+  }
+
+  function onSurface(x: number, y: number): { point: Vec3; normal: Vec3 } {
+    let z = 2;
+    for (let i = 0; i < 200; i += 1) {
+      const d = pandaDistance(x, y, z);
+      if (d < 0.0005) break;
+      z -= Math.max(d, 0.001);
+    }
+    const h = 0.002;
+    const normal = unit([
+      pandaDistance(x + h, y, z) - pandaDistance(x - h, y, z),
+      pandaDistance(x, y + h, z) - pandaDistance(x, y - h, z),
+      pandaDistance(x, y, z + h) - pandaDistance(x, y, z - h),
+    ]);
+    return { point: [x, y, z], normal };
+  }
+
+  return {
+    bones: [
+      { name: "root", parent: -1, at: [0, 0, 0] },
+      { name: "body", parent: 0, at: [0, 0, 0] },
+      { name: "head", parent: 0, at: fromHead([0, -0.65, 0]) },
+      { name: "earL", parent: 2, at: fromHead([-S.earX, S.earUp, 0]) },
+      { name: "earR", parent: 2, at: fromHead([S.earX, S.earUp, 0]) },
+      { name: "snout", parent: 2, at: fromHead([0, SNOUT_UP, 0.95]) },
+      { name: "armL", parent: 0, at: [-S.shoulderX, S.shoulderY, S.shoulderZ] },
+      { name: "armR", parent: 0, at: [S.shoulderX, S.shoulderY, S.shoulderZ] },
+      { name: "legL", parent: 0, at: [-S.hipX, S.hipY, S.hipZ] },
+      { name: "legR", parent: 0, at: [S.hipX, S.hipY, S.hipZ] },
+      { name: "foreL", parent: 6, at: arms[0]!.elbow },
+      { name: "foreR", parent: 7, at: arms[1]!.elbow },
+    ],
+    face,
+    waves: S.waves,
+    hands: arms.map(({ wrist, front }) => ({ wrist, front })),
+    view: S.view,
+    shadow: S.shadow,
+    mesh,
+    onSurface,
+  };
+}

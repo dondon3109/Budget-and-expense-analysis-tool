@@ -259,6 +259,19 @@ the figure, or the tombstone.
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a
   browser without WebGL2 keeps the SVG figure.
+- Panda prototype, preview only (not shown in the app yet, since panda is a retired species): a
+  Baby panda built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
+  with a panda's parts, so the two can be tuned apart until both are approved and share one
+  builder). It keeps the Baby pig's body, arms, legs, and rig, with a rounder head
+  (`headP` 2.05), round flattened ears sunk into the head's top corners with a shallow cup in
+  front, and a soft white muzzle melted into the lower face with a rounded black nose on top. The
+  black fur (`PANDA_PATCH`, on white `PANDA_BODY`) uses the hooves' sharp 0.5 cut: the ears, arms,
+  and legs whole up to their creases, a tear-drop patch round each eye leaning out at the bottom
+  (`PATCH`), and a band over the back of the shoulders joining the arms, with a pink pad cut out of
+  each sole. `pandaPalette` in `pigScene.ts` drops the hooves' groove at the color's edge, shades
+  creases a neutral grey instead of the pig's warm rose, scatters less of its color (white fur
+  otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
+  color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
 - The figure is returned in parts (`shadow`, `body`, `eyes`, `blink`) so the shadow stays on the
   ground while the body moves and the eyes can swap for a blink.
 

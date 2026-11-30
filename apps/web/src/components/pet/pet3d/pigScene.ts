@@ -2,6 +2,7 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { pandaModel } from "./pandaShape";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
 // PROTOTYPE: the Baby and Juvenile pig as a real 3D figure, modeled on a soft clay toy (the
@@ -17,13 +18,32 @@ interface Palette {
   nostril: string;
   hoof: string;
   blush: string;
+  /** The creases' warm shadow (see `CREASE`), as linear RGB. */
+  crease: readonly [number, number, number];
+  /**
+   * Whether the hoof color's edge is a groove (the pig's hoof caps, set into the skin) rather than
+   * just a change of color (the panda's black fur).
+   */
+  groove: boolean;
+  /** How much of its own color the material adds back as scattered light: plain, and squared. */
+  scatter: readonly [number, number];
+  /** The eyes' iris color and size (1 is the pig's). */
+  iris: string;
+  eyeSize: number;
 }
+
+/** The 3D species. */
+export type Species3D = "pig" | "panda";
 
 const mix = (a: string, b: string, t: number) =>
   `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
 
 /** The pig's original pastel peach, before a pet color tints it. */
 export const PIG_BODY = "#EEBDAE";
+
+/** The panda's original white fur and black patches, before a pet color tints them. */
+export const PANDA_BODY = "#F2EFEA";
+export const PANDA_PATCH = "#2E2B2F";
 
 /**
  * The creases between the parts, shaded as light failing to reach into a fold rather than painted
@@ -32,7 +52,8 @@ export const PIG_BODY = "#EEBDAE";
  * turned from it, as on the toy. Each fades out from the seam with no edge: a tight core
  * (`core` wide, `coreDark` deep) where the parts meet, and a soft shadow that reaches `under` into
  * the part pressed on (the body under an arm, the head under an ear) and only `over` up the part
- * pressing. `color` is a warm shadow, so a fold deepens the pink toward rose instead of grey.
+ * pressing. Its color is the palette's `crease`: a warm shadow on the pig, so a fold deepens the
+ * pink toward rose instead of grey, and a neutral one on the panda's white fur.
  */
 const CREASE = {
   core: 0.008,
@@ -42,7 +63,6 @@ const CREASE = {
   over: 0.02,
   overDark: 0.35,
   direct: 0.7,
-  color: [0.6, 0.4, 0.38] as const,
 };
 
 /**
@@ -57,6 +77,33 @@ export function pigPalette(body: string): Palette {
     nostril: mix(body, "#A3302A", 0.85),
     hoof: mix(body, "#8A3326", 0.9),
     blush: mix(body, "#E8685A", 0.75),
+    crease: [0.6, 0.4, 0.38],
+    groove: true,
+    scatter: [0.08, 0.56],
+    iris: "#4B2418",
+    eyeSize: 1,
+  };
+}
+
+/**
+ * The panda's palette from its (tinted) fur and patch colors: a creamy muzzle, a nose a little
+ * darker than the patches, soft pink blush and paw pads, and a neutral grey crease shadow, since
+ * a warm one turns white fur pink. White already scatters near full brightness, so it adds back
+ * less of its color than the pig, or it glows.
+ */
+export function pandaPalette(body: string, patch: string): Palette {
+  return {
+    body,
+    snout: mix(body, "#FFF6E8", 0.5),
+    nostril: mix(patch, "#000000", 0.4),
+    hoof: patch,
+    blush: mix(body, "#F08C96", 0.7),
+    crease: [0.5, 0.48, 0.5],
+    groove: false,
+    scatter: [0.04, 0.22],
+    // Smaller and darker, so each eye sits inside its patch with black showing all round.
+    iris: "#3A1D14",
+    eyeSize: 0.85,
   };
 }
 
@@ -103,7 +150,7 @@ function softSkin(o: Palette, waves: boolean) {
     // each hoof cap and sole, and down the groove where the toes part, the fold shades the light
     // reaching it (see `CREASE`), so the parts read as separate pieces pressed together.
     shader.uniforms.hoofColor = { value: new THREE.Color(o.hoof) };
-    shader.uniforms.creaseColor = { value: new THREE.Color(...CREASE.color) };
+    shader.uniforms.creaseColor = { value: new THREE.Color(...o.crease) };
     shader.defines = {
       ...shader.defines,
       CREASE_CORE: CREASE.core.toFixed(4),
@@ -113,6 +160,9 @@ function softSkin(o: Palette, waves: boolean) {
       CREASE_OVER: CREASE.over.toFixed(4),
       CREASE_OVER_DARK: CREASE.overDark.toFixed(3),
       CREASE_DIRECT: CREASE.direct.toFixed(3),
+      HOOF_GROOVE: o.groove ? "0.3" : "0.0",
+      SCATTER: o.scatter[0].toFixed(3),
+      SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -130,11 +180,11 @@ function softSkin(o: Palette, waves: boolean) {
       )
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + 0.3 * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
+        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.08 + diffuseColor.rgb * diffuseColor.rgb * 0.56;",
+      "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * SCATTER + diffuseColor.rgb * diffuseColor.rgb * SCATTER_SQUARED;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
@@ -201,7 +251,13 @@ function facing(object: THREE.Object3D, normal: readonly [number, number, number
  * normal, with one bright highlight to the upper right, sized with the head. Its group scales on y
  * to blink.
  */
-function eye(side: number, model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
+function eye(
+  side: number,
+  model: PigModel,
+  head: THREE.Object3D,
+  headAt: THREE.Vector3,
+  o: Palette,
+) {
   const { face } = model;
   const { point, normal } = model.onSurface(side * face.eye.x, face.eye.y);
   const group = new THREE.Group();
@@ -215,7 +271,7 @@ function eye(side: number, model: PigModel, head: THREE.Object3D, headAt: THREE.
       clearcoat: 1,
       clearcoatRoughness: 0.08,
     });
-  const iris = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy("#4B2418"));
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy(o.iris));
   iris.scale.set(0.2, 0.21, 0.075);
   const pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy("#140907"));
   pupil.scale.set(0.176, 0.186, 0.073);
@@ -227,7 +283,7 @@ function eye(side: number, model: PigModel, head: THREE.Object3D, headAt: THREE.
   spark.scale.set(0.05, 0.054, 0.02);
   spark.position.set(0.06, 0.068, 0.075);
   const bead = new THREE.Group();
-  bead.scale.setScalar(face.scale);
+  bead.scale.setScalar(face.scale * o.eyeSize);
   bead.add(iris, pupil, spark);
   group.add(bead);
   head.add(group);
@@ -311,7 +367,7 @@ function buildPig(model: PigModel, o: Palette) {
 
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
-  const eyes = [eye(-1, model, head, headAt), eye(1, model, head, headAt)];
+  const eyes = [eye(-1, model, head, headAt, o), eye(1, model, head, headAt, o)];
   const { smile, open } = mouth(model, head, headAt);
 
   return {
@@ -446,9 +502,16 @@ function lifted(waving: number, fall: number) {
  */
 export function mountPigScene(
   canvas: HTMLCanvasElement,
-  { body, still, stage }: { body: string; still: boolean; stage: PigStage },
+  {
+    species = "pig",
+    body,
+    patch = PANDA_PATCH,
+    still,
+    stage,
+  }: { species?: Species3D; body: string; patch?: string; still: boolean; stage: PigStage },
 ): PigScene {
-  const model = pigModel(stage);
+  // PROTOTYPE: the panda is a Baby only so far.
+  const model = species === "panda" ? pandaModel() : pigModel(stage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
   const snoutY = model.bones[5]!.at[1] - headY;
@@ -516,7 +579,7 @@ export function mountPigScene(
   const shadow = contactShadow(model.shadow);
   scene.add(shadow);
 
-  const pet = buildPig(model, pigPalette(body));
+  const pet = buildPig(model, species === "panda" ? pandaPalette(body, patch) : pigPalette(body));
   scene.add(pet.root);
   const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
