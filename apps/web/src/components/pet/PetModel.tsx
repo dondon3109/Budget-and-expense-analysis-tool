@@ -9,13 +9,14 @@ import { lazy, Suspense } from "react";
 
 import { PetFigure } from "./PetFigure";
 import { canDraw3D } from "./pet3d/canDraw3D";
+import type { PigStage } from "./pet3d/pigShape";
 
-// PROTOTYPE: a healthy Baby or Juvenile pig draws as a live 3D figure; three.js loads only when
-// it does.
+// PROTOTYPE: a healthy Baby, Juvenile, or Adult pig draws as a live 3D figure; three.js loads only
+// when it does.
 const PetFigure3D = lazy(() => import("./PetFigure3D"));
 
-/** The stages a pig draws in 3D. */
-const isPig3DStage = (stage: PetHatchedStage) => stage === "baby" || stage === "juvenile";
+/** The stages a pig draws in 3D: all but the Legend, whose outfit is still SVG only. */
+const isPig3DStage = (stage: PetHatchedStage): stage is PigStage => stage !== "legend";
 
 /** Whether a pet draws as the 3D figure, which plays tap reactions inside its own scene. */
 export function hasFigure3D(species: PetSpecies, stage: PetHatchedStage, health: PetFigureHealth) {

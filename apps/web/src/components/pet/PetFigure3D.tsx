@@ -6,7 +6,7 @@ import { mountPigScene, PIG_BODY, type PigScene } from "./pet3d/pigScene";
 import type { PigStage } from "./pet3d/pigShape";
 
 /**
- * PROTOTYPE: the Baby or Juvenile pig as a live 3D figure (three.js). Loaded lazily by PetModel, so three.js
+ * PROTOTYPE: the Baby, Juvenile, or Adult pig as a live 3D figure (three.js). Loaded lazily by PetModel, so three.js
  * only downloads for a pet that uses it. `still` (or reduced motion) renders one still frame. Each
  * new `tap` plays its reaction inside the scene, so the legs, ears, snout, and mouth follow through.
  */

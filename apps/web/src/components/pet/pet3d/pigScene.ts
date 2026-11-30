@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
-// PROTOTYPE: the Baby and Juvenile pig as a real 3D figure, modeled on a soft clay toy (the
+// PROTOTYPE: the Baby, Juvenile, and Adult pig as a real 3D figure, modeled on a soft clay toy (the
 // shapes are in pigShape.ts): one seamless, smoothly blended body in matte pastel peach with a soft
 // velvet sheen, a deeper snout with deep nostrils, rose-brown split hooves, round soles or trotters,
 // wide-set glossy brown eyes with one highlight, a thin smile, and soft blush, lit like a bright

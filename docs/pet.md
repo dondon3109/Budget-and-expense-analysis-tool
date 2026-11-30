@@ -146,7 +146,7 @@ the figure, or the tombstone.
   settle) while its ground shadow shrinks and fades under it, and blinks (closed eyes for about
   130ms every 3.4s). A sick pet shivers and a fading one barely breathes. A tap's reaction plays on
   top. Reduced motion stills all of it.
-- Prototype, web only: a healthy Baby or Juvenile pig draws as a live 3D figure instead
+- Prototype, web only: a healthy Baby, Juvenile, or Adult pig draws as a live 3D figure instead
   (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js). The Baby is modeled on a
   soft clay toy: a big round head with full cheeks, wider than it is tall and domed on top, on a
   chubby round body nearly as wide as the head, widest at the hips and narrowing a little toward
@@ -253,7 +253,12 @@ the figure, or the tombstone.
   its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
-  shrink with it), and the camera stands a little further back so the taller figure fits. Each
+  shrink with it), and the camera stands a little further back so the taller figure fits. The
+  Adult (`ADULT` in `pigShape.ts`, also after the SVG template, with no reference photo) is the
+  Juvenile grown up: it stands taller on longer legs that show below the belly, its body a little
+  fuller and deeper, its arms a little longer and thicker with the same nearly straight rest and
+  the same wave, and its head the Baby's at 86%, so it has less of a baby face; the camera stands
+  back again to fit it. The Legend keeps the SVG figure until its outfit is modeled. Each
   stage meshes once per page, the first time it shows. `PetModel`
   picks the 3D or SVG figure for both the pet page and the pet pop-up, so the look never switches
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js

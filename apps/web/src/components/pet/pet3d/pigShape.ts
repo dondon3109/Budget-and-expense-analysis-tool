@@ -31,7 +31,8 @@ import {
 // head with full cheeks on a chubby round body, ears that rise from the top corners and flop
 // forward, little arms resting on the belly ending in split hooves, stubby legs, and a short snout
 // with deep nostrils. The Baby sits with its legs stretched forward showing round soles; the
-// Juvenile is the same toy a little older, standing on its legs. Every part melts into its
+// Juvenile is the same toy a little older, standing on its legs, and the Adult older again, taller
+// on longer legs. Every part melts into its
 // neighbor (`smin`), so the figure is one seamless piece with soft creases, like the toy; the arms
 // melt in only at the shoulder, so they stand apart as limbs.
 //
@@ -41,7 +42,7 @@ type Vec3 = readonly [number, number, number];
 type Field = (x: number, y: number, z: number) => number;
 
 /** The stages that draw as the 3D pig. */
-export type PigStage = Extract<PetHatchedStage, "baby" | "juvenile">;
+export type PigStage = Extract<PetHatchedStage, "baby" | "juvenile" | "adult">;
 
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -229,7 +230,50 @@ const JUVENILE: PigShape = {
   shadow: [2.6, 1.4, 0.15],
 };
 
-const SHAPES: Record<PigStage, PigShape> = { baby: BABY, juvenile: JUVENILE };
+/**
+ * The Adult: the Juvenile grown up, after the SVG figure's proportions. It stands taller on longer
+ * legs, its body fuller and deeper through the belly, and its head (and with it the eyes) smaller
+ * again for its body, so it reads as the same pig with less of a baby face.
+ */
+const ADULT: PigShape = {
+  ...JUVENILE,
+  headY: 2.98,
+  headScale: 0.86,
+  bodyY: 1.6,
+  bodyRx: 0.97,
+  bodyRy: 1.08,
+  bodyRz: 0.95,
+  bodyTaper: 0.22,
+  tummyY: 1.4,
+  tummyZ: 0.56,
+  tummyRx: 0.7,
+  tummyRy: 0.68,
+  shoulderX: 0.8,
+  shoulderY: 2.0,
+  shoulderZ: 0.36,
+  elbowX: 0.97,
+  elbowY: 1.76,
+  elbowZ: 0.5,
+  wristX: 1.0,
+  wristY: 1.5,
+  wristZ: 0.62,
+  armR: 0.22,
+  handR: 0.17,
+  hoofR: 0.16,
+  hipX: 0.45,
+  hipY: 0.78,
+  footX: 0.5,
+  footY: 0.3,
+  footZ: 0.14,
+  legR: 0.38,
+  footR: 0.34,
+  trotter: 0.18,
+  top: 3.95,
+  view: 1.16,
+  shadow: [2.8, 1.5, 0.15],
+};
+
+const SHAPES: Record<PigStage, PigShape> = { baby: BABY, juvenile: JUVENILE, adult: ADULT };
 
 /**
  * A flat, tapered petal from `a` to `b`: a round cone squashed along `normal` to `thickness` of its
