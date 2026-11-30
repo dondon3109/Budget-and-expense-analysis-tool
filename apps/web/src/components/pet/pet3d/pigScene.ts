@@ -583,16 +583,18 @@ export function mountPigScene(
 
   const pet = buildPig(model, species === "panda" ? pandaPalette(body, patch) : pigPalette(body));
   scene.add(pet.root);
-  if (panda?.outfit)
-    dressPanda(
-      panda,
-      { head: pet.head, body: pet.body, forearm: pet.forearms[1]! },
-      scene.environment,
-    );
+  const outfit = panda?.outfit
+    ? dressPanda(
+        panda,
+        { head: pet.head, body: pet.body, forearm: pet.forearms[1]! },
+        scene.environment,
+      )
+    : null;
   const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
+  const bodyTurn = new THREE.Quaternion();
 
   // Springs for the parts that follow the body. Ears are loose and wobbly, legs a little firmer.
   const earSprings = [new Spring(140, 6), new Spring(140, 6)];
@@ -733,6 +735,15 @@ export function mountPigScene(
     const blinking = t % BLINK > BLINK - 0.14;
     const eyeOpen = blinking ? 0.12 : 1 - joy * 0.75;
     for (const eye of pet.eyes) eye.scale.y = eyeOpen;
+
+    // The staff rides the paw but stays upright with the body, so a wave lifts it like a banner
+    // instead of swinging it level across the face.
+    if (outfit) {
+      pet.root.updateMatrixWorld(true);
+      pet.body.getWorldQuaternion(bodyTurn);
+      pet.forearms[1]!.getWorldQuaternion(outfit.staff.quaternion);
+      outfit.staff.quaternion.invert().multiply(bodyTurn);
+    }
   }
 
   const dispose = () => {

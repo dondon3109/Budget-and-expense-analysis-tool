@@ -253,7 +253,8 @@ function bambooStaff(length: number, environment: THREE.Texture | null) {
 /**
  * Dresses the Legend panda: the straw hat on its head, the sash on its body, and the bamboo staff
  * held upright in its right paw, standing just in front of it. Each piece is placed at rest in
- * figure space and then hung on its bone, so it rides that bone from there.
+ * figure space and then hung on its bone, so it rides that bone from there. The staff is returned
+ * so the scene can keep it upright while the paw moves.
  */
 export function dressPanda(
   model: PandaModel,
@@ -270,4 +271,5 @@ export function dressPanda(
   const staff = bambooStaff(2.1, environment);
   staff.position.set(wrist[0] + 0.03, wrist[1] + 0.15, wrist[2] + 0.13);
   hang(staff, bones.forearm, model.bones[11]!.at);
+  return { staff };
 }

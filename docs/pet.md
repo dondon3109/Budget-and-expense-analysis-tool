@@ -281,7 +281,8 @@ the figure, or the tombstone.
   pin to the forearm bone. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
   medallion on the chest, and a golden bamboo staff with a leaf held upright in the right paw, each
-  a rigid mesh riding its bone so it follows the hop and the wave.
+  a rigid mesh riding its bone so it follows the hop and the wave. The staff turns back upright
+  with the body every frame, so a wave lifts it like a banner and it never crosses the face.
 - The figure is returned in parts (`shadow`, `body`, `eyes`, `blink`) so the shadow stays on the
   ground while the body moves and the eyes can swap for a blink.
 
