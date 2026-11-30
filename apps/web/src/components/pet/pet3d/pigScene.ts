@@ -383,6 +383,33 @@ function buildPig(model: PigModel, o: Palette) {
     eyes,
     smile,
     open,
+    armpit: armpitPaint(geometry, shape.armpit),
+  };
+}
+
+/**
+ * Paints `armpit` (see `PigMesh`) into the hoof field as each arm rises: `raise(left, right)`
+ * takes how far each arm is up (0 to 1). A figure with no armpit field gets a no-op.
+ */
+function armpitPaint(geometry: THREE.BufferGeometry, armpit: Float32Array | undefined) {
+  if (!armpit) return (_left: number, _right: number) => {};
+  const hoof = geometry.getAttribute("hoof") as THREE.BufferAttribute;
+  const field = hoof.array as Float32Array;
+  const rest = Float32Array.from({ length: armpit.length }, (_, v) => field[v * 3]!);
+  const left = Float32Array.from({ length: armpit.length }, (_, v) => {
+    const x = (geometry.getAttribute("position") as THREE.BufferAttribute).getX(v);
+    return x < 0 ? 1 : 0;
+  });
+  let last = [0, 0];
+  return (l: number, r: number) => {
+    if (l === last[0] && r === last[1]) return;
+    last = [l, r];
+    for (let v = 0; v < armpit.length; v += 1) {
+      if (armpit[v] === 0) continue;
+      const up = left[v] ? l : r;
+      field[v * 3] = Math.max(rest[v]!, armpit[v]! * Math.min(up * 2, 1));
+    }
+    hoof.needsUpdate = true;
   };
 }
 
@@ -439,7 +466,7 @@ const WAVE = 1.6;
  * the forearm with it by `wag`.
  */
 const WAVE_POSE = {
-  lift: 0.45,
+  lift: 0.75,
   forward: 0.4,
   sway: 0.2,
   wag: 0.2,
@@ -686,6 +713,7 @@ export function mountPigScene(
         smoothstep(waving, 0.3, 0.55) * (1 - smoothstep(waving, WAVE - 0.6, WAVE - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
     }
+    pet.armpit(Math.min(up, 1), Math.min(up, 1));
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.

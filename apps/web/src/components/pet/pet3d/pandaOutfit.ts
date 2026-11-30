@@ -131,7 +131,7 @@ function strawHat(model: PandaModel) {
  * passes under the arms where they meet the body.
  */
 function sash(model: PandaModel, environment: THREE.Texture | null) {
-  const left = model.bones[6]!.at;
+  const left = model.shoulders[0]!;
   const right = model.bones[9]!.at;
   const from = new THREE.Vector3(left[0] * 0.9, left[1] + 0.08, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
