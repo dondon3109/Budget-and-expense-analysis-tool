@@ -218,37 +218,39 @@ the figure, or the tombstone.
   The Juvenile is the same toy a little older (`JUVENILE` in `pigShape.ts`, after the SVG
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
-  slimmer and shallower. Its arms hang at its sides, close to the body but clear of it below the
-  shoulder (only the shoulder melts in, `melt`), with a slight bend at the elbow and a blunt hoof
-  cap that continues the forearm. Each has an elbow (a forearm bone). A happy tap (or a dance)
-  makes it wave hello with both hands (`waves`, Juvenile only), like a child saying hi: the arms
-  spring up with a little overshoot, the hands coming up in front of the body, to a raised pose
-  with the upper arms out and a little forward, the forearms leaning a little out from upright,
-  and the hooves facing the viewer beside the head at cheek height. There the forearms wag side to
-  side in the picture's plane, the whole arm swaying with them at the shoulder, so the wave reads
-  from the front; the lean keeps each hoof clear of the cheek at the inward end. Then the arms come
-  back down, 1.6s in all (`WAVE_POSE` in `pigScene.ts`). Each upper arm turns the shortest way
-  between poses, and each forearm only bends at its elbow, never twisting against the upper arm.
-  A waving arm's elbow bends at four joints spread over a wide blend (`ELBOW_JOINTS`,
-  `elbowBlend`, bones `bendL1`..`bendR3` between the upper arm and the forearm), each turning an
-  even share about a point on the inside of the bend, so the arm rolls into one round curve whose
-  inside keeps its length, like a plush toy's, instead of folding at a corner. A waving pig's skin
-  is dual quaternion skinned (`DUAL_SKIN`), so a far bend keeps its thickness: the elbow and the
-  armpit round instead of pinching; the breath's stretch and the snout's squish still blend
-  linearly. Its shine takes only the light that truly reaches the surface, not the wrapped light
-  that softens the rest of the toy, which would draw a thin white line along a raised arm's edges
-  and the toe split. Next to a waving arm each vertex follows only the part it lies on, and the
-  skin round each shoulder then gets a smooth blend from all arm to body and head beyond
-  (`blendShoulders` in `pet3d/pigSkin.ts`, which holds the skin weights, the elbow split, and the
-  bend bones; `pigShape.ts` hands it each vertex's distances to the parts). The blend averages
-  each vertex's whole set of weights over the mesh's own neighbors, the arm's bones counted as one,
-  within 0.5 of the shoulder and fading out over its edge, so it reaches the belly only through
-  the shoulder, and only down the arm's top 30%, or the body's share creeps along the inside of
-  the arm and knots the elbow. It takes in the head's underside above the shoulder too: left out,
-  the skin between head and body jumps from one to the other there, and a raised arm's top folds
-  it over where it tucks under the head (a white notch at the inward end of the wave). So the arm
-  lifts away without dragging the body's skin, tearing streaks under it, or folding the neck. The
-  Baby's arms lie on its belly, so they never wave, and it keeps linear skinning and the wrapped
+  slimmer and shallower. Its arms are short and stubby, the hooves ending about level with the
+  belly's widest point: each stands well off the body below the shoulder (only the shoulder melts
+  in, `melt`; `armRest` 1.9, eased in over most of the arm, `restOver` 0.9), so it runs nearly
+  straight from shoulder to hoof with a gentle bend at the elbow, ending in a blunt hoof cap that
+  continues the forearm. Each arm has two bones, the upper arm and the forearm, split at mid-arm
+  over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a dance) makes it wave hello with
+  both hands (`waves`, Juvenile only), like a child saying hi: each arm stays as stiff as a plush
+  toy's and springs up with a little overshoot. The upper arm turns at the shoulder until it
+  points out to the side and a little up and forward, while the forearm swings round the elbow
+  keeping its bend, from hanging down through pointing at the viewer to standing up, so the hands
+  come up in front of the body and end beside the jaw with the hooves facing the viewer. Short arms
+  cannot reach cheek height clear of the head: the hooves top out about level with the mouth. There
+  the whole arm sways about the shoulder in the picture's plane and the elbow wags the forearm with
+  it, so the wave reads from the front. Then the arms come back down, 1.6s in all (`WAVE_POSE` in
+  `pigScene.ts`). Raised, the forearm is bent the other way from how it hangs, so the elbow has
+  turned through twice its rest bend; that is why the arms rest nearly straight, since a sharper
+  rest bend folds the elbow. A waving pig's skin is linearly skinned like the Baby's. Its shine
+  takes only the light that truly reaches the surface, not the wrapped light that softens the rest
+  of the toy, which would draw a thin white line along a raised arm's edges and the toe split. Next
+  to a waving arm each vertex follows only the part it lies on, and the skin round each shoulder
+  then gets a smooth blend from all arm to body and head beyond (`blendShoulders` in
+  `pet3d/pigSkin.ts`, which holds the skin weights and the elbow split; `pigShape.ts` hands it each
+  vertex's distances to the parts). The blend averages each vertex's whole set of weights over the
+  mesh's own neighbors, the arm's bones counted as one, within 0.7 of the shoulder and fading out
+  over its edge, so it reaches the belly only through the shoulder, and only down the arm's top
+  60%, or the body's share creeps along the inside of the arm onto the forearm and knots the elbow.
+  It takes in the head's underside above the shoulder too: left out, the skin between head and
+  body jumps from one to the other there, and a raised arm's top folds it over where it tucks
+  under the head (a white notch at the inward end of the wave). The hoof caps stay out of it:
+  wherever a cap is drawn as hoof it follows its forearm alone, or a share of the body lagging
+  behind it nicks pink skin into its rim as the arm rises. So the arm lifts away without
+  dragging the body's skin, tearing streaks under it, or folding the neck. The Baby's arms lie on
+  its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
   shrink with it), and the camera stands a little further back so the taller figure fits. Each

@@ -7,7 +7,6 @@ import {
   EAR_L,
   EAR_R,
   ELBOW_AT,
-  elbowBones,
   HEAD,
   LEG_L,
   LEG_R,
@@ -118,8 +117,8 @@ const BABY = {
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
-  // length past the elbow (negative is before it). A waving arm bends at joints spread over it,
-  // and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
+  // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
+  // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
   elbowBlend: [-0.12, 0.12] as readonly [number, number],
   // The hoof: a cone `hoofR` thick reaching `hoofLen` from the wrist and narrowing to `hoofPoint`
   // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
@@ -191,12 +190,12 @@ const JUVENILE: PigShape = {
   shoulderX: 0.76,
   shoulderY: 1.56,
   shoulderZ: 0.36,
-  elbowX: 0.86,
-  elbowY: 1.3,
-  elbowZ: 0.55,
-  wristX: 0.84,
-  wristY: 1.04,
-  wristZ: 0.76,
+  elbowX: 0.9,
+  elbowY: 1.4,
+  elbowZ: 0.47,
+  wristX: 0.93,
+  wristY: 1.24,
+  wristZ: 0.58,
   armR: 0.2,
   handR: 0.16,
   handDroop: 0,
@@ -205,10 +204,13 @@ const JUVENILE: PigShape = {
   hoofPoint: 0.75,
   hoofDown: 0,
   hoofBack: 0,
-  armRest: 1.35,
+  // Short arms stand well off the body, easing off it over most of their length, so each runs
+  // nearly straight from shoulder to hoof: the wave swings the forearm to the elbow's other side,
+  // and a sharp rest bend would fold the elbow on the way.
+  armRest: 1.9,
   restOut: 0.5,
   restFrom: 0,
-  restOver: 0.15,
+  restOver: 0.9,
   melt: 1,
   waves: true,
   elbowBlend: [-0.25, 0.25],
@@ -485,11 +487,6 @@ function buildModel(S: PigShape): PigModel {
       forearm,
       front,
       across,
-      /** The point on the arm's line `t` along it. */
-      at(t: number): Vec3 {
-        const i = Math.min(Math.floor(t * steps), steps - 1);
-        return sub(points[i]!, scaled(sub(points[i]!, points[i + 1]!), t * steps - i));
-      },
       /** How far along the arm (0 at the shoulder, 1 at the wrist and hoof) a point lies. */
       along(x: number, y: number, z: number) {
         let best = Infinity;
@@ -800,10 +797,10 @@ function buildModel(S: PigShape): PigModel {
       hoofs[v * 3 + 1] = across;
       hoofs[v * 3 + 2] = split;
     }
-    if (S.waves) skin.blendShoulders(mesh.positions, neighbors);
     // Two light passes smooth out the grid's small steps without moving the 0.5 level.
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
     for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
+    if (S.waves) skin.blendShoulders(mesh.positions, neighbors, field);
     // A crease's shadow reaches further than the narrow band where its line shows, so its strength
     // spreads a few vertices out from the seam, a little weaker with each step (which also fades
     // the shadow out along the seam where it reaches the shoulder).
@@ -849,7 +846,8 @@ function buildModel(S: PigShape): PigModel {
       { name: "armR", parent: 0, at: [S.shoulderX, S.shoulderY, S.shoulderZ] },
       { name: "legL", parent: 0, at: [-S.hipX, S.hipY, S.hipZ] },
       { name: "legR", parent: 0, at: [S.hipX, S.hipY, S.hipZ] },
-      ...elbowBones(arms, S),
+      { name: "foreL", parent: 6, at: arms[0]!.elbow },
+      { name: "foreR", parent: 7, at: arms[1]!.elbow },
     ],
     face,
     waves: S.waves,

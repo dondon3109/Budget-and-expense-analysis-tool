@@ -1,8 +1,7 @@
 import { smooth, type MeshNeighbors } from "./sdfMesh";
 
-// The pig's skin: which bones each vertex of the meshed pig follows, and the joints a waving arm
-// bends at. `pigShape` models and meshes the figure, then hands each vertex's distances to the
-// parts here.
+// The pig's skin: which bones each vertex of the meshed pig follows. `pigShape` models and meshes
+// the figure, then hands each vertex's distances to the parts here.
 
 type Vec3 = readonly [number, number, number];
 
@@ -21,25 +20,18 @@ export const PARTS = 9;
 const FOREARM = PARTS + 1;
 // Where the elbow sits along the arm (0 at the shoulder, 1 at the wrist).
 export const ELBOW_AT = 0.5;
-// A waving arm bends at this many joints spread evenly over its elbow blend, each turning an even
-// share, so it rolls into one round curve. The pieces between them follow the forearm bones.
-const ELBOW_JOINTS = 4;
-const BENDS = FOREARM + 2;
 // How far round a waving arm's shoulder its skin blends (`blendShoulders`), fading out over the
 // last `SHOULDER_FADE` of that; how far down the arm (0 at the shoulder, 1 at the wrist); and the
 // passes it takes to settle. The reach takes in the head's underside above the shoulder, where a
 // raised arm's top tucks in.
-const SHOULDER_REACH = 0.5;
+const SHOULDER_REACH = 0.7;
 const SHOULDER_FADE = 0.15;
-const SHOULDER_DOWN_ARM = 0.3;
+const SHOULDER_DOWN_ARM = 0.6;
 const SHOULDER_PASSES = 200;
 
 /** What the skin needs of an arm: its line from the shoulder (0) to the wrist (1). */
 export interface SkinArm {
   shoulder: Vec3;
-  elbow: Vec3;
-  /** The point on the arm's line `t` along it. */
-  at(t: number): Vec3;
   /** How far along the arm a point lies. */
   along(x: number, y: number, z: number): number;
 }
@@ -48,40 +40,6 @@ export interface SkinArm {
 interface ArmBend {
   waves: boolean;
   elbowBlend: readonly [number, number];
-}
-
-/** A waving arm's bones from the shoulder out. */
-const armBones = (side: number) => [
-  ARM_L + side + 1,
-  ...Array.from({ length: ELBOW_JOINTS - 1 }, (_, k) => BENDS + side * (ELBOW_JOINTS - 1) + k),
-  FOREARM + side,
-];
-
-/** The joint the `j`th bone past a waving upper arm turns at. */
-const joint = (arm: SkinArm, [from, to]: readonly [number, number], j: number) =>
-  arm.at(ELBOW_AT + from + ((j - 0.5) * (to - from)) / ELBOW_JOINTS);
-
-/** The rig's forearm bones and then, for a pig that waves, the bend bones; after the part bones. */
-export function elbowBones(arms: readonly SkinArm[], { waves, elbowBlend }: ArmBend) {
-  return [
-    {
-      name: "foreL",
-      parent: 6,
-      at: waves ? joint(arms[0]!, elbowBlend, ELBOW_JOINTS) : arms[0]!.elbow,
-    },
-    {
-      name: "foreR",
-      parent: 7,
-      at: waves ? joint(arms[1]!, elbowBlend, ELBOW_JOINTS) : arms[1]!.elbow,
-    },
-    ...(waves ? [0, 1] : []).flatMap((side) =>
-      Array.from({ length: ELBOW_JOINTS - 1 }, (_, k) => ({
-        name: `bend${side ? "R" : "L"}${k + 1}`,
-        parent: ARM_L + side + 1,
-        at: joint(arms[side]!, elbowBlend, k + 1),
-      })),
-    ),
-  ];
 }
 
 /**
@@ -94,8 +52,8 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
   // The part each vertex lies on.
   const owner = new Uint8Array(count);
   const [blendFrom, blendTo] = elbowBlend;
-  const sideBones = [armBones(0), armBones(1)];
-  const isArm = (bone: number, side: number) => sideBones[side]!.includes(bone);
+  const isArm = (bone: number, side: number) =>
+    bone === ARM_L + side + 1 || bone === FOREARM + side;
 
   /**
    * Skins vertex `v` at (`x`, `y`, `z`) from its distances `d` to the parts, `order` listing the
@@ -127,17 +85,8 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
       }
       const side = part - ARM_L;
       const along = w === 0 ? 0 : arms[side]!.along(x, y, z) - ELBOW_AT;
-      if (!waves) {
-        const fore = w === 0 ? 0 : smooth(blendFrom, blendTo, along);
-        influences.push([part + 1, w * (1 - fore)], [FOREARM + side, w * fore]);
-        continue;
-      }
-      // Across the elbow blend the skin passes from piece to piece, half and half at each joint.
-      const u = Math.min(Math.max((along - blendFrom) / (blendTo - blendFrom), 0), 1);
-      const piece = Math.min(Math.floor(u * ELBOW_JOINTS), ELBOW_JOINTS - 1);
-      const f = u * ELBOW_JOINTS - piece;
-      const bones = sideBones[side]!;
-      influences.push([bones[piece]!, w * (1 - f)], [bones[piece + 1]!, w * f]);
+      const fore = w === 0 ? 0 : smooth(blendFrom, blendTo, along);
+      influences.push([part + 1, w * (1 - fore)], [FOREARM + side, w * fore]);
     }
     influences.sort((a, b) => b[1] - a[1]);
     let total = 0;
@@ -164,9 +113,35 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
    * below it the arm hangs clear of the body and nothing joins them. Over the reach's last
    * `SHOULDER_FADE` it fades back to each vertex's own weights, so the arm's share comes to rest
    * there instead of stopping on a slope, which tugged a crease on the chin's front as the arm rose.
+   * Each hand's hoof cap (where `hoof`, the hoof color, is above 0 on the arm) stays out of the
+   * blend and follows its forearm alone wherever it is drawn as hoof (the shader's cut at 0.5): on a
+   * short arm the cap's color reaches the blend's lowest vertices, and a share of the body or the
+   * upper arm there lags behind the cap as the arm rises, nicking pink skin into its rim. Below the
+   * cut, drawn as skin, the cap's fringe eases back to the arm's own split, since a sudden switch to
+   * the forearm folds the skin at the fringe's edge.
    */
-  function blendShoulders(positions: Float32Array, { start, list }: MeshNeighbors) {
+  function blendShoulders(
+    positions: Float32Array,
+    { start, list }: MeshNeighbors,
+    hoof: Float32Array,
+  ) {
     const sideOf = (v: number) => (positions[v * 3]! < 0 ? 0 : 1);
+    const onHoof = (v: number) => hoof[v]! > 0 && owner[v] === ARM_L + sideOf(v);
+    for (let v = 0; v < count; v += 1) {
+      if (!onHoof(v)) continue;
+      const hold = smooth(0, 0.5, hoof[v]!);
+      // The forearm's slot, or the weakest bone's (the last, as `weigh` sorts them) if it has none.
+      let slot = 3;
+      for (let i = 0; i < 4; i += 1) if (index[v * 4 + i] === FOREARM + sideOf(v)) slot = i;
+      index[v * 4 + slot] = FOREARM + sideOf(v);
+      let kept = 0;
+      for (let i = 0; i < 4; i += 1) {
+        if (i === slot) continue;
+        weight[v * 4 + i]! *= 1 - hold;
+        kept += weight[v * 4 + i]!;
+      }
+      weight[v * 4 + slot] = 1 - kept;
+    }
     const free: number[] = [];
     const fade: number[] = [];
     for (let v = 0; v < count; v += 1) {
@@ -176,12 +151,12 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
       const far = Math.hypot(x - sx, y - sy, z - sz);
       // A vertex in no triangle has no neighbors to average.
       if (far >= SHOULDER_REACH || start[v + 1] === start[v]) continue;
-      // Lower down the arm, the body's share would creep along its inside to the elbow, which
-      // then knots as it bends.
+      // Lower down the arm, the body's share would creep along its inside onto the forearm, which
+      // then knots as the elbow turns.
       const blends =
         owner[v] === BODY ||
         owner[v] === HEAD ||
-        (owner[v] === ARM_L + side && arms[side]!.along(x, y, z) < SHOULDER_DOWN_ARM);
+        (owner[v] === ARM_L + side && !onHoof(v) && arms[side]!.along(x, y, z) < SHOULDER_DOWN_ARM);
       if (!blends) continue;
       free.push(v);
       fade.push(Math.min(1, (SHOULDER_REACH - far) / SHOULDER_FADE));
@@ -189,7 +164,7 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
 
     // The blend reads only the vertices it moves and their neighbors, a row each, and only the
     // bones they start with can mix in it, a column each (the arm's bones as one, `ARM`).
-    const ARM = BENDS + 2 * (ELBOW_JOINTS - 1);
+    const ARM = FOREARM + 2;
     const boneOf = (v: number, i: number) =>
       isArm(index[v * 4 + i]!, sideOf(v)) ? ARM : index[v * 4 + i]!;
     const row = new Int32Array(count).fill(-1);
