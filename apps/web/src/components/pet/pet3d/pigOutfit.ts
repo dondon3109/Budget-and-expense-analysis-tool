@@ -114,7 +114,7 @@ function topHat(model: PigModel, environment: THREE.Texture | null) {
 function sash(model: PigModel, environment: THREE.Texture | null) {
   const left = model.bones[6]!.at;
   const right = model.bones[9]!.at;
-  const from = new THREE.Vector3(left[0] * 0.9, left[1] + 0.08, 0);
+  const from = new THREE.Vector3(left[0] * 0.6, left[1] + 0.12, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();

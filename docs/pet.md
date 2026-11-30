@@ -220,8 +220,10 @@ the figure, or the tombstone.
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
   slimmer and shallower. Its arms are short and stubby, the hooves ending about level with the
   belly's widest point: each stands well off the body below the shoulder (only the shoulder melts
-  in, `melt`; `armRest` 1.9, eased in over most of the arm, `restOver` 0.9), so it runs nearly
-  straight from shoulder to hoof with a gentle bend at the elbow, ending in a blunt hoof cap that
+  in, `melt`; `armRest` 1.9, eased in over most of the arm, `restOver` 0.9), so it hangs straight
+  down and a little forward along the front of the belly, not bowed out to the side (the elbow on
+  the line from shoulder to wrist, and the push off the body mostly forward, `restOut` 0.25),
+  ending in a blunt hoof cap that
   continues the forearm. Each arm has two bones, the upper arm and the forearm, split at mid-arm
   over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a dance) makes it wave hello with
   both hands (`waves`, Juvenile only), like a child saying hi: each arm stays as stiff as a plush
@@ -260,8 +262,8 @@ the figure, or the tombstone.
   the same wave, and its head the Baby's at 86%, so it has less of a baby face; the camera stands
   back again to fit it. The Legend is the Adult in its outfit (`pet3d/pigOutfit.ts`, after the
   SVG figure's): a small charcoal top hat with a gold band, sunk onto the crown between the ears
-  and tipped a little back and to the right; a matte purple satin sash from the left shoulder,
-  under the arm, across the belly to the right hip and round the back, with a gold medallion on
+  and tipped a little back and to the right; a matte purple satin sash from the left shoulder
+  (starting inside the arm's root, so a raised arm never drags skin over it), across the belly to the right hip and round the back, with a gold medallion on
   the chest; and a gold coin with a raised rim and inner ring, held upright under the right hoof.
   Each piece is a rigid mesh hung on one bone (hat on the head, sash on the body, coin on the right
   forearm), so the hat bobs with the head and the coin rises with the wave. The sash is fitted to
