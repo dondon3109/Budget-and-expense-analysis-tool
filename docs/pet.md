@@ -220,10 +220,10 @@ the figure, or the tombstone.
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
   slimmer and shallower. Its arms are short and stubby, the hooves ending about level with the
   belly's widest point: each stands well off the body below the shoulder (only the shoulder melts
-  in, `melt`; `armRest` 1.9, eased in over most of the arm, `restOver` 0.9), so it hangs straight
-  down and a little forward along the front of the belly, not bowed out to the side (the elbow on
-  the line from shoulder to wrist, and the push off the body mostly forward, `restOut` 0.25),
-  ending in a blunt hoof cap that
+  in, `melt`; `armRest` 1.6, eased in over most of the arm, `restOver` 0.9), so it hangs straight
+  down the side like the panda's, not bowed out (the wrist low and out, the elbow on the line from
+  shoulder to wrist, and the push off the body sideways, `restOut` 0.9; any closer than `armRest`
+  1.6 and a wave drags the body's skin into webs), ending in a blunt hoof cap that
   continues the forearm. Each arm has two bones, the upper arm and the forearm, split at mid-arm
   over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a dance) makes it wave hello with
   both hands (`waves`, Juvenile only), like a child saying hi: each arm stays as stiff as a plush
