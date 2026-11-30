@@ -592,7 +592,8 @@ function buildModel(S: PandaShape): PigModel {
       const sideways = Math.min(Math.abs(x) / S.bodyRx, 1);
       const lower = S.shoulderY + 0.04 - 0.5 * sideways * sideways;
       // Its front edge runs diagonally down and back from the shoulder, like a vest's armhole.
-      const front = Math.min(0.05 + 0.7 * (y - S.shoulderY + 0.25), 0.3);
+      // It stops behind the shoulder's top, or a sliver of it shows past the arm under the chin.
+      const front = Math.min(0.05 + 0.7 * (y - S.shoulderY + 0.25), 0.1);
       const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
       black = Math.max(black, band);
       // A pink pad on each sole, cut out of the black.
