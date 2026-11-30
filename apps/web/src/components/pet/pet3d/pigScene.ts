@@ -26,6 +26,11 @@ interface Palette {
    * just a change of color (the panda's black fur).
    */
   groove: boolean;
+  /**
+   * How much of the velvet sheen the hoof color keeps (1 all of it). The sheen is the body's pale
+   * glow, so on the panda's black fur it would turn any patch facing the key light silver grey.
+   */
+  hoofSheen: number;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
   scatter: readonly [number, number];
   /** The eyes' iris color and size (1 is the pig's). */
@@ -56,6 +61,10 @@ export const PANDA_PATCH = "#2E2B2F";
  * pressing. Its color is the palette's `crease`: a warm shadow on the pig, so a fold deepens the
  * pink toward rose instead of grey, and a neutral one on the panda's white fur.
  */
+// How much of its shine a raised arm's armpit loses (`armpit`): the skin stretched there turns to
+// the key light at odd angles, where black fur shows a broad grey shine.
+const ARMPIT_GLOSS = 0.85;
+
 const CREASE = {
   core: 0.008,
   coreDark: 0.6,
@@ -80,6 +89,7 @@ export function pigPalette(body: string): Palette {
     blush: mix(body, "#E8685A", 0.75),
     crease: [0.6, 0.4, 0.38],
     groove: true,
+    hoofSheen: 1,
     scatter: [0.08, 0.56],
     iris: "#4B2418",
     eyeSize: 1,
@@ -101,6 +111,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     blush: mix(body, "#F08C96", 0.7),
     crease: [0.5, 0.48, 0.5],
     groove: false,
+    hoofSheen: 0.15,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
     iris: "#3A1D14",
@@ -144,6 +155,9 @@ function softSkin(o: Palette, waves: boolean) {
     sheenRoughness: 0.5,
     sheenColor: new THREE.Color(mix(o.body, "#FFF4EE", 0.6)),
   });
+  // How far each arm is raised (left, right, 0 to 1), for the armpit's paint (`armpit`).
+  const armRaise = { value: new THREE.Vector2() };
+  material.userData.armRaise = armRaise;
   material.onBeforeCompile = (shader) => {
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
     // one pixel, so the edge is as crisp as the eyes' however coarse the mesh is there. Where an
@@ -151,6 +165,7 @@ function softSkin(o: Palette, waves: boolean) {
     // each hoof cap and sole, and down the groove where the toes part, the fold shades the light
     // reaching it (see `CREASE`), so the parts read as separate pieces pressed together.
     shader.uniforms.hoofColor = { value: new THREE.Color(o.hoof) };
+    shader.uniforms.armRaise = armRaise;
     shader.uniforms.creaseColor = { value: new THREE.Color(...o.crease) };
     shader.defines = {
       ...shader.defines,
@@ -162,34 +177,40 @@ function softSkin(o: Palette, waves: boolean) {
       CREASE_OVER_DARK: CREASE.overDark.toFixed(3),
       CREASE_DIRECT: CREASE.direct.toFixed(3),
       HOOF_GROOVE: o.groove ? "0.3" : "0.0",
+      HOOF_SHEEN: o.hoofSheen.toFixed(3),
+      ARMPIT_GLOSS: ARMPIT_GLOSS.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec3 hoof;\nattribute vec3 crease;\nvarying vec3 vHoof;\nvarying vec3 vCrease;",
+        "#include <common>\nattribute vec3 hoof;\nattribute vec3 crease;\nattribute float armpit;\nuniform vec2 armRaise;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\nvarying float vArmpit;",
       )
       .replace(
         "#include <color_vertex>",
-        "#include <color_vertex>\n\tvHoof = hoof;\n\tvCrease = crease;",
+        "#include <color_vertex>\n\tvHoof = hoof;\n\tvCrease = crease;\n\tvArmpit = armpit * min( ( position.x < 0.0 ? armRaise.x : armRaise.y ) * 2.0, 1.0 );",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;",
+        "#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\nvarying float vArmpit;",
       )
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
+        "#include <color_fragment>\n\tfloat hoofField = max( vHoof.x, vArmpit );\n\tfloat hoofEdge = fwidth( hoofField ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, hoofField );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( hoofField - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>",
+      "#include <lights_physical_fragment>\n\tmaterial.sheenColor *= mix( 1.0, HOOF_SHEEN, onHoof );",
+    );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * SCATTER + diffuseColor.rgb * diffuseColor.rgb * SCATTER_SQUARED;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
-      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
+      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion * ( 1.0 - ARMPIT_GLOSS * vArmpit );\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
     // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
@@ -343,6 +364,11 @@ function buildPig(model: PigModel, o: Palette) {
   geometry.setAttribute("color", new THREE.BufferAttribute(pigColors(shape.regions, o), 3));
   geometry.setAttribute("hoof", new THREE.BufferAttribute(shape.hoofs, 3));
   geometry.setAttribute("crease", new THREE.BufferAttribute(shape.creases, 3));
+  const count = shape.positions.length / 3;
+  geometry.setAttribute(
+    "armpit",
+    new THREE.BufferAttribute(shape.armpit ?? new Float32Array(count), 1),
+  );
   geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(shape.skinIndex, 4));
   geometry.setAttribute("skinWeight", new THREE.BufferAttribute(shape.skinWeight, 4));
   geometry.setIndex(new THREE.BufferAttribute(shape.indices, 1));
@@ -383,33 +409,10 @@ function buildPig(model: PigModel, o: Palette) {
     eyes,
     smile,
     open,
-    armpit: armpitPaint(geometry, shape.armpit),
-  };
-}
-
-/**
- * Paints `armpit` (see `PigMesh`) into the hoof field as each arm rises: `raise(left, right)`
- * takes how far each arm is up (0 to 1). A figure with no armpit field gets a no-op.
- */
-function armpitPaint(geometry: THREE.BufferGeometry, armpit: Float32Array | undefined) {
-  if (!armpit) return (_left: number, _right: number) => {};
-  const hoof = geometry.getAttribute("hoof") as THREE.BufferAttribute;
-  const field = hoof.array as Float32Array;
-  const rest = Float32Array.from({ length: armpit.length }, (_, v) => field[v * 3]!);
-  const left = Float32Array.from({ length: armpit.length }, (_, v) => {
-    const x = (geometry.getAttribute("position") as THREE.BufferAttribute).getX(v);
-    return x < 0 ? 1 : 0;
-  });
-  let last = [0, 0];
-  return (l: number, r: number) => {
-    if (l === last[0] && r === last[1]) return;
-    last = [l, r];
-    for (let v = 0; v < armpit.length; v += 1) {
-      if (armpit[v] === 0) continue;
-      const up = left[v] ? l : r;
-      field[v * 3] = Math.max(rest[v]!, armpit[v]! * Math.min(up * 2, 1));
-    }
-    hoof.needsUpdate = true;
+    /** Paints the armpits (see `PigMesh`) for how far each arm is raised, 0 to 1. */
+    raiseArms(left: number, right: number) {
+      (skin.material.userData.armRaise as { value: THREE.Vector2 }).value.set(left, right);
+    },
   };
 }
 
@@ -713,7 +716,7 @@ export function mountPigScene(
         smoothstep(waving, 0.3, 0.55) * (1 - smoothstep(waving, WAVE - 0.6, WAVE - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
     }
-    pet.armpit(Math.min(up, 1), Math.min(up, 1));
+    pet.raiseArms(Math.min(up, 1), Math.min(up, 1));
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.

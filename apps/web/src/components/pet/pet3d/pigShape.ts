@@ -329,8 +329,9 @@ export interface PigMesh extends SdfMesh {
   hoofs: Float32Array;
   /**
    * Per vertex, on a figure whose fur is two colors: how far the skin round a waving arm's root
-   * follows the arm (0 to 1). The scene paints it in the hoof color as the arm rises, so the
-   * stretched armpit reads as the arm's shoulder rather than pale skin pulled off the body.
+   * follows the arm (0 to 1). The material paints it in the hoof color, and takes most of its
+   * shine away, as the arm rises, so the stretched armpit reads as the arm's shoulder rather than
+   * pale skin pulled off the body.
    */
   armpit?: Float32Array;
   /**

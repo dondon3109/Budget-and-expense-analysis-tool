@@ -726,7 +726,10 @@ function buildModel(S: PandaShape): PandaModel {
       // Its front edge runs diagonally down and back from the shoulder, like a vest's armhole.
       // It stops behind the shoulder's top, or a sliver of it shows past the arm under the chin.
       const front = Math.min(0.05 + slope * (y - S.shoulderY + 0.25), reach);
-      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
+      // Behind a raised arm the band's end turns edge-on to the rim light and shows as a pale
+      // sliver, so on a waving panda it stops short of the shoulders.
+      const ends = S.waves ? smooth(0.72, 0.6, sideways) : 1;
+      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * ends * onBody;
       black = Math.max(black, band);
       // A pink pad on each sole, cut out of the black.
       let pad = 0;
