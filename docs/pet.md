@@ -276,7 +276,8 @@ the figure, or the tombstone.
   otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
   Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
-  `pandaShape.ts`) with round paws; the Adult and Legend wave both arms on a tap, and a waving arm's
+  `pandaShape.ts`) with round paws, and arms that hang straight down the sides just clear of the
+  body (a gap of 1.6 arm radii, so a lifted arm never drags the body's skin up into a web); the Adult and Legend wave both arms on a tap, and a waving arm's
   black fur blends round the shoulder by its distance along the forearm so the whole arm doesn't
   pin to the forearm bone. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
