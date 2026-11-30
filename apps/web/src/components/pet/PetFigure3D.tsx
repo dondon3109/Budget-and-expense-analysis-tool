@@ -1,12 +1,17 @@
-import { tintPetHex, type PetColor, type PetReaction, type PetSpecies } from "@zoption/shared";
+import {
+  tintPetHex,
+  type PetColor,
+  type PetHatchedStage,
+  type PetReaction,
+  type PetSpecies,
+} from "@zoption/shared";
 import { useEffect, useRef } from "react";
 
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { mountPigScene, PANDA_BODY, PANDA_PATCH, PIG_BODY, type PigScene } from "./pet3d/pigScene";
-import type { PigStage } from "./pet3d/pigShape";
 
 /**
- * PROTOTYPE: the Baby or Juvenile pig, or the Baby panda, as a live 3D figure (three.js). Loaded lazily by PetModel, so three.js
+ * PROTOTYPE: the Baby or Juvenile pig, or the panda at any stage, as a live 3D figure (three.js). Loaded lazily by PetModel, so three.js
  * only downloads for a pet that uses it. `still` (or reduced motion) renders one still frame. Each
  * new `tap` plays its reaction inside the scene, so the legs, ears, snout, and mouth follow through.
  */
@@ -20,7 +25,7 @@ export default function PetFigure3D({
   className,
 }: {
   species: PetSpecies;
-  stage: PigStage;
+  stage: PetHatchedStage;
   color: PetColor | null;
   size: number;
   still?: boolean;

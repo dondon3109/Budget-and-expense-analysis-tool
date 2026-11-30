@@ -1,7 +1,8 @@
-import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
+import { PET_REACTION_MOTION, type PetHatchedStage, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { dressPanda } from "./pandaOutfit";
 import { pandaModel } from "./pandaShape";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -508,10 +509,11 @@ export function mountPigScene(
     patch = PANDA_PATCH,
     still,
     stage,
-  }: { species?: Species3D; body: string; patch?: string; still: boolean; stage: PigStage },
+  }: { species?: Species3D; body: string; patch?: string; still: boolean; stage: PetHatchedStage },
 ): PigScene {
-  // PROTOTYPE: the panda is a Baby only so far.
-  const model = species === "panda" ? pandaModel() : pigModel(stage);
+  // The panda draws at every stage; the pig only at the stages `pigModel` has (PetModel.tsx).
+  const panda = species === "panda" ? pandaModel(stage) : null;
+  const model = panda ?? pigModel(stage as PigStage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
   const snoutY = model.bones[5]!.at[1] - headY;
@@ -581,6 +583,12 @@ export function mountPigScene(
 
   const pet = buildPig(model, species === "panda" ? pandaPalette(body, patch) : pigPalette(body));
   scene.add(pet.root);
+  if (panda?.outfit)
+    dressPanda(
+      panda,
+      { head: pet.head, body: pet.body, forearm: pet.forearms[1]! },
+      scene.environment,
+    );
   const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();

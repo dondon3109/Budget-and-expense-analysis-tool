@@ -12,6 +12,8 @@ import {
   pigSkin,
   SNOUT,
 } from "./pigSkin";
+import type { PetHatchedStage } from "@zoption/shared";
+
 import type { PigMesh, PigModel } from "./pigShape";
 import {
   blurAttribute,
@@ -37,7 +39,7 @@ import {
 // Units: the floor is y = 0, the figure faces +z, and the Baby stands about 3 units tall.
 
 type Vec3 = readonly [number, number, number];
-type Field = (x: number, y: number, z: number) => number;
+export type Field = (x: number, y: number, z: number) => number;
 
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -154,9 +156,117 @@ const BABY = {
   // and the soft floor shadow's width, depth, and how far forward it sits.
   view: 1,
   shadow: [3.4, 1.9, 0.25] as Vec3,
+  // Whether it wears the Legend's outfit (pandaOutfit.ts).
+  outfit: false,
 };
 
 type PandaShape = typeof BABY;
+
+/**
+ * The Juvenile: the Baby a little older, standing on two chubby legs, with the Juvenile pig's
+ * proportions (`pigShape.ts`) so the two species grow alike. Its short arms hang clear of the body,
+ * ending in round paws, so a tap can wave them.
+ */
+const JUVENILE: PandaShape = {
+  ...BABY,
+  headY: 2.5,
+  headScale: 0.92,
+  bodyY: 1.22,
+  bodyRx: 0.95,
+  bodyRy: 1.05,
+  bodyRz: 0.88,
+  bodyTaper: 0.2,
+  tummyY: 1.02,
+  tummyZ: 0.5,
+  tummyRy: 0.6,
+  shoulderX: 0.76,
+  shoulderY: 1.56,
+  shoulderZ: 0.36,
+  elbowX: 0.9,
+  elbowY: 1.4,
+  elbowZ: 0.47,
+  wristX: 0.93,
+  wristY: 1.24,
+  wristZ: 0.58,
+  armR: 0.2,
+  handR: 0.17,
+  handDroop: 0,
+  hoofR: 0.17,
+  hoofLen: 0.08,
+  hoofPoint: 0.92,
+  hoofDown: 0,
+  hoofBack: 0,
+  armRest: 1.9,
+  restOut: 0.5,
+  restFrom: 0,
+  restOver: 0.9,
+  melt: 1,
+  waves: true,
+  elbowBlend: [-0.25, 0.25],
+  stands: true,
+  hipX: 0.42,
+  hipY: 0.55,
+  hipZ: 0.0,
+  footX: 0.47,
+  footY: 0.28,
+  footZ: 0.12,
+  legR: 0.36,
+  footR: 0.32,
+  top: 3.5,
+  view: 1.04,
+  shadow: [2.6, 1.4, 0.15],
+};
+
+/**
+ * The Adult: the Juvenile grown up, after the Adult pig: taller on longer legs, its body fuller
+ * and deeper through the belly, and its head smaller again for its body.
+ */
+const ADULT: PandaShape = {
+  ...JUVENILE,
+  headY: 2.98,
+  headScale: 0.86,
+  bodyY: 1.6,
+  bodyRx: 0.97,
+  bodyRy: 1.08,
+  bodyRz: 0.95,
+  bodyTaper: 0.22,
+  tummyY: 1.4,
+  tummyZ: 0.56,
+  tummyRx: 0.7,
+  tummyRy: 0.68,
+  shoulderX: 0.8,
+  shoulderY: 2.0,
+  shoulderZ: 0.36,
+  elbowX: 0.97,
+  elbowY: 1.76,
+  elbowZ: 0.5,
+  wristX: 1.0,
+  wristY: 1.5,
+  wristZ: 0.62,
+  armR: 0.22,
+  handR: 0.18,
+  hoofR: 0.18,
+  hipX: 0.45,
+  hipY: 0.78,
+  footX: 0.5,
+  footY: 0.3,
+  footZ: 0.14,
+  legR: 0.38,
+  footR: 0.34,
+  top: 3.95,
+  view: 1.16,
+  shadow: [2.8, 1.5, 0.15],
+};
+
+/** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
+const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.24 };
+
+const SHAPES: Record<PetHatchedStage, PandaShape> = {
+  baby: BABY,
+  juvenile: JUVENILE,
+  adult: ADULT,
+  legend: LEGEND,
+};
 
 /** A point on the quadratic Bézier curve from `a` to `c` bent toward `b`, at `t` from 0 to 1. */
 function bezier(a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 {
@@ -218,15 +328,27 @@ const PATCH = { x: 0.43, y: -0.04, rx: 0.25, ry: 0.33, tilt: 0.6, drop: 0.3 };
 // The muzzle sits low between the eyes (in head space), soft and round, with the nose on its top.
 const SNOUT_UP = -0.27;
 
-let baby: PigModel | null = null;
-
-/** The Baby panda, built once per page. */
-export function pandaModel(): PigModel {
-  baby ??= buildModel(BABY);
-  return baby;
+/** A panda's model: the pig's, plus what the Legend's outfit is fitted to. */
+export interface PandaModel extends PigModel {
+  /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
+  outfit: boolean;
+  torso: Field;
+  skull: Field;
 }
 
-function buildModel(S: PandaShape): PigModel {
+const models = new Map<PetHatchedStage, PandaModel>();
+
+/** The panda for `stage`, built once per page. */
+export function pandaModel(stage: PetHatchedStage): PandaModel {
+  let model = models.get(stage);
+  if (!model) {
+    model = buildModel(SHAPES[stage]);
+    models.set(stage, model);
+  }
+  return model;
+}
+
+function buildModel(S: PandaShape): PandaModel {
   const hs = S.headScale;
   /** A field modeled in head space, evaluated at a point of the figure. */
   const inHead =
@@ -526,6 +648,7 @@ function buildModel(S: PandaShape): PigModel {
     const skin = pigSkin(count, arms, S);
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
+    const paw = new Float32Array(count);
     const hoofs = new Float32Array(count * 3);
     const creases = new Float32Array(count * 3);
     const d = new Float64Array(PARTS);
@@ -604,6 +727,15 @@ function buildModel(S: PandaShape): PigModel {
         pad = Math.max(pad, onLeg * end * smooth(0.72, 0.9, dot(normal, foot.dir)));
       });
       black *= 1 - pad;
+      // The paw at the end of each arm, measured along the forearm like the pig's hoof cap: a
+      // waving arm's skin pins it to the forearm (`blendShoulders`), since the black fur covers
+      // the whole arm and cannot mark where the hand starts.
+      for (let side = 0; side < 2; side += 1) {
+        const limb = arms[side]!;
+        const onArm = smooth(0.04, 0, d[ARM_L + side]! - nearest);
+        const past = dot(sub([x, y, z], limb.wrist), limb.forearm);
+        paw[v] = Math.max(paw[v]!, onArm * smooth(S.hoofStart - 0.05, S.hoofStart + 0.05, past));
+      }
       const inNose = smooth(0.02, 0.004, nose(x, y, z));
       const { x: bx, y: by, radius } = face.blush;
       const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
@@ -614,7 +746,10 @@ function buildModel(S: PandaShape): PigModel {
     // Two light passes smooth out the grid's small steps without moving the 0.5 level.
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
     for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
-    if (S.waves) skin.blendShoulders(mesh.positions, neighbors, field);
+    if (S.waves) {
+      for (let pass = 0; pass < 2; pass += 1) blurAttribute(paw, 1, neighbors, 0.5);
+      skin.blendShoulders(mesh.positions, neighbors, paw);
+    }
     // A crease's shadow reaches further than the narrow band where its line shows, so its strength
     // spreads a few vertices out from the seam, a little weaker with each step (which also fades
     // the shadow out along the seam where it reaches the shoulder).
@@ -666,6 +801,9 @@ function buildModel(S: PandaShape): PigModel {
     face,
     waves: S.waves,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
+    outfit: S.outfit,
+    torso,
+    skull: inHead(skull),
     view: S.view,
     shadow: S.shadow,
     mesh,

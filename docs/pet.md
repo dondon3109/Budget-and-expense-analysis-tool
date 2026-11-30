@@ -261,8 +261,8 @@ the figure, or the tombstone.
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a
   browser without WebGL2 keeps the SVG figure.
-- Prototype, web only: a healthy Baby panda draws as a live 3D figure too (`PetModel`), a
-  Baby panda built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
+- Prototype, web only: a healthy panda draws as a live 3D figure at every stage, Baby through
+  Legend (`PetModel`). The Baby panda is built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
   with a panda's parts, so the two can be tuned apart until both are approved and share one
   builder). It keeps the Baby pig's body, arms, legs, and rig, with a rounder head
   (`headP` 2.05), round flattened ears sunk into the head's top corners with a shallow cup in
@@ -275,6 +275,13 @@ the figure, or the tombstone.
   creases a neutral grey instead of the pig's warm rose, scatters less of its color (white fur
   otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
+  Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
+  `pandaShape.ts`) with round paws; the Adult and Legend wave both arms on a tap, and a waving arm's
+  black fur blends round the shoulder by its distance along the forearm so the whole arm doesn't
+  pin to the forearm bone. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
+  straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
+  medallion on the chest, and a golden bamboo staff with a leaf held upright in the right paw, each
+  a rigid mesh riding its bone so it follows the hop and the wave.
 - The figure is returned in parts (`shadow`, `body`, `eyes`, `blink`) so the shadow stays on the
   ground while the body moves and the eyes can swap for a blink.
 
