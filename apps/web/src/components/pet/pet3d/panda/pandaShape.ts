@@ -14,6 +14,7 @@ import {
 } from "./pigSkin";
 import type { PetHatchedStage } from "@zoption/shared";
 
+import { pandaHand, STAFF_R } from "./pandaHand";
 import type { PigMesh, PigModel } from "./pigShape";
 import {
   blurAttribute,
@@ -127,9 +128,9 @@ const BABY = {
   // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
   // line, so it continues the hand to a point.
   hoofR: 0.14,
-  // A standing panda's arm ends in a mitten instead of a hoof: the arm slims evenly from the
-  // shoulder to `wristR` of its shoulder's thickness, then swells into a round paw `mitten` of it
-  // thick (longer down the arm, flatter front to back), melted on with no step.
+  // A standing panda's arm (`mitten` above 0) ends in a paw instead of a hoof: the arm slims evenly
+  // from the shoulder to `wristR` of its shoulder's thickness, then opens into a padded paw with
+  // four fingers (pandaHand.ts), melted on with no step.
   mitten: 0,
   wristR: 0.8,
   hoofLen: 0.1,
@@ -357,6 +358,8 @@ export interface PandaModel extends PigModel {
   skull: Field;
   /** Each shoulder (left, right), where the arm starts inside the body. */
   shoulders: readonly Vec3[];
+  /** Where the Legend's staff stands up through its right paw's fist (null without the outfit). */
+  staff: Vec3 | null;
 }
 
 const models = new Map<PetHatchedStage, PandaModel>();
@@ -504,29 +507,18 @@ function buildModel(S: PandaShape): PandaModel {
     // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
     const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
     const across = unit(cross(dir, front));
-    // The mitten: a round paw centered just past the wrist, in the forearm's frame.
-    const pawR = armR * S.mitten;
-    const pawAt: Vec3 = [
-      wrist[0] + forearm[0] * pawR * 0.7,
-      wrist[1] + forearm[1] * pawR * 0.7,
-      wrist[2] + forearm[2] * pawR * 0.7,
-    ];
-    const pawFront = unit(cross(cross(forearm, [0, 0.4, 1]), forearm));
-    const pawAcross = unit(cross(forearm, pawFront));
-    const hoof = S.mitten
-      ? (x: number, y: number, z: number) => {
-          const p = sub([x, y, z], pawAt);
-          return ellipsoid(
-            dot(p, pawAcross),
-            dot(p, forearm),
-            dot(p, pawFront),
-            pawR,
-            pawR * 1.3,
-            pawR * 0.78,
-          );
-        }
-      : roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
-    const pawBlend = S.mitten ? 0.25 : 0.06;
+    // A standing panda's paw (pandaHand.ts), its palm turned in toward the belly and forward, so
+    // it faces the body at rest and the viewer once the straight wave has raised the arm. The
+    // Legend's right paw grips its staff instead, palm in.
+    const grips = S.outfit && side === 1;
+    const hand = S.mitten
+      ? grips
+        ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), armR, STAFF_R)
+        : pandaHand(wrist, forearm, mirror(side, [-0.7, 0, 0.7]), armR)
+      : null;
+    const hoof = hand ? hand.distance : roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
+    // Narrow enough that the blend fills the wrist without swelling the fingers next to it.
+    const pawBlend = S.mitten ? 0.12 : 0.06;
     return {
       shoulder,
       pivot,
@@ -535,6 +527,7 @@ function buildModel(S: PandaShape): PandaModel {
       elbow: points[Math.round(steps * ELBOW_AT)]!,
       wrist,
       forearm,
+      hand,
       front,
       across,
       /** How far along the arm (0 at the shoulder, 1 at the wrist and hoof) a point lies. */
@@ -555,8 +548,13 @@ function buildModel(S: PandaShape): PandaModel {
         return at;
       },
       bound: bound(
-        [...points, tip, pawAt, pivot],
-        [...points.map((_, i) => radius(i / steps)), hoofR, pawR * 1.12, ballR],
+        [...points, tip, pivot, ...(hand ? [hand.palmAt, ...hand.tips] : [])],
+        [
+          ...points.map((_, i) => radius(i / steps)),
+          hoofR,
+          ballR,
+          ...(hand ? [hand.palmR, ...hand.tips.map(() => hand.fingerR)] : []),
+        ],
       ),
       distance(x: number, y: number, z: number) {
         let d = S.mitten ? ball(x, y, z) : Infinity;
@@ -738,6 +736,8 @@ function buildModel(S: PandaShape): PandaModel {
   function mesh(): PigMesh {
     if (cached) return cached;
     const CELL = 0.024;
+    // A separate arm is meshed finer, so its paw's small fingers come out round instead of stepped.
+    const ARM_CELL = 0.014;
     const mesh = meshSdf(pandaDistance, [-1.6, -0.1, -1.1], [1.6, S.top, 1.45], CELL);
     // Which piece each vertex is on: -1 the body, or the arm on that side (`piece`).
     let pieces = new Int8Array(mesh.positions.length / 3).fill(-1);
@@ -746,7 +746,7 @@ function buildModel(S: PandaShape): PandaModel {
         const { center: c, reach } = arm.bound;
         const lo: Vec3 = [c[0] - reach - 0.05, c[1] - reach - 0.05, c[2] - reach - 0.05];
         const hi: Vec3 = [c[0] + reach + 0.05, c[1] + reach + 0.05, c[2] + reach + 0.05];
-        const part = meshSdf((x, y, z) => arm.piece(x, y, z), lo, hi, CELL);
+        const part = meshSdf((x, y, z) => arm.piece(x, y, z), lo, hi, ARM_CELL);
         const offset = mesh.positions.length / 3;
         mesh.positions = concat(mesh.positions, part.positions);
         mesh.normals = concat(mesh.normals, part.normals);
@@ -872,6 +872,9 @@ function buildModel(S: PandaShape): PandaModel {
         const end = smooth(0.06, 0.1, dot(sub([x, y, z], foot.foot), foot.dir));
         pad = Math.max(pad, onLeg * end * smooth(0.72, 0.9, dot(normal, foot.dir)));
       });
+      // And on a standing panda's paws, a pad on the palm and a bean on each finger.
+      const hand = pieces[v]! >= 0 ? arms[pieces[v]!]!.hand : null;
+      if (hand) pad = Math.max(pad, hand.pad([x, y, z], normal));
       black *= 1 - pad;
       const inNose = smooth(0.02, 0.004, nose(x, y, z));
       const { x: bx, y: by, radius } = face.blush;
@@ -934,6 +937,7 @@ function buildModel(S: PandaShape): PandaModel {
     face,
     waves: S.waves,
     shoulders: arms.map(({ shoulder }) => shoulder),
+    staff: arms[1]!.hand?.staff ?? null,
     straightWave: S.mitten > 0,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,

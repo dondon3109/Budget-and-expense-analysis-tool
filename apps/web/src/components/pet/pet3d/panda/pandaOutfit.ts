@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { STAFF_R } from "./pandaHand";
 import type { Field, PandaModel } from "./pandaShape";
 
 // The Legend panda's outfit, after the SVG figure's (figures.ts): a woven straw hat, a red satin
@@ -227,7 +228,7 @@ function medallion(radius: number, environment: THREE.Texture | null) {
  */
 function bambooStaff(length: number, environment: THREE.Texture | null) {
   const metal = gold(environment);
-  const r = 0.055;
+  const r = STAFF_R;
   const staff = new THREE.Group();
   const cane = new THREE.Mesh(new THREE.CapsuleGeometry(r, length - 2 * r, 8, 32), metal);
   staff.add(cane);
@@ -252,7 +253,7 @@ function bambooStaff(length: number, environment: THREE.Texture | null) {
 
 /**
  * Dresses the Legend panda: the straw hat on its head, the sash on its body, and the bamboo staff
- * held upright in its right paw, standing just in front of it. Each piece is placed at rest in
+ * held upright in its right paw's fist. Each piece is placed at rest in
  * figure space and then hung on its bone, so it rides that bone from there. The staff is returned
  * so the scene can keep it upright while the paw moves.
  */
@@ -267,9 +268,13 @@ export function dressPanda(
   };
   hang(strawHat(model), bones.head, model.bones[2]!.at);
   hang(sash(model, environment), bones.body, model.bones[1]!.at);
-  const { wrist } = model.hands[1]!;
+  // Stood up through the right paw's fist. It hangs from a pivot in the fist, so the scene keeping
+  // it upright turns it about the fist instead of swinging it out of the paw.
+  const grip = new THREE.Group();
+  grip.position.set(...model.staff!);
   const staff = bambooStaff(2.1, environment);
-  staff.position.set(wrist[0] + 0.03, wrist[1] + 0.15, wrist[2] + 0.13);
-  hang(staff, bones.forearm, model.bones[11]!.at);
-  return { staff };
+  staff.position.y = model.hands[1]!.wrist[1] + 0.15 - model.staff![1];
+  grip.add(staff);
+  hang(grip, bones.forearm, model.bones[11]!.at);
+  return { staff: grip };
 }
