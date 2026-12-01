@@ -129,7 +129,7 @@ const BABY = {
   hoofR: 0.14,
   // A standing panda's arm ends in a mitten instead of a hoof: the arm slims evenly from the
   // shoulder to `wristR` of its shoulder's thickness, then swells into a round paw `mitten` of it
-  // thick (a little longer down the arm, a little flatter front to back), melted on with no step.
+  // thick (longer down the arm, flatter front to back), melted on with no step.
   mitten: 0,
   wristR: 0.8,
   hoofLen: 0.1,
@@ -192,15 +192,16 @@ const JUVENILE: PandaShape = {
   shoulderZ: 0.36,
   elbowX: 0.92,
   elbowY: 1.3,
-  elbowZ: 0.4,
-  wristX: 1.02,
+  elbowZ: 0.38,
+  wristX: 1.06,
   wristY: 1.04,
-  wristZ: 0.44,
-  armR: 0.2,
+  wristZ: 0.52,
+  armR: 0.225,
   handR: 0.17,
   handDroop: 0,
   hoofR: 0.17,
-  mitten: 0.96,
+  mitten: 0.88,
+  wristR: 0.64,
   hoofLen: 0.08,
   hoofPoint: 0.92,
   hoofDown: 0,
@@ -210,8 +211,8 @@ const JUVENILE: PandaShape = {
   restFrom: 0,
   restOver: 0.15,
   saddleDrop: 0.25,
-  yokeTop: 0.15,
-  yokeDrop: 0.5,
+  yokeTop: 0.2,
+  yokeDrop: 0.65,
   melt: 1,
   waves: true,
   elbowBlend: [-0.25, 0.25],
@@ -252,10 +253,10 @@ const ADULT: PandaShape = {
   elbowX: 0.98,
   elbowY: 1.66,
   elbowZ: 0.42,
-  wristX: 1.1,
+  wristX: 1.14,
   wristY: 1.34,
-  wristZ: 0.46,
-  armR: 0.22,
+  wristZ: 0.56,
+  armR: 0.245,
   handR: 0.18,
   hoofR: 0.18,
   hipX: 0.45,
@@ -357,9 +358,6 @@ export interface PandaModel extends PigModel {
   /** Each shoulder (left, right), where the arm starts inside the body. */
   shoulders: readonly Vec3[];
 }
-
-/** How much bigger than its arm's root a mittened arm's round shoulder is. */
-const SHOULDER = 1.15;
 
 const models = new Map<PetHatchedStage, PandaModel>();
 
@@ -509,9 +507,9 @@ function buildModel(S: PandaShape): PandaModel {
     // The mitten: a round paw centered just past the wrist, in the forearm's frame.
     const pawR = armR * S.mitten;
     const pawAt: Vec3 = [
-      wrist[0] + forearm[0] * pawR * 0.45,
-      wrist[1] + forearm[1] * pawR * 0.45,
-      wrist[2] + forearm[2] * pawR * 0.45,
+      wrist[0] + forearm[0] * pawR * 0.7,
+      wrist[1] + forearm[1] * pawR * 0.7,
+      wrist[2] + forearm[2] * pawR * 0.7,
     ];
     const pawFront = unit(cross(cross(forearm, [0, 0.4, 1]), forearm));
     const pawAcross = unit(cross(forearm, pawFront));
@@ -523,12 +521,12 @@ function buildModel(S: PandaShape): PandaModel {
             dot(p, forearm),
             dot(p, pawFront),
             pawR,
-            pawR * 1.12,
-            pawR * 0.86,
+            pawR * 1.3,
+            pawR * 0.78,
           );
         }
       : roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
-    const pawBlend = S.mitten ? 0.12 : 0.06;
+    const pawBlend = S.mitten ? 0.25 : 0.06;
     return {
       shoulder,
       pivot,
@@ -573,7 +571,7 @@ function buildModel(S: PandaShape): PandaModel {
       piece(x: number, y: number, z: number) {
         let d = Infinity;
         for (let i = root; i < steps; i += 1) d = Math.min(d, segments[i]!(x, y, z));
-        return smin(smin(ball(x, y, z), d, 0.1), hoof(x, y, z), pawBlend);
+        return smin(smin(ball(x, y, z), d, 0.2), hoof(x, y, z), pawBlend);
       },
       /**
        * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
@@ -692,18 +690,14 @@ function buildModel(S: PandaShape): PandaModel {
 
   /**
    * The body with a round shoulder over each mittened arm's root, melted into the torso. The
-   * shoulder is a ball centered on the arm's pivot, so the arm turning in it always leaves it at
-   * the same circle, black on black.
+   * shoulder is the arm's own top ball, so the arm turns in it like a ball joint in its socket:
+   * the two surfaces lie on each other and the arm always leaves the shoulder smoothly.
    */
   function trunk(x: number, y: number, z: number) {
     const t = torso(x, y, z);
     if (!S.mitten) return t;
     let s = Infinity;
-    for (const arm of arms)
-      s = Math.min(
-        s,
-        Math.hypot(x - arm.pivot[0], y - arm.pivot[1], z - arm.pivot[2]) - arm.ballR * SHOULDER,
-      );
+    for (const arm of arms) s = Math.min(s, arm.ball(x, y, z));
     return smin(t, s, 0.22);
   }
 
@@ -869,9 +863,7 @@ function buildModel(S: PandaShape): PandaModel {
       // shows its seam against white fur.
       if (S.mitten)
         for (const arm of arms) {
-          const shoulder =
-            Math.hypot(x - arm.pivot[0], y - arm.pivot[1], z - arm.pivot[2]) - arm.ballR * SHOULDER;
-          black = Math.max(black, onBody * smooth(0.07, 0.03, shoulder));
+          black = Math.max(black, onBody * smooth(0.07, 0.03, arm.ball(x, y, z)));
         }
       // A pink pad on each sole, cut out of the black.
       let pad = 0;

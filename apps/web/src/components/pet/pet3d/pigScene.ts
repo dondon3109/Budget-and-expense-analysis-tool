@@ -42,6 +42,11 @@ interface Palette {
    * head on by the strong key light otherwise reads as mid grey, as if it were another material.
    */
   hoofMatte: number;
+  /**
+   * How soft the edge of the hoof color is, in the color field's own units (0 a crisp cut). The
+   * panda's black fur fades into the white over a short soft edge, like flocked fur.
+   */
+  hoofSoft: number;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
   scatter: readonly [number, number];
   /** The eyes' iris color and size (1 is the pig's). */
@@ -99,6 +104,7 @@ export function pigPalette(body: string): Palette {
     hoofSheen: 1,
     hoofGloss: 1,
     hoofMatte: 1,
+    hoofSoft: 0,
     scatter: [0.08, 0.56],
     iris: "#4B2418",
     eyeSize: 1,
@@ -123,6 +129,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     hoofSheen: 0.15,
     hoofGloss: 0.06,
     hoofMatte: 0.25,
+    hoofSoft: 0.3,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
     iris: "#3A1D14",
@@ -187,6 +194,7 @@ function softSkin(o: Palette, waves: boolean) {
       HOOF_SHEEN: o.hoofSheen.toFixed(3),
       HOOF_GLOSS: o.hoofGloss.toFixed(3),
       HOOF_MATTE: o.hoofMatte.toFixed(3),
+      HOOF_SOFT: o.hoofSoft.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
@@ -206,7 +214,7 @@ function softSkin(o: Palette, waves: boolean) {
       )
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
+        "#include <color_fragment>\n\tfloat hoofEdge = max( fwidth( vHoof.x ) * 0.75, HOOF_SOFT );\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_physical_fragment>",
@@ -503,8 +511,8 @@ function waveArm(model: PigModel, i: number) {
     const z = a.clone().cross(b).normalize();
     return new THREE.Matrix4().makeBasis(a, z.clone().cross(a), z);
   };
-  // A straight wave raises the whole arm (shoulder to wrist) higher, its curl turned in toward the
-  // head; the folding wave raises the upper arm and its curl faces down, to be folded over.
+  // A straight wave raises the whole arm (shoulder to wrist) higher; the folding wave raises the
+  // upper arm with its curl facing down, to be folded over.
   const straight = model.straightWave === true;
   const lift = straight ? STRAIGHT_LIFT : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
@@ -521,11 +529,13 @@ function waveArm(model: PigModel, i: number) {
     hinge,
     bend: upper.angleTo(forearm),
     unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
-    raised: new THREE.Quaternion().setFromRotationMatrix(
-      basis(lifted, new THREE.Vector3(0, 0, straight ? side : -side)).multiply(
-        basis(straight ? chord : upper, hinge).transpose(),
-      ),
-    ),
+    // A straight arm swings the shortest way from its rest line up to the raised one, out to the
+    // side, so on the way up and down it never turns toward the viewer.
+    raised: straight
+      ? new THREE.Quaternion().setFromUnitVectors(chord, lifted)
+      : new THREE.Quaternion().setFromRotationMatrix(
+          basis(lifted, new THREE.Vector3(0, 0, -side)).multiply(basis(upper, hinge).transpose()),
+        ),
   };
 }
 

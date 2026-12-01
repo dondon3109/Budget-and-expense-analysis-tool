@@ -277,17 +277,21 @@ the figure, or the tombstone.
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
   Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
   `pandaShape.ts`). Their arms are built like a vinyl collectible's (`mitten`): each is one smooth
-  limb tapering from a full shoulder to a slim wrist (`wristR`) and ending in a round mitten paw,
-  its line one curve with no elbow kink, and it is meshed as a piece of its own, set in a round
-  shoulder (`SHOULDER` times the arm's root) that melts into the body (`trunk`). A raised arm turns
-  whole about that shoulder's center, so it always leaves the shoulder at the same circle and no
-  skin stretches or pinches. The wave raises the whole arm (`straightWave`, `STRAIGHT_LIFT` in
-  `pigScene.ts`) and only wags the forearm. The black band covers both shoulders and joins them
+  limb tapering from a full shoulder to a slim wrist (`wristR`) and ending in a round mitten paw
+  (longer down the arm and flatter front to back than it is wide), its line one curve with no
+  elbow kink. At rest the arms hang angled a little out and forward (`wristX`, `wristZ`). Each arm
+  is meshed as a piece of its own whose top is a ball at its pivot; the body carries the same ball
+  melted in as a round shoulder (`trunk`), so the arm turns in it like a ball joint in its socket
+  and leaves it smoothly at every angle, with nothing stretched or pinched. The wave turns the
+  whole arm the shortest way from hanging to raised (`straightWave`, `STRAIGHT_LIFT` in
+  `pigScene.ts`), so it sweeps up out to the side and never toward the viewer, and only wags the
+  forearm. The black band covers both shoulders and joins them
   across the back (`saddleDrop`) and across the chest as a yoke under the chin (`yokeTop`,
   `yokeDrop`), so both arms grow out of one black band and the seam is black on black. The
   Legend's sash is fitted to the same body, shoulders included, so it lies over the left shoulder.
   Black fur keeps little of the key light's shine and glow (`hoofGloss`, `hoofMatte`,
-  `hoofSheen`), so a limb turned to the light reads as black, not grey. The Baby, which sits and never waves, keeps its melted-on arms. The Juvenile, Adult, and Legend wave both arms on a tap. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
+  `hoofSheen`), so a limb turned to the light reads as black, not grey, and black patches fade into
+  white over a short soft band (`hoofSoft`) instead of a cut edge. The Baby, which sits and never waves, keeps its melted-on arms. The Juvenile, Adult, and Legend wave both arms on a tap. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
   medallion on the chest, and a golden bamboo staff with a leaf held upright in the right paw, each
   a rigid mesh riding its bone so it follows the hop and the wave. The staff turns back upright
