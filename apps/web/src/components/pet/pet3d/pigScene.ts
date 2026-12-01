@@ -2,7 +2,7 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { foldNormals } from "./foldNormals";
+import { shoulderMush } from "./shoulderMush";
 import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -44,6 +44,10 @@ const CREASE = {
   over: 0.02,
   overDark: 0.35,
   direct: 0.7,
+  // A little of the fold's shade everywhere, the soft material's own depth. (It once came from a
+  // hoof-edge term whose zero-width smoothstep is undefined off the hooves; where the hoof field
+  // varied, just past each hoof cap, the shade dropped out and left a pale band.)
+  base: 0.3,
   color: [0.6, 0.4, 0.38] as const,
 };
 
@@ -101,9 +105,9 @@ function softSkin(o: Palette, waves: boolean) {
   material.onBeforeCompile = (shader) => {
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
     // one pixel, so the edge is as crisp as the eyes' however coarse the mesh is there. Where an
-    // arm or a leg meets the body, an ear meets the head, and the head sits on the body, round
-    // each hoof cap and sole, and down the groove where the toes part, the fold shades the light
-    // reaching it (see `CREASE`), so the parts read as separate pieces pressed together.
+    // arm or a leg meets the body, an ear meets the head, and the head sits on the body, and down
+    // the groove where the toes part, the fold shades the light reaching it (see `CREASE`), so the
+    // parts read as separate pieces pressed together.
     shader.uniforms.hoofColor = { value: new THREE.Color(o.hoof) };
     shader.uniforms.creaseColor = { value: new THREE.Color(...CREASE.color) };
     shader.defines = {
@@ -115,6 +119,7 @@ function softSkin(o: Palette, waves: boolean) {
       CREASE_OVER: CREASE.over.toFixed(4),
       CREASE_OVER_DARK: CREASE.overDark.toFixed(3),
       CREASE_DIRECT: CREASE.direct.toFixed(3),
+      CREASE_BASE: CREASE.base.toFixed(3),
     };
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -132,7 +137,7 @@ function softSkin(o: Palette, waves: boolean) {
       )
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + 0.3 * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
+        "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + CREASE_BASE;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
@@ -311,7 +316,7 @@ function buildPig(model: PigModel, o: Palette) {
   root.add(skin);
   const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
   const bone = (name: string) => bones[boneAt(name)]!;
-  const armpits = foldNormals(skin, [
+  const armpits = shoulderMush(skin, [
     [boneAt("armL"), boneAt("foreL")],
     [boneAt("armR"), boneAt("foreR")],
   ]);
@@ -381,55 +386,41 @@ const FIGURE_HEIGHT = 3;
 const WAVE = 1.6;
 
 /**
- * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's: the upper arm
- * turns at the shoulder until it points out to the side `lift` (radians) above level and a little
- * forward (`forward`), while the forearm swings round the elbow, keeping its bend, from hanging
- * down through pointing at the viewer to standing up, so the hands come up in front of the body
- * and end beside the head with the hooves facing the viewer. Raised, the whole arm sways about the
- * shoulder in the picture's plane by `sway` either way, `rate` times a second, and the elbow wags
- * the forearm with it by `wag`.
+ * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's: it turns at the
+ * shoulder until it points out to the side `lift` (radians) above level and a little forward
+ * (`forward`), and the forearm bends up toward the head by `bend`, so the paws come up beside the
+ * face. Raised, the whole arm sways about the shoulder in the picture's plane by `sway` either way,
+ * `rate` times a second, and the forearm wags with it by `wag`. The bend stays small: a thick soft
+ * arm bent far at the elbow pinches there.
  */
 const WAVE_POSE = {
-  lift: 0.45,
+  lift: 0.3,
   forward: 0.4,
+  bend: 0.7,
   sway: 0.2,
   wag: 0.2,
   rate: 2.6,
 } as const;
 
 /**
- * A waving arm, from its rest pose: the turn that raises its upper arm, and its elbow (the forearm's
- * hinge and bend, in the upper arm's frame). Raised, the forearm bends the other way from how it
- * hangs, about the same hinge turned to face the viewer, so the hoof faces the viewer too.
+ * A waving arm, from its rest pose: the turn that raises it (its rest line, shoulder to wrist, to
+ * the raised one), and the axis its forearm bends up about, in the arm's own frame.
  */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
-  const at = (name: string) => new THREE.Vector3(...model.bones.find((b) => b.name === name)!.at);
-  const elbow = at(i === 0 ? "foreL" : "foreR");
-  const upper = elbow
-    .clone()
-    .sub(at(i === 0 ? "armL" : "armR"))
-    .normalize();
-  const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const hinge = upper.clone().cross(forearm).normalize();
-  const basis = (a: THREE.Vector3, b: THREE.Vector3) => {
-    const z = a.clone().cross(b).normalize();
-    return new THREE.Matrix4().makeBasis(a, z.clone().cross(a), z);
-  };
+  const shoulder = new THREE.Vector3(...model.bones[6 + i]!.at);
+  const rest = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).normalize();
   const lifted = new THREE.Vector3(
     side * Math.cos(WAVE_POSE.lift),
     Math.sin(WAVE_POSE.lift),
     WAVE_POSE.forward,
   ).normalize();
+  const raised = new THREE.Quaternion().setFromUnitVectors(rest, lifted);
   return {
     side,
-    upper,
-    hinge,
-    bend: upper.angleTo(forearm),
-    unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
-    raised: new THREE.Quaternion().setFromRotationMatrix(
-      basis(lifted, new THREE.Vector3(0, 0, -side)).multiply(basis(upper, hinge).transpose()),
-    ),
+    raised,
+    // Up toward the head in the picture's plane, as seen from the raised arm.
+    hinge: new THREE.Vector3(0, 0, side).applyQuaternion(raised.clone().invert()),
   };
 }
 
@@ -534,7 +525,6 @@ export function mountPigScene(
     );
   const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
-  const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
 
   // Springs for the parts that follow the body. Ears are loose and wobbly, legs a little firmer.
@@ -613,8 +603,7 @@ export function mountPigScene(
       leg.rotation.x = -tuck + (i === 0 ? paddle : -paddle) + Math.sin(t * 0.8 + i) * 0.02;
     });
     // Arms lift off the belly while airborne and paddle during a dance. Arms that hang free wave
-    // after a happy tap instead: they spring up through the halfway pose (hands coming up in front
-    // of the body) to the raised one, wag, and come back down the same way. All of it is 0 outside
+    // after a happy tap instead: they spring up to the raised pose, wag, and come back down. All of it is 0 outside
     // a wave; the sine is never taken of an unbounded time, whose NaN would collapse every vertex
     // the arm bones touch, even at zero weight.
     const waving = t - waveStart;
@@ -637,21 +626,17 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      // The upper arm turns the shortest way to its raised pose and sways with the wag. The
-      // forearm's hinge turns round the upper arm, half a turn by the time it is raised, so the
-      // forearm swings round the elbow keeping its bend and ends bent the other way, its hoof
-      // facing the viewer. Raised, the elbow has turned through twice its rest bend, which is why
-      // the arms rest nearly straight (`restOver` in `pigShape.ts`). The spring's overshoot
-      // carries only the shoulder on.
+      // The arm turns the shortest way to its raised pose and sways with the wag; the forearm
+      // bends up as it rises and wags about the same hinge. The spring's overshoot carries only
+      // the shoulder on.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
-      hinge.copy(waveArm.hinge).applyAxisAngle(waveArm.upper, -side * Math.PI * Math.min(up, 1));
       pet.forearms[i]!.quaternion.setFromAxisAngle(
-        hinge,
-        waveArm.bend + wag * WAVE_POSE.wag,
-      ).multiply(waveArm.unbent);
+        waveArm.hinge,
+        Math.min(up, 1) * WAVE_POSE.bend + wag * WAVE_POSE.wag,
+      );
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.

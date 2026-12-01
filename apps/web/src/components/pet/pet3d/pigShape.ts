@@ -112,8 +112,9 @@ const BABY = {
   // and over how much of its length.
   restFrom: 0.2,
   restOver: 0.5,
-  // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
+  // How many of the arm's segments, from the shoulder, melt into the body, and over how wide a blend.
   melt: 3,
+  meltBlend: 0.12,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
@@ -131,6 +132,12 @@ const BABY = {
   hoofStart: -0.02,
   hoofPoint: 0.3,
   hoofBack: 0.1,
+  // A standing pig's arm instead ends in a round mitten: the arm narrows from `armR` to `handR` at
+  // the wrist and swells again to `pawR` over its last `pawLen` (0: no mitten, the Baby's taper).
+  pawR: 0,
+  pawLen: 0.3,
+  // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
+  armBow: 0.04,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
   // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
@@ -200,23 +207,25 @@ const JUVENILE: PigShape = {
   wristY: 1.04,
   wristZ: 0.44,
   armR: 0.2,
-  handR: 0.17,
+  handR: 0.15,
+  pawR: 0.18,
   handDroop: 0,
-  hoofR: 0.15,
-  hoofLen: 0.1,
-  hoofPoint: 0.75,
+  hoofR: 0.17,
+  hoofLen: 0.05,
+  hoofPoint: 0.9,
   hoofDown: 0,
   hoofBack: 0,
-  // Short arms stand well off the body, easing off it over most of their length, so each runs
-  // nearly straight from shoulder to hoof: the wave swings the forearm to the elbow's other side,
-  // and a sharp rest bend would fold the elbow on the way. They hang straight down the sides like
-  // the panda's (the wrist low and out, the elbow on the line from shoulder to wrist, the push off
+  // Short arms stand well off the body, easing off it over most of their length, and run straight
+  // from shoulder to paw (a sharp rest bend would fold the elbow as the forearm bends up in the
+  // wave). They hang straight down the sides like the panda's (the wrist low and out, the elbow on the line from shoulder to wrist, the push off
   // the body sideways); closer than `armRest` 1.6 a wave drags the body's skin into webs.
   armRest: 1.6,
   restOut: 0.9,
   restFrom: 0,
   restOver: 0.9,
-  melt: 1,
+  // The shoulder melts in over a wide blend, so the arm grows out of the body in one slope.
+  melt: 2,
+  meltBlend: 0.25,
   waves: true,
   elbowBlend: [-0.25, 0.25],
   stands: true,
@@ -262,8 +271,9 @@ const ADULT: PigShape = {
   wristY: 1.34,
   wristZ: 0.46,
   armR: 0.22,
-  handR: 0.18,
-  hoofR: 0.16,
+  handR: 0.16,
+  pawR: 0.2,
+  hoofR: 0.19,
   hipX: 0.45,
   hipY: 0.78,
   footX: 0.5,
@@ -306,6 +316,11 @@ function petal(a: Vec3, b: Vec3, r1: number, r2: number, normal: Vec3, thickness
 
 function scaled(a: Vec3, s: number): Vec3 {
   return [a[0] * s, a[1] * s, a[2] * s];
+}
+
+/** The smoothstep ease from 0 to 1 over `t` in 0..1. */
+function smoothstep01(t: number) {
+  return t * t * (3 - 2 * t);
 }
 
 /** A point on the quadratic Bézier curve from `a` to `c` bent toward `b`, at `t` from 0 to 1. */
@@ -496,33 +511,53 @@ function buildModel(S: PigShape): PigModel {
     const shoulder = mirror(side, [S.shoulderX, S.shoulderY, S.shoulderZ]);
     const elbow = mirror(side, [S.elbowX, S.elbowY, S.elbowZ]);
     const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
-    const steps = 12;
-    // Thick at the shoulder, tapering evenly to the hand, like a drumstick.
-    const radius = (t: number) => armR + (handR - armR) * t;
-    // The shoulder stays where it is, melting into the body; the rest settles onto it.
-    const settled = Array.from({ length: steps + 1 }, (_, i) => {
-      const t = i / steps;
-      const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
-      const gap = radius(t) * S.armRest * rise * rise * (3 - 2 * rise);
-      // The hand turns down at the end, so the hoof continues the forearm instead of hanging off
-      // a knuckle.
-      const turn = Math.max((t - 0.6) / 0.4, 0) ** 2 * S.handDroop;
-      const [px, py, pz] = bezier(shoulder, elbow, guide, t);
-      return settle([px, py - turn, pz], gap);
-    });
-    // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
-    // or the arm shows a lump at every joint.
-    let points: Vec3[] = settled;
-    for (let pass = 0; pass < 3; pass += 1)
-      points = points.map((p, i) => {
-        if (i === 0 || i === steps) return p;
-        const [a, b] = [points[i - 1]!, points[i + 1]!];
-        return [
-          (a[0] + 2 * p[0] + b[0]) / 4,
-          (a[1] + 2 * p[1] + b[1]) / 4,
-          (a[2] + 2 * p[2] + b[2]) / 4,
-        ];
+    const steps = S.pawR ? 16 : 12;
+    // Thick at the shoulder, tapering evenly to the hand, like a drumstick. A mitten arm eases its
+    // taper to the wrist and swells again into the round paw, with no corner anywhere.
+    const radius = (t: number) => {
+      if (!S.pawR) return armR + (handR - armR) * t;
+      const neck = 1 - S.pawLen;
+      const taper = smoothstep01(Math.min(t / neck, 1));
+      const swell = smoothstep01(Math.max((t - neck) / S.pawLen, 0));
+      return armR + (handR - armR) * taper + (S.pawR - handR) * Math.sin((swell * Math.PI) / 2);
+    };
+    // A mitten arm hangs free: one straight, slightly bowed line from the shoulder to the paw,
+    // which settles just clear of the body, so it bends nowhere along its length.
+    const paw = S.pawR ? settle(guide, radius(1) * S.armRest) : guide;
+    const middle: Vec3 = [
+      (shoulder[0] + paw[0]) / 2 + side * S.armBow,
+      (shoulder[1] + paw[1]) / 2,
+      (shoulder[2] + paw[2]) / 2,
+    ];
+    let points: Vec3[] = Array.from({ length: steps + 1 }, (_, i) =>
+      bezier(shoulder, middle, paw, i / steps),
+    );
+    if (!S.pawR) {
+      // The shoulder stays where it is, melting into the body; the rest settles onto it.
+      const settled = Array.from({ length: steps + 1 }, (_, i) => {
+        const t = i / steps;
+        const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
+        const gap = radius(t) * S.armRest * rise * rise * (3 - 2 * rise);
+        // The hand turns down at the end, so the hoof continues the forearm instead of hanging off
+        // a knuckle.
+        const turn = Math.max((t - 0.6) / 0.4, 0) ** 2 * S.handDroop;
+        const [px, py, pz] = bezier(shoulder, elbow, guide, t);
+        return settle([px, py - turn, pz], gap);
       });
+      // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
+      // or the arm shows a lump at every joint.
+      points = settled;
+      for (let pass = 0; pass < 3; pass += 1)
+        points = points.map((p, i) => {
+          if (i === 0 || i === steps) return p;
+          const [a, b] = [points[i - 1]!, points[i + 1]!];
+          return [
+            (a[0] + 2 * p[0] + b[0]) / 4,
+            (a[1] + 2 * p[1] + b[1]) / 4,
+            (a[2] + 2 * p[2] + b[2]) / 4,
+          ];
+        });
+    }
     const wrist = points[steps]!;
     const segments = points
       .slice(1)
@@ -584,7 +619,7 @@ function buildModel(S: PigShape): PigModel {
           d = Math.min(d, segment);
         }
         d = smin(d, hoof(x, y, z), 0.06);
-        return smin(smin(rest, top, 0.12), d, 0.04);
+        return smin(smin(rest, top, S.meltBlend), d, 0.04);
       },
     };
   }
@@ -727,7 +762,9 @@ function buildModel(S: PigShape): PigModel {
   function pigDistance(x: number, y: number, z: number) {
     let d = smin(torso(x, y, z), head(x, y, z), 0.07);
     for (let side = 0; side < 2; side += 1) {
-      if (outside(x, y, z, arms[side]!.bound) < d + 0.12) d = arms[side]!.joined(d, x, y, z);
+      // The margin covers the shoulder's blend, or the skipped points leave a step in the field.
+      if (outside(x, y, z, arms[side]!.bound) < d + Math.max(0.12, S.meltBlend))
+        d = arms[side]!.joined(d, x, y, z);
       if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
         d = smin(d, legs[side]!.distance(x, y, z), 0.06);
       if (outside(x, y, z, ears[side]!.bound) < d + 0.12)

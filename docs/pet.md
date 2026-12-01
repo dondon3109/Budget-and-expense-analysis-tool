@@ -193,8 +193,7 @@ the figure, or the tombstone.
   bounced and scattered light fully but the direct light only partly, so a fold the key light
   shines into stays lighter, as on the toy. It deepens the pink toward rose rather than grey
   (`CREASE` in `pigScene.ts`), fades out over the shoulder, where the arm melts in, and skips the
-  snout. The groove round each hoof cap and sole and the one down the hoof where the toes part
-  are shaded the same way. The material is matte with a
+  snout. The groove down the hoof where the toes part is shaded the same way. The material is matte with a
   light velvet sheen, and adds back some of its own color (more of its hue than its lightness) as
   scattered light, so the shadows stay a warm saturated pink; neutral tone mapping keeps its pastel
   saturation. Its lights wrap just past the side they face and fade out flat, so no light's edge
@@ -218,25 +217,26 @@ the figure, or the tombstone.
   The Juvenile is the same toy a little older (`JUVENILE` in `pigShape.ts`, after the SVG
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
-  slimmer and shallower. Its arms are short and stubby, the hooves ending about level with the
-  belly's widest point: each stands well off the body below the shoulder (only the shoulder melts
-  in, `melt`; `armRest` 1.6, eased in over most of the arm, `restOver` 0.9), so it hangs straight
-  down the side like the panda's, not bowed out (the wrist low and out, the elbow on the line from
-  shoulder to wrist, and the push off the body sideways, `restOut` 0.9; any closer than `armRest`
-  1.6 and a wave drags the body's skin into webs), ending in a blunt hoof cap that
-  continues the forearm. Each arm has two bones, the upper arm and the forearm, split at mid-arm
-  over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a dance) makes it wave hello with
-  both hands (`waves`, Juvenile only), like a child saying hi: each arm stays as stiff as a plush
-  toy's and springs up with a little overshoot. The upper arm turns at the shoulder until it
-  points out to the side and a little up and forward, while the forearm swings round the elbow
-  keeping its bend, from hanging down through pointing at the viewer to standing up, so the hands
-  come up in front of the body and end beside the jaw with the hooves facing the viewer. Short arms
-  cannot reach cheek height clear of the head: the hooves top out about level with the mouth. There
-  the whole arm sways about the shoulder in the picture's plane and the elbow wags the forearm with
-  it, so the wave reads from the front. Then the arms come back down, 1.6s in all (`WAVE_POSE` in
-  `pigScene.ts`). Raised, the forearm is bent the other way from how it hangs, so the elbow has
-  turned through twice its rest bend; that is why the arms rest nearly straight, since a sharper
-  rest bend folds the elbow. A waving pig's skin is linearly skinned like the Baby's. Its shine
+  slimmer and shallower. Its arms are short and stubby, the paws ending about level with the
+  belly's widest point, and shaped like a vinyl collectible's: each is one smooth limb that grows
+  out of the shoulder in a single slope (only its first segments melt in, `melt` 2, over a wide
+  blend, `meltBlend` 0.25; the arm's bounding margin covers that blend, or the skipped points leave
+  a notch by the neck), narrows gently from `armR` to `handR` at the wrist, and swells again over
+  its last `pawLen` to a round mitten paw `pawR` thick, capped by a blunt rose-brown hoof
+  (`hoofR`, `hoofLen`, `hoofPoint`). Its center line runs straight from shoulder to paw with only a
+  slight outward bow (`armBow`), so no elbow kink shows. Below the shoulder it stands well off the
+  body (`armRest` 1.6, eased in over most of the arm, `restOver` 0.9), so it hangs straight down
+  the side like the panda's (the push off the body sideways, `restOut` 0.9; any closer than
+  `armRest` 1.6 and a wave drags the body's skin into webs). Each arm has two bones, the upper arm
+  and the forearm, split at mid-arm over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a
+  dance) makes it wave hello with both hands (`waves`, Juvenile only), like a child saying hi: each
+  arm stays as stiff as a plush toy's and springs up with a little overshoot. The arm turns at the
+  shoulder from its rest line (shoulder to wrist) until it points out to the side a little above
+  level and a little forward, and the forearm bends up toward the head by a small angle, so the
+  paws come up beside the face. There the whole arm sways about the shoulder in the picture's plane
+  and the forearm wags with it, so the wave reads from the front. Then the arms come back down,
+  1.6s in all (`WAVE_POSE` in `pigScene.ts`). The bend stays small and never crosses the elbow's
+  other side: a thick soft arm bent far pinches at the elbow. A waving pig's skin is linearly skinned like the Baby's. Its shine
   takes only the light that truly reaches the surface, not the wrapped light that softens the rest
   of the toy, which would draw a thin white line along a raised arm's edges and the toe split. Next
   to a waving arm each vertex follows only the part it lies on, and the skin round each shoulder
@@ -252,12 +252,19 @@ the figure, or the tombstone.
   wherever a cap is drawn as hoof it follows its forearm alone, or a share of the body lagging
   behind it nicks pink skin into its rim as the arm rises. So the arm lifts away without
   dragging the body's skin, tearing streaks under it, or folding the neck. The skin still stretches
-  across the armpit as the arm rises, and skinning turns each vertex's normal by its own blend of
-  bones, which lit that band in fine light and dark streaks. So while an arm is raised, the band the
-  arm holds only partly is relit every frame (`pet3d/foldNormals.ts`): each vertex's normal is
-  turned by how its faces actually turned on the posed mesh against how the blend turned it,
-  smoothed over its neighbors and faded in from the body's side to the arm's, so the stretched
-  skin shades as one smooth surface. An arm at rest keeps its normals exactly. The Baby's arms lie on
+  across the armpit as the arm rises: linear skinning pinches the band of skin the arm holds only
+  partly into crumples and turns each vertex's normal by its own blend of bones, which shades it in
+  streaks. So while an arm is raised, that band, and the arm itself to a little past its elbow, is
+  relaxed every frame on the CPU (`pet3d/shoulderMush.ts`, a delta mush): the skinned band is
+  smoothed, then each vertex's rest detail is added back in a frame riding the smoothed surface,
+  faded in from the body's side and out up the arm, and the normals are turned to match. Relaxing
+  and skinning are both linear, so each bone's share of the rest pose is relaxed once when the
+  figure is built, and each frame only sums those under the bones' matrices. At rest
+  the arm's inner side nestles into the body and keeps faint ripples there, so as the arm opens
+  most of that detail (in shape and shading) flattens away on the arm's side of the band, leaving
+  the body's curve alone. The crease shading under the arm fades out as it opens too, since the
+  fold there has opened and, drawn across stretched skin, it shows as dark veins. An arm at rest
+  keeps its rest skin exactly. The Baby's arms lie on
   its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
