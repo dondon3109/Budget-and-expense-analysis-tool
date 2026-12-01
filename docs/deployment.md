@@ -352,7 +352,7 @@ Public canonical URLs do not use trailing slashes, and the legal, pricing, FAQ, 
 
 ## Merging pull requests
 
-Every pull request is merged by hand. Repository auto-merge is off (`allow_auto_merge` false), so no pull request, including Dependabot's and the bugfix bots', merges on its own. A merge needs the required checks below and, for the code-owned paths, the owner's review.
+Repository auto-merge is on (`allow_auto_merge` true), so a pull request can be set to merge itself once its requirements pass. It is opt-in per pull request: nothing merges on its own until someone with write access enables it on that pull request. The maintainer enables it only on Claude Code pull requests (the "Merge when ready" toggle); pull requests from other tools, other people, Dependabot, and the bugfix bots are merged by hand, and no workflow enables auto-merge. A merge needs the required checks below and, for the code-owned paths, the owner's review.
 
 **Required checks** (the `main CI gate` ruleset): `static`, `unit`, `e2e`, `dependency-review`, `codeql`, and `migration-safety`. The first five are jobs in `ci.yml` and `migration-safety` is its own workflow (`.github/workflows/migration-safety.yml`). `claude-review` is not required: it exists only for the bugfix bot's pull requests, so requiring it would block every other pull request. `dependency-review` fails on a newly added dependency with a high severity advisory and is never skipped on a pull request or a dispatched bugfix run, because a skipped required check counts as passing; it skips only on a push to `main`. `codeql` analyses JavaScript and TypeScript. E2E retries twice on CI only (`playwright.config.ts`).
 
@@ -443,7 +443,7 @@ Do these outside the repository before enabling `Production Release`; the workfl
 
    Classic branch protection on `main` is enabled as well, with force pushes and deletions disabled and `enforce_admins` on. It requires no status checks; the CI gate ruleset does.
 
-   Repository auto-merge is off (`allow_auto_merge` false), so every pull request is merged by hand (see [Merging pull requests](#merging-pull-requests)). Read it back with `gh api repos/dondon3109/Budget-and-expense-analysis-tool --jq .allow_auto_merge`.
+   Repository auto-merge is on (`allow_auto_merge` true) and opt-in per pull request (see [Merging pull requests](#merging-pull-requests)). Read it back with `gh api repos/dondon3109/Budget-and-expense-analysis-tool --jq .allow_auto_merge`.
 
 7. Require a reviewer on the `production` environment. It is what keeps a push to `main` — from any identity, including the maintainer's own bypass — from reaching production without a human click. It is external state, so read it back:
 
