@@ -220,14 +220,17 @@ the figure, or the tombstone.
   slimmer and shallower. Its arms are short and stubby, the paws ending about level with the
   belly's widest point, and shaped like a vinyl collectible's: each narrows gently from `armR` at
   the shoulder to `handR` at the wrist and swells again over its last `pawLen` into a round mitten
-  paw `pawR` thick, with no hoof cone (`hoofLen` 0); only the paw's outer end is rose-brown, from
-  `hoofStart` past the wrist, split by the same soft toe groove. Its center line runs straight from
+  paw `pawR` thick, with no hoof cone (`hoofLen` 0) and no hoof cap: from `hoofStart` past the
+  wrist its tip warms softly to the snout's coral, with no edge. Its center line runs straight from
   shoulder to paw with only a slight outward bow (`armBow`), and it hangs clear of the body below
   the shoulder (`armRest` 1.6, `restOut` 0.9, `restOver` 0.9). A happy tap (or a dance) makes a
   standing pig wave hello with both hands (`waves`, the Juvenile, Adult, and Legend), so its arms
   are jointed like a vinyl toy's rather than grown out of the body: each arm is meshed as a piece of
-  its own, ending at the shoulder in a ball `ballR` times its thickness centered on the arm's pivot
-  and about half sunk into the body's side, and joined to the body's mesh into one geometry
+  its own, ending at the shoulder in a round shoulder ball `ballR` times its thickness centered on
+  the arm's pivot, which the arm tapers out of over a wide blend. The torso swells up into a soft
+  cup under each ball (a sphere on the same center, `cup` arm radii smaller than the ball, melted
+  in over `shoulderBlend`), so the shoulder grows out of the body, and the ball sits in it with a
+  small soft crease all round. The arm's piece is joined to the body's mesh into one geometry
   (`meshSdfAround` and `joinMeshes` in `pet3d/sdfMesh.ts`). An arm's vertices follow only that
   arm's two bones and the body's never follow an arm, so turning the arm about the ball's center
   slides the ball round inside its socket and no skin stretches between arm and body in any pose:
@@ -236,13 +239,12 @@ the figure, or the tombstone.
   socket stays put as the arm turns. The two bones split at mid-arm over a wide blend (`ELBOW_AT`,
   `elbowBlend`, skin weights in `pet3d/pigSkin.ts`). The wave is a child's hello: each arm stays as
   stiff as a plush toy's and springs up with a little overshoot, swinging forward and up about the
-  axis through the ball across the body and then out until it leans a little from upright, so the
-  paws come up beside the face, clear of it. There the whole arm sways out and in about the ball
+  axis through the ball across the body and then out until it leans about 57° from upright, so
+  the paws come up wide of the face, below the cheeks even from the side. There the whole arm sways out and in about the ball
   and the forearm wags with it, so the wave reads from the front; then the arms come back down,
   1.6s in all (`WAVE_POSE` in `pigScene.ts`). A waving pig's shine takes only the light that truly
   reaches the surface, not the wrapped light that softens the rest of the toy, which would draw a
-  thin white line along a raised arm's edges and the toe split. The cap's color edge on a jointed
-  arm is a straight ramp along the forearm left unblurred, so it runs clean round the paw. The Baby's arms lie on
+  thin white line along a raised arm's edges and the toe split. The Baby's arms lie on
   its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
@@ -255,7 +257,8 @@ the figure, or the tombstone.
   SVG figure's): a small charcoal top hat with a gold band, sunk onto the crown between the ears
   and tipped a little back and to the right; a matte purple satin sash from the left shoulder
   (starting inside the arm's root), across the belly to the right hip and round the back, with a gold medallion on
-  the chest; and a gold coin with a raised rim and inner ring, held upright under the right hoof.
+  the chest; and a gold coin with a raised rim and inner ring, held upright against the front of
+  the right paw.
   Each piece is a rigid mesh hung on one bone (hat on the head, sash on the body, coin on the right
   forearm), so the hat bobs with the head and the coin rises with the wave. The sash is fitted to
   the body's own distance field (`torso`), each cross-section a flat rounded strip laid on the

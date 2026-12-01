@@ -387,7 +387,7 @@ const WAVE = 1.6;
  */
 const WAVE_POSE = {
   swing: 3,
-  lean: 0.5,
+  lean: 1.0,
   sway: 0.2,
   wag: 0.2,
   rate: 2.6,
