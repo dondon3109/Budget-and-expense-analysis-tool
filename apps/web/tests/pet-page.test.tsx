@@ -143,7 +143,8 @@ describe("pet on the web", () => {
       expect(screen.queryByRole("heading", { name: "Pick a color for Bao" })).toBeNull(),
     );
     expect(vi.mocked(setPetColor).mock.calls[0]?.[1]).toBe("original");
-    // Afterwards the color can still change from the pet's own panel.
+    // Afterwards the color can still change from the pet's details menu.
+    fireEvent.click(screen.getByRole("button", { name: "Pet details" }));
     expect(screen.getByRole("radio", { name: "Original" })).toBeChecked();
   });
 

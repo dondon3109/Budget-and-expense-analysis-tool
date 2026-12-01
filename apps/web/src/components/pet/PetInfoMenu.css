@@ -1,0 +1,41 @@
+/* The pet card's "!" details button, pinned to the card's top right corner (`.pet-hero` is the
+   positioned parent), and the panel it opens under itself. */
+.pet-info {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.pet-info-trigger {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.pet-info-trigger:hover,
+.pet-info-trigger[aria-expanded="true"] {
+  color: var(--action-strong);
+}
+
+.pet-info-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(300px, calc(100vw - 24px));
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px var(--shadow);
+  text-align: center;
+}

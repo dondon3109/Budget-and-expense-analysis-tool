@@ -30,6 +30,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { AppShell } from "../components/layout/AppShell";
 import { HatchEgg, HatchShine } from "../components/pet/HatchEgg";
 import { PetColorPicker } from "../components/pet/PetColorPicker";
+import { PetInfoMenu } from "../components/pet/PetInfoMenu";
 import { PetFigure } from "../components/pet/PetFigure";
 import { PetPicture } from "../components/pet/PetPicture";
 import { PetSvg } from "../components/pet/PetSvg";
@@ -471,6 +472,19 @@ export function PetPage() {
           </div>
         ) : (
           <div className="pet-panel pet-hero">
+            <PetInfoMenu>
+              <p className="pet-note">
+                {petSpeciesLabels[pet.data.species]} · {petStageLabels[pet.data.stage]}
+              </p>
+              {pet.data.color === null ? null : (
+                <PetColorPicker
+                  legend="Color"
+                  value={pet.data.color}
+                  disabled={busy}
+                  onChange={(color) => setColor.mutate(color)}
+                />
+              )}
+            </PetInfoMenu>
             <div className="pet-stage">
               {pet.data.stage === "egg" && pet.data.eggStreakDays >= pet.data.eggHatchDays ? (
                 <HatchEgg
@@ -510,23 +524,12 @@ export function PetPage() {
             </div>
             <div className="pet-title">
               <h2>{pet.data.name ?? petSpeciesLabels[pet.data.species]}</h2>
-              <p className="pet-note">
-                {petSpeciesLabels[pet.data.species]} · {petStageLabels[pet.data.stage]}
-              </p>
             </div>
             <PetChips pet={pet.data} />
             <div className="pet-stats">
               <PetStats pet={pet.data} isFree={billing.data?.plan === "free"} />
             </div>
             <GrowthPath stage={pet.data.stage} />
-            {pet.data.color === null ? null : (
-              <PetColorPicker
-                legend="Color"
-                value={pet.data.color}
-                disabled={busy}
-                onChange={(color) => setColor.mutate(color)}
-              />
-            )}
             {fromOnboarding ? (
               <Link className="button primary" to="/app">
                 Go to dashboard

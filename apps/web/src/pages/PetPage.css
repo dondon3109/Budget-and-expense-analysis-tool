@@ -24,6 +24,7 @@
 }
 
 .pet-hero {
+  position: relative;
   justify-items: center;
   gap: 16px;
   text-align: center;
