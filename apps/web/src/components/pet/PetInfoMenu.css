@@ -8,20 +8,58 @@
 }
 
 .pet-info-trigger {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
-  color: var(--muted);
-  border: 1px solid var(--line-strong);
+  padding: 0;
+  color: var(--brand-strong);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--brand-soft);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
   cursor: pointer;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .pet-info-trigger:hover,
 .pet-info-trigger[aria-expanded="true"] {
-  color: var(--action-strong);
+  color: var(--solid-text);
+  border-color: var(--brand-strong);
+  background: var(--brand-strong);
+  box-shadow: var(--shadow-raised);
+}
+
+.pet-info-trigger:hover {
+  transform: translateY(-1px) scale(1.06);
+}
+
+.pet-info-trigger:active {
+  transform: scale(0.96);
+}
+
+.pet-info-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-info-trigger {
+    transition: none;
+  }
+
+  .pet-info-trigger:hover,
+  .pet-info-trigger:active {
+    transform: none;
+  }
 }
 
 .pet-info-panel {

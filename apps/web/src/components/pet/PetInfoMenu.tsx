@@ -1,4 +1,3 @@
-import { CircleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import "./PetInfoMenu.css";
@@ -43,7 +42,7 @@ export function PetInfoMenu({ children }: { children: ReactNode }) {
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
       >
-        <CircleAlert size={18} aria-hidden="true" />
+        <span aria-hidden="true">!</span>
       </button>
       {open ? (
         <div id={panelId} className="pet-info-panel" role="group" aria-label="Pet details">
