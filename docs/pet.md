@@ -223,7 +223,7 @@ the figure, or the tombstone.
   paw `pawR` thick, with no hoof cone (`hoofLen` 0) and no hoof cap: from `hoofStart` past the
   wrist its tip warms faintly toward the snout's coral, with no edge. Its center line runs straight from
   shoulder to paw with only a slight outward bow (`armBow`), and it hangs clear of the body below
-  the shoulder (`armRest` 1.6, `restOut` 0.9, `restOver` 0.9). A happy tap (or a dance) makes a
+  the shoulder (`armRest` 1.25, `restOut` 0.9, `restOver` 0.9). A happy tap (or a dance) makes a
   standing pig wave hello with both hands (`waves`, the Juvenile, Adult, and Legend), so its arms
   are jointed like a vinyl toy's rather than grown out of the body: each arm is meshed as a piece of
   its own, ending at the shoulder in a round ball `ballR` times its radius centered on the arm's

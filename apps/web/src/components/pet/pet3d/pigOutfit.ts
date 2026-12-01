@@ -223,7 +223,7 @@ export function dressPig(
   hang(sash(model, environment), bones.body, model.bones[1]!.at);
   const { wrist } = model.hands[1]!;
   const coin = medallion(0.25, environment);
-  coin.position.set(wrist[0] + 0.02, wrist[1] - 0.05, wrist[2] + 0.2);
+  coin.position.set(wrist[0] + 0.02, wrist[1] - 0.05, wrist[2] + 0.21);
   coin.rotation.set(0.05, -0.35, 0);
   hang(coin, bones.forearm, model.bones[11]!.at);
 }
