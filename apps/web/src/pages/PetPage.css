@@ -358,11 +358,6 @@
   gap: 2px;
 }
 
-.pet-hint {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .pet-memorial {
   display: flex;
   align-items: center;

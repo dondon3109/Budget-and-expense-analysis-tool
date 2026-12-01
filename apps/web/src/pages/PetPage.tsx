@@ -513,9 +513,6 @@ export function PetPage() {
               <p className="pet-note">
                 {petSpeciesLabels[pet.data.species]} · {petStageLabels[pet.data.stage]}
               </p>
-              {pet.data.stage !== "egg" ? (
-                <p className="pet-hint">Click your pet to say hi · 5 quick clicks to dance</p>
-              ) : null}
             </div>
             <PetChips pet={pet.data} />
             <div className="pet-stats">
