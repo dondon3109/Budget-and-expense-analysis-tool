@@ -145,9 +145,9 @@ const BABY = {
   armBow: 0.04,
   // A waving arm is its own piece ending in a ball round its pivot, `ballR` times the arm's radius,
   // set in a cup the torso swells into: a sphere `cup` radii smaller on that center, `shoulderBlend`.
-  ballR: 1.1,
+  ballR: 1,
   cup: 0.15,
-  shoulderBlend: 0.18,
+  shoulderBlend: 0.24,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
   // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
@@ -212,12 +212,12 @@ const JUVENILE: PigShape = {
   elbowX: 0.92,
   elbowY: 1.3,
   elbowZ: 0.4,
-  wristX: 1.02,
+  wristX: 1.04,
   wristY: 1.04,
   wristZ: 0.44,
   armR: 0.2,
-  handR: 0.175,
-  pawR: 0.19,
+  handR: 0.15,
+  pawR: 0.165,
   handDroop: 0,
   // Short straight arms hang clear of the body to a round hoofless paw, its tip coral past `hoofStart`.
   hoofLen: 0,
@@ -266,12 +266,12 @@ const ADULT: PigShape = {
   elbowX: 0.98,
   elbowY: 1.66,
   elbowZ: 0.42,
-  wristX: 1.1,
+  wristX: 1.13,
   wristY: 1.34,
   wristZ: 0.46,
   armR: 0.22,
-  handR: 0.19,
-  pawR: 0.215,
+  handR: 0.165,
+  pawR: 0.185,
   hipX: 0.45,
   hipY: 0.78,
   footX: 0.5,
@@ -510,12 +510,12 @@ function buildModel(S: PigShape): PigModel {
     const elbow = mirror(side, [S.elbowX, S.elbowY, S.elbowZ]);
     const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
     const steps = S.pawR ? 16 : 12;
-    // Thick at the shoulder, tapering evenly to the hand, like a drumstick. A mitten arm eases its
-    // taper to the wrist and swells again into the round paw, with no corner anywhere.
+    // Thick at the shoulder, tapering evenly to the hand, like a drumstick. A mitten arm tapers to
+    // the wrist the same way and swells again into the round paw, with no corner anywhere.
     const radius = (t: number) => {
       if (!S.pawR) return armR + (handR - armR) * t;
       const neck = 1 - S.pawLen;
-      const taper = smoothstep01(Math.min(t / neck, 1));
+      const taper = Math.min(t / neck, 1);
       const swell = smoothstep01(Math.max((t - neck) / S.pawLen, 0));
       return armR + (handR - armR) * taper + (S.pawR - handR) * Math.sin((swell * Math.PI) / 2);
     };
@@ -611,7 +611,7 @@ function buildModel(S: PigShape): PigModel {
         let d = Infinity;
         for (const segment of segments) d = Math.min(d, segment(x, y, z));
         d = smin(d, hoof(x, y, z), 0.06);
-        return S.waves ? smin(d, ball(x, y, z), 0.18) : d;
+        return S.waves ? smin(d, ball(x, y, z), 0.1) : d;
       },
       /**
        * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
@@ -930,7 +930,7 @@ function buildModel(S: PigShape): PigModel {
       const { x: bx, y: by, radius } = face.blush;
       const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
       const blush = z > 0.2 * hs && own < 0 ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
-      regions.set([Math.max(snoutAmount, pawTip), inNostril, blush], v * 3);
+      regions.set([Math.max(snoutAmount, pawTip * 0.3), inNostril, blush], v * 3);
       field[v] = hoof;
       hoofs[v * 3 + 1] = across;
       hoofs[v * 3 + 2] = split;

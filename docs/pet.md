@@ -218,16 +218,16 @@ the figure, or the tombstone.
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
   slimmer and shallower. Its arms are short and stubby, the paws ending about level with the
-  belly's widest point, and shaped like a vinyl collectible's: each narrows gently from `armR` at
+  belly's widest point, and shaped like a vinyl collectible's: each tapers evenly from `armR` at
   the shoulder to `handR` at the wrist and swells again over its last `pawLen` into a round mitten
   paw `pawR` thick, with no hoof cone (`hoofLen` 0) and no hoof cap: from `hoofStart` past the
-  wrist its tip warms softly to the snout's coral, with no edge. Its center line runs straight from
+  wrist its tip warms faintly toward the snout's coral, with no edge. Its center line runs straight from
   shoulder to paw with only a slight outward bow (`armBow`), and it hangs clear of the body below
   the shoulder (`armRest` 1.6, `restOut` 0.9, `restOver` 0.9). A happy tap (or a dance) makes a
   standing pig wave hello with both hands (`waves`, the Juvenile, Adult, and Legend), so its arms
   are jointed like a vinyl toy's rather than grown out of the body: each arm is meshed as a piece of
-  its own, ending at the shoulder in a round shoulder ball `ballR` times its thickness centered on
-  the arm's pivot, which the arm tapers out of over a wide blend. The torso swells up into a soft
+  its own, ending at the shoulder in a round ball `ballR` times its radius centered on the arm's
+  pivot, which the arm grows out of over a narrow blend. The torso swells up into a soft
   cup under each ball (a sphere on the same center, `cup` arm radii smaller than the ball, melted
   in over `shoulderBlend`), so the shoulder grows out of the body, and the ball sits in it with a
   small soft crease all round. The arm's piece is joined to the body's mesh into one geometry
@@ -238,9 +238,9 @@ the figure, or the tombstone.
   shaded from the body's distance to the ball (not to the arm), so the small soft fold round the
   socket stays put as the arm turns. The two bones split at mid-arm over a wide blend (`ELBOW_AT`,
   `elbowBlend`, skin weights in `pet3d/pigSkin.ts`). The wave is a child's hello: each arm stays as
-  stiff as a plush toy's and springs up with a little overshoot, swinging forward and up about the
-  axis through the ball across the body and then out until it leans about 57° from upright, so
-  the paws come up wide of the face, below the cheeks even from the side. There the whole arm sways out and in about the ball
+  stiff as a plush toy's and springs up with a little overshoot, turning about the ball the shortest
+  way from hanging to raised, so it sweeps out and up beside the body and never across the belly,
+  until it leans about 54° out from upright, so the paws come up wide of the face. There the whole arm sways out and in about the ball
   and the forearm wags with it, so the wave reads from the front; then the arms come back down,
   1.6s in all (`WAVE_POSE` in `pigScene.ts`). A waving pig's shine takes only the light that truly
   reaches the surface, not the wrapped light that softens the rest of the toy, which would draw a

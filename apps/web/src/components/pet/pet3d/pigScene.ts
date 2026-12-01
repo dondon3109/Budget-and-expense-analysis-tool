@@ -380,14 +380,14 @@ const WAVE = 1.6;
 
 /**
  * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's and turns about
- * the ball at its root (see `waves` in pigShape.ts): it swings forward and up about the axis
- * through the ball across the body by `swing` (radians), and then out to the side until it leans
- * `lean` out from upright, so the paws come up clear of the face. Raised, the whole arm sways out
- * and in by `sway`, `rate` times a second, and the forearm wags with it by `wag`.
+ * the ball at its root (see `waves` in pigShape.ts) the shortest way from hanging to raised, so it
+ * sweeps out and up beside the body: raised, it leans `lean` (radians) out from upright and tips
+ * `ahead` forward, so the paws come up wide of the face. Raised, the whole arm sways out and in by
+ * `sway`, `rate` times a second, and the forearm wags with it by `wag`.
  */
 const WAVE_POSE = {
-  swing: 3,
-  lean: 1.0,
+  lean: 0.95,
+  ahead: 0.05,
   sway: 0.2,
   wag: 0.2,
   rate: 2.6,
@@ -396,16 +396,11 @@ const WAVE_POSE = {
 /** A waving arm's raised turn, and the axis its forearm wags about, in the arm's own frame. */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
-  const swing = new THREE.Quaternion().setFromAxisAngle(
-    new THREE.Vector3(1, 0, 0),
-    -WAVE_POSE.swing,
-  );
   const shoulder = new THREE.Vector3(...model.bones[6 + i]!.at);
-  const swung = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).applyQuaternion(swing);
-  const spread = WAVE_POSE.lean - Math.atan2(side * swung.x, swung.y);
-  const raised = new THREE.Quaternion()
-    .setFromAxisAngle(new THREE.Vector3(0, 0, -side), spread)
-    .multiply(swing);
+  const hanging = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).normalize();
+  const { lean, ahead } = WAVE_POSE;
+  const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
+  const raised = new THREE.Quaternion().setFromUnitVectors(hanging, up);
   return {
     side,
     raised,
