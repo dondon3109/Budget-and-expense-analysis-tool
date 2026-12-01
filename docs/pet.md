@@ -277,15 +277,9 @@ the figure, or the tombstone.
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
   Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
   `pandaShape.ts`) with round paws, and arms that hang straight down the sides just clear of the
-  body (a gap of 1.6 arm radii, so a lifted arm never drags the body's skin up into a web);
-  each upper arm turns at its root (`ARM_PIVOT` in `pigShape.ts`, shared with the pig) rather than
-  deep in the body, and the skin the shoulder blend hands to a raised arm (`armpit`) is painted
-  black and loses most of its shine (`ARMPIT_GLOSS` in `pigScene.ts`) as the arm rises, so the armpit reads as the arm's shoulder instead of white skin pulled
-  off the body (at rest it stays white, where black would streak down the side); the black saddle
-  stays on the back and stops short of the shoulders, since its sides showed as a dark flap behind
-  a hanging arm and its ends as a pale sliver in the rim light behind a raised one; and the black
-  fur keeps only 15% of the body's pale velvet sheen (`hoofSheen`), which turned it silver grey
-  under the key light; the Adult and Legend wave both arms on a tap, and a waving arm's
+  body (a gap of 1.6 arm radii, so a lifted arm never drags the body's skin up into a web). While
+  an arm is raised, its armpit is relit the same way as the pig's (`pet3d/foldNormals.ts`), so the
+  stretched skin shades smooth instead of in pale streaks; an arm at rest is untouched. The Adult and Legend wave both arms on a tap, and a waving arm's
   black fur blends round the shoulder by its distance along the forearm so the whole arm doesn't
   pin to the forearm bone. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold

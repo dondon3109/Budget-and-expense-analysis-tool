@@ -14,7 +14,7 @@ import {
 } from "./pigSkin";
 import type { PetHatchedStage } from "@zoption/shared";
 
-import { armPivot, type PigMesh, type PigModel } from "./pigShape";
+import type { PigMesh, PigModel } from "./pigShape";
 import {
   blurAttribute,
   ellipsoid,
@@ -326,11 +326,6 @@ function egg(
 const PATCH = { x: 0.43, y: -0.04, rx: 0.25, ry: 0.33, tilt: 0.6, drop: 0.3 };
 
 // The muzzle sits low between the eyes (in head space), soft and round, with the nose on its top.
-// The upper arm and forearm bones of both arms (`armL`, `armR`, `foreL`, `foreR`), and how much
-// of a vertex's skin the shoulder blend must hand them before it is painted as the arm's black
-// fur while the arm is raised.
-const ARM_BONES = new Set([6, 7, 10, 11]);
-const ARM_SHARE = 0.1;
 const SNOUT_UP = -0.27;
 
 /** A panda's model: the pig's, plus what the Legend's outfit is fitted to. */
@@ -655,7 +650,6 @@ function buildModel(S: PandaShape): PandaModel {
     const field = new Float32Array(count);
     const paw = new Float32Array(count);
     const hoofs = new Float32Array(count * 3);
-    const armpit = new Float32Array(count);
     const creases = new Float32Array(count * 3);
     const d = new Float64Array(PARTS);
     const order = Array.from({ length: PARTS }, (_, i) => i);
@@ -719,17 +713,11 @@ function buildModel(S: PandaShape): PandaModel {
       // The band's lower edge sweeps down at the sides into the arms and arches up toward the
       // spine, so it reads as a saddle over the shoulders rather than a belt.
       const sideways = Math.min(Math.abs(x) / S.bodyRx, 1);
-      // An arm that hangs at the side leaves the band's side bare, where a long sweep reads as a
-      // dark wing behind the arm, so there it drops less and its front edge falls back faster.
-      const [drop, slope, reach] = S.waves ? [0.3, 1.4, -0.2] : [0.5, 0.7, 0.1];
-      const lower = S.shoulderY + 0.04 - drop * sideways * sideways;
+      const lower = S.shoulderY + 0.04 - 0.5 * sideways * sideways;
       // Its front edge runs diagonally down and back from the shoulder, like a vest's armhole.
       // It stops behind the shoulder's top, or a sliver of it shows past the arm under the chin.
-      const front = Math.min(0.05 + slope * (y - S.shoulderY + 0.25), reach);
-      // Behind a raised arm the band's end turns edge-on to the rim light and shows as a pale
-      // sliver, so on a waving panda it stops short of the shoulders.
-      const ends = S.waves ? smooth(0.72, 0.6, sideways) : 1;
-      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * ends * onBody;
+      const front = Math.min(0.05 + 0.7 * (y - S.shoulderY + 0.25), 0.1);
+      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
       black = Math.max(black, band);
       // A pink pad on each sole, cut out of the black.
       let pad = 0;
@@ -757,33 +745,11 @@ function buildModel(S: PandaShape): PandaModel {
     }
     // Two light passes smooth out the grid's small steps without moving the 0.5 level.
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
+    for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
     if (S.waves) {
       for (let pass = 0; pass < 2; pass += 1) blurAttribute(paw, 1, neighbors, 0.5);
-      const armShare = () => {
-        const share = new Float32Array(count);
-        for (let v = 0; v < count; v += 1)
-          for (let i = 0; i < 4; i += 1)
-            if (ARM_BONES.has(skin.index[v * 4 + i]!)) share[v]! += skin.weight[v * 4 + i]!;
-        return share;
-      };
-      const before = armShare();
       skin.blendShoulders(mesh.positions, neighbors, paw);
-      // Skin that follows a raised arm round its root stretches off the body as the arm lifts, and
-      // left white it shows as a pale web in the armpit beside the black arm. What the shoulder
-      // blend hands to the arm's bones there is painted black as the arm rises (`armpit`), so
-      // the armpit reads as the arm's own shoulder; at rest it stays white, where black would
-      // streak down the body beside the arm.
-      const share = armShare();
-      // Below the shoulder's pivot, only what the blend added: the arm's own crease with the body
-      // already holds some arm there, and painting that streaks black down the body's side.
-      const pivotY = armPivot(arms[0]!)[1];
-      for (let v = 0; v < count; v += 1)
-        if (mesh.positions[v * 3 + 1]! < pivotY) share[v] = Math.max(share[v]! - before[v]!, 0);
-      for (let pass = 0; pass < 2; pass += 1) blurAttribute(share, 1, neighbors, 0.5);
-      for (let v = 0; v < count; v += 1)
-        armpit[v] = smooth(ARM_SHARE - 0.05, ARM_SHARE + 0.05, share[v]!);
     }
-    for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
     // A crease's shadow reaches further than the narrow band where its line shows, so its strength
     // spreads a few vertices out from the seam, a little weaker with each step (which also fades
     // the shadow out along the seam where it reaches the shoulder).
@@ -797,15 +763,7 @@ function buildModel(S: PandaShape): PandaModel {
       shade.set(next);
     }
     for (let v = 0; v < count; v += 1) creases[v * 3 + 2] = shade[v]!;
-    cached = {
-      ...mesh,
-      skinIndex: skin.index,
-      skinWeight: skin.weight,
-      regions,
-      hoofs,
-      creases,
-      armpit: S.waves ? armpit : undefined,
-    };
+    cached = { ...mesh, skinIndex: skin.index, skinWeight: skin.weight, regions, hoofs, creases };
     return cached;
   }
 
@@ -833,8 +791,8 @@ function buildModel(S: PandaShape): PandaModel {
       { name: "earL", parent: 2, at: fromHead([-S.earX, S.earUp, 0]) },
       { name: "earR", parent: 2, at: fromHead([S.earX, S.earUp, 0]) },
       { name: "snout", parent: 2, at: fromHead([0, SNOUT_UP, 0.95]) },
-      { name: "armL", parent: 0, at: armPivot(arms[0]!) },
-      { name: "armR", parent: 0, at: armPivot(arms[1]!) },
+      { name: "armL", parent: 0, at: [-S.shoulderX, S.shoulderY, S.shoulderZ] },
+      { name: "armR", parent: 0, at: [S.shoulderX, S.shoulderY, S.shoulderZ] },
       { name: "legL", parent: 0, at: [-S.hipX, S.hipY, S.hipZ] },
       { name: "legR", parent: 0, at: [S.hipX, S.hipY, S.hipZ] },
       { name: "foreL", parent: 6, at: arms[0]!.elbow },
@@ -842,7 +800,6 @@ function buildModel(S: PandaShape): PandaModel {
     ],
     face,
     waves: S.waves,
-    shoulders: arms.map(({ shoulder }) => shoulder),
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
     torso,
