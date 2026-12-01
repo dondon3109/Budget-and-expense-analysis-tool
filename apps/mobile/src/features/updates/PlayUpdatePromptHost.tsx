@@ -15,9 +15,10 @@ import { elevation, radii, spacing, typography } from "@/ui/tokens";
 
 import {
   checkForPlayUpdate,
+  clearPlayUpdateDismissal,
   openPlayListing,
-  readDismissedPlayUpdateVersion,
-  saveDismissedPlayUpdateVersion,
+  readPlayUpdateDismissal,
+  recordPlayUpdateNotNow,
   shouldPromptForPlayUpdate,
   shouldRunPlayUpdateCheck,
 } from "./play-store";
@@ -71,7 +72,7 @@ function checkWithTimeout(): ReturnType<typeof checkForPlayUpdate> {
 
 /**
  * Checks Google Play for an available update on Android and displays a modal offering Update or
- * Not now. Waits for the app lock and higher-priority startup prompts so two Android native modals
+ * Not now. A version stops prompting after two consecutive "Not now" taps on separate launches. Waits for the app lock and higher-priority startup prompts so two Android native modals
  * never compete for focus.
  */
 export function PlayUpdatePromptHost() {
@@ -114,9 +115,9 @@ export function PlayUpdatePromptHost() {
       const isInitial = !initialCheckedRef.current;
       if (isInitial) setCheckingInitial(true);
       try {
-        const [update, dismissedVersionCode] = await Promise.all([
+        const [update, dismissal] = await Promise.all([
           checkWithTimeout(),
-          readDismissedPlayUpdateVersion(),
+          readPlayUpdateDismissal(),
         ]);
         if (!active) return;
         lastCheckedAtRef.current = Date.now();
@@ -125,7 +126,7 @@ export function PlayUpdatePromptHost() {
           update &&
           shouldPromptForPlayUpdate({
             availableVersionCode: update.availableVersionCode,
-            dismissedVersionCode,
+            dismissal,
             sessionDismissedVersion: sessionDismissedRef.current,
           })
         ) {
@@ -171,7 +172,7 @@ export function PlayUpdatePromptHost() {
     setAvailableVersionCode(null);
     if (version !== null) {
       sessionDismissedRef.current = version;
-      void saveDismissedPlayUpdateVersion(version);
+      void recordPlayUpdateNotNow(version);
     }
   };
 
@@ -181,6 +182,7 @@ export function PlayUpdatePromptHost() {
     if (version !== null) {
       sessionDismissedRef.current = version;
     }
+    void clearPlayUpdateDismissal();
     void openPlayListing();
   };
 

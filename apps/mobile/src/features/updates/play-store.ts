@@ -55,36 +55,63 @@ export async function checkForPlayUpdate(): Promise<AvailablePlayUpdate | null> 
   }
 }
 
-export async function readDismissedPlayUpdateVersion(): Promise<number | null> {
+export interface PlayUpdateDismissal {
+  versionCode: number;
+  /** Consecutive "Not now" taps for this versionCode. */
+  count: number;
+}
+
+/** Consecutive "Not now" taps on one versionCode before the prompt stops asking about it. */
+export const PLAY_UPDATE_NOT_NOW_LIMIT = 2;
+
+/**
+ * Stored as `<versionCode>:<count>`. A bare `<versionCode>` comes from builds that silenced a
+ * version after one "Not now", and reads as a single tap so those users are asked once more.
+ */
+export async function readPlayUpdateDismissal(): Promise<PlayUpdateDismissal | null> {
   try {
     const raw = await SecureStore.getItemAsync(DISMISSED_PLAY_UPDATE_KEY);
     if (!raw) return null;
-    const parsed = Number(raw);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    const [versionPart, countPart = "1"] = raw.split(":");
+    const versionCode = Number(versionPart);
+    const count = Number(countPart);
+    if (!Number.isInteger(versionCode) || versionCode <= 0) return null;
+    if (!Number.isInteger(count) || count <= 0) return null;
+    return { versionCode, count };
   } catch {
     return null;
   }
 }
 
-export async function saveDismissedPlayUpdateVersion(versionCode: number): Promise<void> {
+/** Counts a "Not now" tap; a tap on a different versionCode starts the count over. */
+export async function recordPlayUpdateNotNow(versionCode: number): Promise<void> {
   if (!Number.isInteger(versionCode) || versionCode <= 0) return;
-  await SecureStore.setItemAsync(DISMISSED_PLAY_UPDATE_KEY, String(versionCode)).catch(
+  const previous = await readPlayUpdateDismissal();
+  const count = previous?.versionCode === versionCode ? previous.count + 1 : 1;
+  await SecureStore.setItemAsync(DISMISSED_PLAY_UPDATE_KEY, `${versionCode}:${count}`).catch(
     () => undefined,
   );
 }
 
+/** "Update" breaks a run of "Not now" taps, so the count starts over. */
+export async function clearPlayUpdateDismissal(): Promise<void> {
+  await SecureStore.deleteItemAsync(DISMISSED_PLAY_UPDATE_KEY).catch(() => undefined);
+}
+
 /**
- * Prompts once per Play Store versionCode after "Not now", and once per launch session after
- * "Update" so returning from the Play Store does not immediately re-open the dialog.
+ * Stops prompting for a versionCode after PLAY_UPDATE_NOT_NOW_LIMIT consecutive "Not now" taps,
+ * and for the rest of the launch after any answer so returning from the Play Store or a single
+ * "Not now" does not immediately re-open the dialog.
  */
 export function shouldPromptForPlayUpdate(input: {
   availableVersionCode: number;
-  dismissedVersionCode: number | null;
+  dismissal: PlayUpdateDismissal | null;
   sessionDismissedVersion: number | null;
 }): boolean {
   if (
-    input.dismissedVersionCode !== null &&
-    input.availableVersionCode <= input.dismissedVersionCode
+    input.dismissal !== null &&
+    input.dismissal.count >= PLAY_UPDATE_NOT_NOW_LIMIT &&
+    input.availableVersionCode <= input.dismissal.versionCode
   ) {
     return false;
   }
