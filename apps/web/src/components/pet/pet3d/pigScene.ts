@@ -2,7 +2,6 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { shoulderMush } from "./shoulderMush";
 import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -314,12 +313,7 @@ function buildPig(model: PigModel, o: Palette) {
   skin.updateMatrixWorld(true);
   skin.bind(new THREE.Skeleton(bones));
   root.add(skin);
-  const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
-  const bone = (name: string) => bones[boneAt(name)]!;
-  const armpits = shoulderMush(skin, [
-    [boneAt("armL"), boneAt("foreL")],
-    [boneAt("armR"), boneAt("foreR")],
-  ]);
+  const bone = (name: string) => bones[model.bones.findIndex((b) => b.name === name)]!;
 
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
@@ -335,7 +329,6 @@ function buildPig(model: PigModel, o: Palette) {
     arms: [bone("armL"), bone("armR")],
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
-    armpits,
     eyes,
     smile,
     open,
@@ -386,41 +379,38 @@ const FIGURE_HEIGHT = 3;
 const WAVE = 1.6;
 
 /**
- * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's: it turns at the
- * shoulder until it points out to the side `lift` (radians) above level and a little forward
- * (`forward`), and the forearm bends up toward the head by `bend`, so the paws come up beside the
- * face. Raised, the whole arm sways about the shoulder in the picture's plane by `sway` either way,
- * `rate` times a second, and the forearm wags with it by `wag`. The bend stays small: a thick soft
- * arm bent far at the elbow pinches there.
+ * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's and turns about
+ * the ball at its root (see `waves` in pigShape.ts): it swings forward and up about the axis
+ * through the ball across the body by `swing` (radians), and then out to the side until it leans
+ * `lean` out from upright, so the paws come up clear of the face. Raised, the whole arm sways out
+ * and in by `sway`, `rate` times a second, and the forearm wags with it by `wag`.
  */
 const WAVE_POSE = {
-  lift: 0.3,
-  forward: 0.4,
-  bend: 0.7,
+  swing: 3,
+  lean: 0.5,
   sway: 0.2,
   wag: 0.2,
   rate: 2.6,
 } as const;
 
-/**
- * A waving arm, from its rest pose: the turn that raises it (its rest line, shoulder to wrist, to
- * the raised one), and the axis its forearm bends up about, in the arm's own frame.
- */
+/** A waving arm's raised turn, and the axis its forearm wags about, in the arm's own frame. */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
+  const swing = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(1, 0, 0),
+    -WAVE_POSE.swing,
+  );
   const shoulder = new THREE.Vector3(...model.bones[6 + i]!.at);
-  const rest = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).normalize();
-  const lifted = new THREE.Vector3(
-    side * Math.cos(WAVE_POSE.lift),
-    Math.sin(WAVE_POSE.lift),
-    WAVE_POSE.forward,
-  ).normalize();
-  const raised = new THREE.Quaternion().setFromUnitVectors(rest, lifted);
+  const swung = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).applyQuaternion(swing);
+  const spread = WAVE_POSE.lean - Math.atan2(side * swung.x, swung.y);
+  const raised = new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(0, 0, -side), spread)
+    .multiply(swing);
   return {
     side,
     raised,
-    // Up toward the head in the picture's plane, as seen from the raised arm.
-    hinge: new THREE.Vector3(0, 0, side).applyQuaternion(raised.clone().invert()),
+    // Out to the side in the picture's plane, as seen from the raised arm.
+    hinge: new THREE.Vector3(0, 0, -side).applyQuaternion(raised.clone().invert()),
   };
 }
 
@@ -626,17 +616,12 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      // The arm turns the shortest way to its raised pose and sways with the wag; the forearm
-      // bends up as it rises and wags about the same hinge. The spring's overshoot carries only
-      // the shoulder on.
+      // The arm turns to its raised pose and sways with the wag, and the forearm wags with it.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
-      pet.forearms[i]!.quaternion.setFromAxisAngle(
-        waveArm.hinge,
-        Math.min(up, 1) * WAVE_POSE.bend + wag * WAVE_POSE.wag,
-      );
+      pet.forearms[i]!.quaternion.setFromAxisAngle(waveArm.hinge, wag * WAVE_POSE.wag);
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.
@@ -686,8 +671,6 @@ export function mountPigScene(
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     pose(clock.getElapsedTime());
-    scene.updateMatrixWorld();
-    pet.armpits.update();
     renderer.render(scene, camera);
   });
   return {

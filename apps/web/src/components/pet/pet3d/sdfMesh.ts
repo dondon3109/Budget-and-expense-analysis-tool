@@ -162,6 +162,37 @@ export function meshSdf(
   return { positions, normals, indices: new Uint32Array(indices) };
 }
 
+/** Meshes `sdf` inside the bounding sphere `bound`, with two cells to spare. */
+export function meshSdfAround(
+  sdf: Sdf,
+  { center: [x, y, z], reach }: { center: readonly [number, number, number]; reach: number },
+  cell: number,
+) {
+  const r = reach + 2 * cell;
+  return meshSdf(sdf, [x - r, y - r, z - r], [x + r, y + r, z + r], cell);
+}
+
+/** `meshes` as one mesh (their vertices in order), and which of them each vertex came from. */
+export function joinMeshes(meshes: readonly SdfMesh[]) {
+  const sum = (part: (m: SdfMesh) => { length: number }) =>
+    meshes.reduce((n, m) => n + part(m).length, 0);
+  const positions = new Float32Array(sum((m) => m.positions));
+  const normals = new Float32Array(positions.length);
+  const indices = new Uint32Array(sum((m) => m.indices));
+  const piece = new Uint8Array(positions.length / 3);
+  let vertex = 0;
+  let index = 0;
+  meshes.forEach((m, i) => {
+    positions.set(m.positions, vertex * 3);
+    normals.set(m.normals, vertex * 3);
+    for (let k = 0; k < m.indices.length; k += 1) indices[index + k] = m.indices[k]! + vertex;
+    piece.fill(i, vertex, vertex + m.positions.length / 3);
+    vertex += m.positions.length / 3;
+    index += m.indices.length;
+  });
+  return { mesh: { positions, normals, indices }, piece };
+}
+
 /** Each vertex's neighbors in one flat array: those of vertex `v` are `list[start[v]..start[v + 1]]`. */
 export interface MeshNeighbors {
   start: Uint32Array;

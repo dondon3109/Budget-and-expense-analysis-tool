@@ -17,8 +17,10 @@ import {
 import {
   blurAttribute,
   ellipsoid,
+  joinMeshes,
   meshNeighbors,
   meshSdf,
+  meshSdfAround,
   relaxMesh,
   roundCone,
   smax,
@@ -33,8 +35,8 @@ import {
 // with deep nostrils. The Baby sits with its legs stretched forward showing round soles; the
 // Juvenile is the same toy a little older, standing on its legs, and the Adult older again, taller
 // on longer legs. Every part melts into its
-// neighbor (`smin`), so the figure is one seamless piece with soft creases, like the toy; the arms
-// melt in only at the shoulder, so they stand apart as limbs.
+// neighbor (`smin`), so the figure is one seamless piece with soft creases, like the toy; the Baby's
+// arms melt in only at the shoulder, and a standing pig's are jointed pieces of their own.
 //
 // Units: the floor is y = 0, the figure faces +z, and the Baby stands about 3 units tall.
 
@@ -56,6 +58,8 @@ const unit = (a: Vec3): Vec3 => {
   return [a[0] / length, a[1] / length, a[2] / length];
 };
 const mirror = (side: number, p: Vec3): Vec3 => [p[0] * side, p[1], p[2]];
+// A distance standing in for "not this part": far enough to carry no weight, finite so sums stay numbers.
+const FAR = 1e3;
 
 /**
  * The Baby's proportions, fitted to the reference toy's photo (its outline and where its features
@@ -116,11 +120,13 @@ const BABY = {
   melt: 3,
   meltBlend: 0.12,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
-  // away: an arm lying on the belly would drag the belly's skin up with it.
+  // away: an arm lying on the belly would drag the belly's skin up with it. A waving arm is meshed
+  // and skinned apart from the body, like a jointed toy's: it turns about the center of the ball at
+  // its root, so the ball turns in place where it is set into the body and no skin stretches.
   waves: false,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
-  // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
-  // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
+  // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
+  // needs a wide blend there, or the inside of its elbow crumples.
   elbowBlend: [-0.12, 0.12] as readonly [number, number],
   // The hoof: a cone `hoofR` thick reaching `hoofLen` from the wrist and narrowing to `hoofPoint`
   // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
@@ -138,6 +144,9 @@ const BABY = {
   pawLen: 0.3,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
+  // A waving arm is a piece of its own, set into the body at a ball round its pivot, `ballR` times
+  // as thick as the arm (see `waves`).
+  ballR: 1,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
   // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
@@ -196,8 +205,8 @@ const JUVENILE: PigShape = {
   tummyY: 1.02,
   tummyZ: 0.5,
   tummyRy: 0.6,
-  // The arms hang at the sides, clear of the body below the shoulder, so a tap can wave them.
-  shoulderX: 0.76,
+  // Each shoulder's ball sits about half sunk into the body's side.
+  shoulderX: 0.88,
   shoulderY: 1.56,
   shoulderZ: 0.36,
   elbowX: 0.92,
@@ -207,25 +216,19 @@ const JUVENILE: PigShape = {
   wristY: 1.04,
   wristZ: 0.44,
   armR: 0.2,
-  handR: 0.15,
-  pawR: 0.18,
+  handR: 0.175,
+  pawR: 0.19,
   handDroop: 0,
-  hoofR: 0.17,
-  hoofLen: 0.05,
-  hoofPoint: 0.9,
+  // The paw is a round ball with no hoof cone; its outer end is hoof-colored, a little past the wrist.
+  hoofLen: 0,
+  hoofStart: 0.08,
   hoofDown: 0,
   hoofBack: 0,
-  // Short arms stand well off the body, easing off it over most of their length, and run straight
-  // from shoulder to paw (a sharp rest bend would fold the elbow as the forearm bends up in the
-  // wave). They hang straight down the sides like the panda's (the wrist low and out, the elbow on the line from shoulder to wrist, the push off
-  // the body sideways); closer than `armRest` 1.6 a wave drags the body's skin into webs.
+  // Short arms run straight from shoulder to paw and hang down the sides clear of the body.
   armRest: 1.6,
   restOut: 0.9,
   restFrom: 0,
   restOver: 0.9,
-  // The shoulder melts in over a wide blend, so the arm grows out of the body in one slope.
-  melt: 2,
-  meltBlend: 0.25,
   waves: true,
   elbowBlend: [-0.25, 0.25],
   stands: true,
@@ -261,7 +264,7 @@ const ADULT: PigShape = {
   tummyZ: 0.56,
   tummyRx: 0.7,
   tummyRy: 0.68,
-  shoulderX: 0.8,
+  shoulderX: 0.95,
   shoulderY: 2.0,
   shoulderZ: 0.36,
   elbowX: 0.98,
@@ -271,9 +274,8 @@ const ADULT: PigShape = {
   wristY: 1.34,
   wristZ: 0.46,
   armR: 0.22,
-  handR: 0.16,
-  pawR: 0.2,
-  hoofR: 0.19,
+  handR: 0.19,
+  pawR: 0.215,
   hipX: 0.45,
   hipY: 0.78,
   footX: 0.5,
@@ -571,10 +573,15 @@ function buildModel(S: PigShape): PigModel {
       wrist[1] + dir[1] * hoofLen,
       wrist[2] + dir[2] * hoofLen,
     ];
-    const hoof = roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
+    // A mitten's paw has no hoof cone (`hoofLen` 0), just the round end of the arm.
+    const hoof = hoofLen ? roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint) : () => Infinity;
     // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
     const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
     const across = unit(cross(dir, front));
+    const ballR = armR * S.ballR;
+    const [sx, sy, sz] = shoulder;
+    const ball = (x: number, y: number, z: number) =>
+      Math.sqrt((x - sx) ** 2 + (y - sy) ** 2 + (z - sz) ** 2) - ballR;
     return {
       shoulder,
       elbow: points[Math.round(steps * ELBOW_AT)]!,
@@ -599,11 +606,16 @@ function buildModel(S: PigShape): PigModel {
         }
         return at;
       },
-      bound: bound([...points, tip], [...points.map((_, i) => radius(i / steps)), hoofR]),
+      bound: bound(
+        [...points, tip],
+        [...points.map((_, i) => (i === 0 && S.waves ? ballR : radius(i / steps))), hoofR],
+      ),
+      ball,
       distance(x: number, y: number, z: number) {
         let d = Infinity;
         for (const segment of segments) d = Math.min(d, segment(x, y, z));
-        return smin(d, hoof(x, y, z), 0.06);
+        d = smin(d, hoof(x, y, z), 0.06);
+        return S.waves ? smin(d, ball(x, y, z), 0.08) : d;
       },
       /**
        * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
@@ -758,13 +770,15 @@ function buildModel(S: PigShape): PigModel {
   const outside = (x: number, y: number, z: number, b: { center: Vec3; reach: number }) =>
     Math.sqrt((x - b.center[0]) ** 2 + (y - b.center[1]) ** 2 + (z - b.center[2]) ** 2) - b.reach;
 
-  /** The whole pig: every part melted together, with the creases a clay toy has between them. */
-  function pigDistance(x: number, y: number, z: number) {
+  /**
+   * The whole pig: every part melted together, with the creases a clay toy has between them. A
+   * waving pig's arms are pieces of their own (`waves`), meshed apart and left out `withArms` false.
+   */
+  function pigDistance(x: number, y: number, z: number, withArms = true) {
     let d = smin(torso(x, y, z), head(x, y, z), 0.07);
     for (let side = 0; side < 2; side += 1) {
-      // The margin covers the shoulder's blend, or the skipped points leave a step in the field.
-      if (outside(x, y, z, arms[side]!.bound) < d + Math.max(0.12, S.meltBlend))
-        d = arms[side]!.joined(d, x, y, z);
+      if (withArms && outside(x, y, z, arms[side]!.bound) < d + 0.12)
+        d = S.waves ? Math.min(d, arms[side]!.distance(x, y, z)) : arms[side]!.joined(d, x, y, z);
       if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
         d = smin(d, legs[side]!.distance(x, y, z), 0.06);
       if (outside(x, y, z, ears[side]!.bound) < d + 0.12)
@@ -792,14 +806,23 @@ function buildModel(S: PigShape): PigModel {
    */
   function mesh(): PigMesh {
     if (cached) return cached;
-    const mesh = meshSdf(pigDistance, [-1.6, -0.1, -1.1], [1.6, S.top, 1.45], 0.024);
+    const cell = 0.024;
+    const body = (x: number, y: number, z: number) => pigDistance(x, y, z, false);
+    const { mesh, piece } = joinMeshes([
+      meshSdf(body, [-1.6, -0.1, -1.1], [1.6, S.top, 1.45], cell),
+      ...(S.waves
+        ? arms.map(({ bound }, side) =>
+            meshSdfAround((x, y, z) => arms[side]!.distance(x, y, z), bound, cell),
+          )
+        : []),
+    ]);
     const count = mesh.positions.length / 3;
     // Soften the shading a little everywhere but the snout, whose exact normals keep the nostrils
     // crisp. More passes than this blur the creases and the body loses its form.
     const neighbors = meshNeighbors(mesh.indices, count);
     const exactNormals = mesh.normals.slice();
     relaxMesh(mesh, neighbors, 3, 2);
-    const skin = pigSkin(count, arms, S);
+    const skin = pigSkin(count, arms, S.elbowBlend);
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
     const hoofs = new Float32Array(count * 3);
@@ -811,11 +834,13 @@ function buildModel(S: PigShape): PigModel {
       const y = mesh.positions[v * 3 + 1]!;
       const z = mesh.positions[v * 3 + 2]!;
       partDistances(x, y, z, d);
-      const nearest = Math.min(...d);
-
-      // Skin (`pigSkin`), from the parts sorted nearest first.
+      // On a waving pig, the arm a vertex lies on (0 or 1), or -1 on the body.
+      const own = piece[v]! - 1;
+      // The body meets each arm at the ball round its pivot, which turns in place as the arm
+      // rises, so the crease there holds in any pose.
+      if (S.waves && own < 0)
+        for (let side = 0; side < 2; side += 1) d[ARM_L + side] = arms[side]!.ball(x, y, z);
       order.sort((a, b) => d[a]! - d[b]!);
-      skin.weigh(v, x, y, z, d, order, nearest);
 
       // The crease between the two nearest parts (an arm or a leg and the body, an ear and the
       // head, the head and the body). The pair is ordered by part, so the difference keeps its
@@ -825,12 +850,24 @@ function buildModel(S: PigShape): PigModel {
       // gets none.
       const a = Math.min(order[0]!, order[1]!);
       const b = Math.max(order[0]!, order[1]!);
-      creases[v * 3] = d[a]! - d[b]!;
-      creases[v * 3 + 1] = b === SNOUT ? 0 : smooth(0.028, 0.02, (d[a]! + d[b]!) / 2);
+      creases[v * 3] = own < 0 ? d[a]! - d[b]! : 0;
+      creases[v * 3 + 1] = b === SNOUT || own >= 0 ? 0 : smooth(0.028, 0.02, (d[a]! + d[b]!) / 2);
+
+      // Skin (`pigSkin`), from the parts sorted nearest first. A waving pig's arm and body each
+      // follow only their own bones, every other part put far away.
+      if (S.waves)
+        for (let part = 0; part < PARTS; part += 1) {
+          const isArm = part === ARM_L || part === ARM_R;
+          if (own < 0 ? isArm : part !== ARM_L + own) d[part] = FAR;
+        }
+      order.sort((a, b) => d[a]! - d[b]!);
+      const nearest = d[order[0]!]!;
+      skin.weigh(v, x, y, z, d, order, nearest);
 
       // Colors: the snout where it stands proud of the face, the hoof caps at the arm tips and the
       // feet, the inside of the nostrils, and a soft blush on each cheek.
-      const snoutAmount = smooth(-0.015, 0.015, Math.min(d[HEAD]!, d[BODY]!) - d[SNOUT]!);
+      const snoutAmount =
+        own >= 0 ? 0 : smooth(-0.015, 0.015, Math.min(d[HEAD]!, d[BODY]!) - d[SNOUT]!);
       if (snoutAmount > 0) {
         const n = [0, 1, 2].map(
           (c) =>
@@ -869,7 +906,8 @@ function buildModel(S: PigShape): PigModel {
             smooth(S.hoofStart, S.hoofStart + 0.06, past) *
             smooth(0.1, 0.4, dot(normal, limb.front)),
         );
-        hoof = Math.max(hoof, onArm * smooth(S.hoofStart - 0.05, S.hoofStart + 0.05, past));
+        // A linear ramp stays exact across each triangle, so the cap's edge runs straight.
+        hoof = Math.max(hoof, onArm * Math.min(1, Math.max(0, (past - S.hoofStart) * 10 + 0.5)));
         // The leg's hoof, measured on the leg's own surface, not by which part is nearest, so a
         // hand resting close by cannot bite into its color.
         const foot = legs[side]!;
@@ -888,16 +926,17 @@ function buildModel(S: PigShape): PigModel {
       const inNostril = smooth(0.03, 0, Math.abs(nostril(x, y, z))) * snoutAmount;
       const { x: bx, y: by, radius } = face.blush;
       const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
-      const blush = z > 0.2 * hs ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
+      const blush = z > 0.2 * hs && own < 0 ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
       regions.set([snoutAmount, inNostril, blush], v * 3);
       field[v] = hoof;
       hoofs[v * 3 + 1] = across;
       hoofs[v * 3 + 2] = split;
     }
-    // Two light passes smooth out the grid's small steps without moving the 0.5 level.
+    // Two light passes smooth out the grid's small steps without moving the 0.5 level. A jointed
+    // arm's cap is already a straight ramp, which blurring would only wobble.
+    const exact = field.slice();
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
-    for (let v = 0; v < count; v += 1) hoofs[v * 3] = field[v]!;
-    if (S.waves) skin.blendShoulders(mesh.positions, neighbors, field);
+    for (let v = 0; v < count; v += 1) hoofs[v * 3] = (piece[v] ? exact : field)[v]!;
     // A crease's shadow reaches further than the narrow band where its line shows, so its strength
     // spreads a few vertices out from the seam, a little weaker with each step (which also fades
     // the shadow out along the seam where it reaches the shoulder).

@@ -218,53 +218,31 @@ the figure, or the tombstone.
   template's proportions; there is no reference photo for it): it stands on two chubby legs, each
   foot a rose-brown trotter split down its front, under a taller, pear-shaped body that is a little
   slimmer and shallower. Its arms are short and stubby, the paws ending about level with the
-  belly's widest point, and shaped like a vinyl collectible's: each is one smooth limb that grows
-  out of the shoulder in a single slope (only its first segments melt in, `melt` 2, over a wide
-  blend, `meltBlend` 0.25; the arm's bounding margin covers that blend, or the skipped points leave
-  a notch by the neck), narrows gently from `armR` to `handR` at the wrist, and swells again over
-  its last `pawLen` to a round mitten paw `pawR` thick, capped by a blunt rose-brown hoof
-  (`hoofR`, `hoofLen`, `hoofPoint`). Its center line runs straight from shoulder to paw with only a
-  slight outward bow (`armBow`), so no elbow kink shows. Below the shoulder it stands well off the
-  body (`armRest` 1.6, eased in over most of the arm, `restOver` 0.9), so it hangs straight down
-  the side like the panda's (the push off the body sideways, `restOut` 0.9; any closer than
-  `armRest` 1.6 and a wave drags the body's skin into webs). Each arm has two bones, the upper arm
-  and the forearm, split at mid-arm over a wide blend (`ELBOW_AT`, `elbowBlend`). A happy tap (or a
-  dance) makes it wave hello with both hands (`waves`, Juvenile only), like a child saying hi: each
-  arm stays as stiff as a plush toy's and springs up with a little overshoot. The arm turns at the
-  shoulder from its rest line (shoulder to wrist) until it points out to the side a little above
-  level and a little forward, and the forearm bends up toward the head by a small angle, so the
-  paws come up beside the face. There the whole arm sways about the shoulder in the picture's plane
-  and the forearm wags with it, so the wave reads from the front. Then the arms come back down,
-  1.6s in all (`WAVE_POSE` in `pigScene.ts`). The bend stays small and never crosses the elbow's
-  other side: a thick soft arm bent far pinches at the elbow. A waving pig's skin is linearly skinned like the Baby's. Its shine
-  takes only the light that truly reaches the surface, not the wrapped light that softens the rest
-  of the toy, which would draw a thin white line along a raised arm's edges and the toe split. Next
-  to a waving arm each vertex follows only the part it lies on, and the skin round each shoulder
-  then gets a smooth blend from all arm to body and head beyond (`blendShoulders` in
-  `pet3d/pigSkin.ts`, which holds the skin weights and the elbow split; `pigShape.ts` hands it each
-  vertex's distances to the parts). The blend averages each vertex's whole set of weights over the
-  mesh's own neighbors, the arm's bones counted as one, within 0.7 of the shoulder and fading out
-  over its edge, so it reaches the belly only through the shoulder, and only down the arm's top
-  60%, or the body's share creeps along the inside of the arm onto the forearm and knots the elbow.
-  It takes in the head's underside above the shoulder too: left out, the skin between head and
-  body jumps from one to the other there, and a raised arm's top folds it over where it tucks
-  under the head (a white notch at the inward end of the wave). The hoof caps stay out of it:
-  wherever a cap is drawn as hoof it follows its forearm alone, or a share of the body lagging
-  behind it nicks pink skin into its rim as the arm rises. So the arm lifts away without
-  dragging the body's skin, tearing streaks under it, or folding the neck. The skin still stretches
-  across the armpit as the arm rises: linear skinning pinches the band of skin the arm holds only
-  partly into crumples and turns each vertex's normal by its own blend of bones, which shades it in
-  streaks. So while an arm is raised, that band, and the arm itself to a little past its elbow, is
-  relaxed every frame on the CPU (`pet3d/shoulderMush.ts`, a delta mush): the skinned band is
-  smoothed, then each vertex's rest detail is added back in a frame riding the smoothed surface,
-  faded in from the body's side and out up the arm, and the normals are turned to match. Relaxing
-  and skinning are both linear, so each bone's share of the rest pose is relaxed once when the
-  figure is built, and each frame only sums those under the bones' matrices. At rest
-  the arm's inner side nestles into the body and keeps faint ripples there, so as the arm opens
-  most of that detail (in shape and shading) flattens away on the arm's side of the band, leaving
-  the body's curve alone. The crease shading under the arm fades out as it opens too, since the
-  fold there has opened and, drawn across stretched skin, it shows as dark veins. An arm at rest
-  keeps its rest skin exactly. The Baby's arms lie on
+  belly's widest point, and shaped like a vinyl collectible's: each narrows gently from `armR` at
+  the shoulder to `handR` at the wrist and swells again over its last `pawLen` into a round mitten
+  paw `pawR` thick, with no hoof cone (`hoofLen` 0); only the paw's outer end is rose-brown, from
+  `hoofStart` past the wrist, split by the same soft toe groove. Its center line runs straight from
+  shoulder to paw with only a slight outward bow (`armBow`), and it hangs clear of the body below
+  the shoulder (`armRest` 1.6, `restOut` 0.9, `restOver` 0.9). A happy tap (or a dance) makes a
+  standing pig wave hello with both hands (`waves`, the Juvenile, Adult, and Legend), so its arms
+  are jointed like a vinyl toy's rather than grown out of the body: each arm is meshed as a piece of
+  its own, ending at the shoulder in a ball `ballR` times its thickness centered on the arm's pivot
+  and about half sunk into the body's side, and joined to the body's mesh into one geometry
+  (`meshSdfAround` and `joinMeshes` in `pet3d/sdfMesh.ts`). An arm's vertices follow only that
+  arm's two bones and the body's never follow an arm, so turning the arm about the ball's center
+  slides the ball round inside its socket and no skin stretches between arm and body in any pose:
+  no web under the raised arm and no tube melting into the cheek. The shoulder's crease is
+  shaded from the body's distance to the ball (not to the arm), so the small soft fold round the
+  socket stays put as the arm turns. The two bones split at mid-arm over a wide blend (`ELBOW_AT`,
+  `elbowBlend`, skin weights in `pet3d/pigSkin.ts`). The wave is a child's hello: each arm stays as
+  stiff as a plush toy's and springs up with a little overshoot, swinging forward and up about the
+  axis through the ball across the body and then out until it leans a little from upright, so the
+  paws come up beside the face, clear of it. There the whole arm sways out and in about the ball
+  and the forearm wags with it, so the wave reads from the front; then the arms come back down,
+  1.6s in all (`WAVE_POSE` in `pigScene.ts`). A waving pig's shine takes only the light that truly
+  reaches the surface, not the wrapped light that softens the rest of the toy, which would draw a
+  thin white line along a raised arm's edges and the toe split. The cap's color edge on a jointed
+  arm is a straight ramp along the forearm left unblurred, so it runs clean round the paw. The Baby's arms lie on
   its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes
@@ -276,7 +254,7 @@ the figure, or the tombstone.
   back again to fit it. The Legend is the Adult in its outfit (`pet3d/pigOutfit.ts`, after the
   SVG figure's): a small charcoal top hat with a gold band, sunk onto the crown between the ears
   and tipped a little back and to the right; a matte purple satin sash from the left shoulder
-  (starting inside the arm's root, so a raised arm never drags skin over it), across the belly to the right hip and round the back, with a gold medallion on
+  (starting inside the arm's root), across the belly to the right hip and round the back, with a gold medallion on
   the chest; and a gold coin with a raised rim and inner ring, held upright under the right hoof.
   Each piece is a rigid mesh hung on one bone (hat on the head, sash on the body, coin on the right
   forearm), so the hat bobs with the head and the coin rises with the wave. The sash is fitted to
