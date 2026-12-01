@@ -383,29 +383,34 @@ const WAVE = 1.6;
  * the ball at its root (see `waves` in pigShape.ts) the shortest way from hanging to raised, so it
  * sweeps out and up beside the body: raised, it leans `lean` (radians) out from upright and tips
  * `ahead` forward, so the paws come up wide of the face. Raised, the whole arm sways out and in by
- * `sway`, `rate` times a second, and the forearm wags with it by `wag`.
+ * `sway`, `rate` times a second, the elbow kept straight. `lean` stays wide: swayed in much
+ * steeper, the skin at the shoulder lags behind the arm and the arm reads as bent at the elbow.
  */
-const WAVE_POSE = {
-  lean: 0.95,
+export const WAVE_POSE = {
+  lean: 1.1,
   ahead: 0.05,
   sway: 0.2,
-  wag: 0.2,
   rate: 2.6,
 } as const;
 
-/** A waving arm's raised turn, and the axis its forearm wags about, in the arm's own frame. */
+/**
+ * A waving arm's raised turn, and the turn that straightens its forearm onto the upper arm's line,
+ * both in the arm's own frame. The arm rises as one straight limb: its rest bend is taken out as it
+ * lifts, and the elbow stays straight through the wag.
+ */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
   const shoulder = new THREE.Vector3(...model.bones[6 + i]!.at);
-  const hanging = new THREE.Vector3(...model.hands[i]!.wrist).sub(shoulder).normalize();
+  const elbow = new THREE.Vector3(
+    ...model.bones.find((b) => b.name === (i === 0 ? "foreL" : "foreR"))!.at,
+  );
+  const upper = elbow.clone().sub(shoulder).normalize();
+  const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
   const { lean, ahead } = WAVE_POSE;
   const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
-  const raised = new THREE.Quaternion().setFromUnitVectors(hanging, up);
   return {
-    side,
-    raised,
-    // Out to the side in the picture's plane, as seen from the raised arm.
-    hinge: new THREE.Vector3(0, 0, -side).applyQuaternion(raised.clone().invert()),
+    raised: new THREE.Quaternion().setFromUnitVectors(upper, up),
+    straight: new THREE.Quaternion().setFromUnitVectors(forearm, upper),
   };
 }
 
@@ -611,12 +616,12 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      // The arm turns to its raised pose and sways with the wag, and the forearm wags with it.
+      // The arm turns to its raised pose, straightening as it goes, and sways with the wag.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
-      pet.forearms[i]!.quaternion.setFromAxisAngle(waveArm.hinge, wag * WAVE_POSE.wag);
+      pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, Math.min(up, 1));
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.

@@ -481,7 +481,7 @@ const WAVE = 1.6;
  * shoulder in the picture's plane by `sway` either way, `rate` times a second, and the elbow wags
  * the forearm with it by `wag`.
  */
-const WAVE_POSE = {
+export const WAVE_POSE = {
   lift: 0.45,
   forward: 0.4,
   sway: 0.2,
@@ -489,8 +489,12 @@ const WAVE_POSE = {
   rate: 2.6,
 } as const;
 
-/** A straight-armed wave (the mittened panda) raises its whole arm this high (radians), as one limb. */
-const STRAIGHT_LIFT = 0.9;
+/**
+ * A straight-armed wave (the mittened panda) raises its whole arm this high above level (radians),
+ * as one limb. Kept low: swayed in from much steeper, the skin at the shoulder lags behind the arm
+ * and the arm reads as bent at the elbow.
+ */
+export const STRAIGHT = { lift: 0.55 };
 
 /**
  * A waving arm, from its rest pose: the turn that raises its upper arm, and its elbow (the forearm's
@@ -514,25 +518,25 @@ function waveArm(model: PigModel, i: number) {
   // A straight wave raises the whole arm (shoulder to wrist) higher; the folding wave raises the
   // upper arm with its curl facing down, to be folded over.
   const straight = model.straightWave === true;
-  const lift = straight ? STRAIGHT_LIFT : WAVE_POSE.lift;
+  const lift = straight ? STRAIGHT.lift : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
     side * Math.cos(lift),
     Math.sin(lift),
     WAVE_POSE.forward,
   ).normalize();
-  const chord = new THREE.Vector3(...model.hands[i]!.wrist)
-    .sub(at(i === 0 ? "armL" : "armR"))
-    .normalize();
   return {
     side,
     upper,
     hinge,
     bend: upper.angleTo(forearm),
     unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
+    // A straight arm's forearm turns onto its upper arm's line as it rises, so it waves as one
+    // straight limb.
+    straighten: new THREE.Quaternion().setFromUnitVectors(forearm, upper),
     // A straight arm swings the shortest way from its rest line up to the raised one, out to the
     // side, so on the way up and down it never turns toward the viewer.
     raised: straight
-      ? new THREE.Quaternion().setFromUnitVectors(chord, lifted)
+      ? new THREE.Quaternion().setFromUnitVectors(upper, lifted)
       : new THREE.Quaternion().setFromRotationMatrix(
           basis(lifted, new THREE.Vector3(0, 0, -side)).multiply(basis(upper, hinge).transpose()),
         ),
@@ -764,8 +768,8 @@ export function mountPigScene(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
       if (model.straightWave) {
-        // The whole arm rises as one, keeping its rest bend; only the wag bends the elbow a little.
-        pet.forearms[i]!.quaternion.setFromAxisAngle(waveArm.hinge, wag * WAVE_POSE.wag);
+        // The whole arm rises as one, straightening as it goes, and the elbow stays straight.
+        pet.forearms[i]!.quaternion.identity().slerp(waveArm.straighten, Math.min(up, 1));
         return;
       }
       hinge.copy(waveArm.hinge).applyAxisAngle(waveArm.upper, -side * Math.PI * Math.min(up, 1));
