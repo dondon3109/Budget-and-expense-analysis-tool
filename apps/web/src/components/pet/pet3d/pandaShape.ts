@@ -111,6 +111,9 @@ const BABY = {
   restOver: 0.5,
   /** How far the shoulder band's lower edge drops at the sides, toward the arms. */
   saddleDrop: 0.5,
+  /** A mittened panda's chest yoke: its lower edge's height under the chin, and its drop at the sides. */
+  yokeTop: 0,
+  yokeDrop: 0,
   // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
   melt: 3,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
@@ -207,6 +210,8 @@ const JUVENILE: PandaShape = {
   restFrom: 0,
   restOver: 0.15,
   saddleDrop: 0.25,
+  yokeTop: 0.15,
+  yokeDrop: 0.5,
   melt: 1,
   waves: true,
   elbowBlend: [-0.25, 0.25],
@@ -353,6 +358,9 @@ export interface PandaModel extends PigModel {
   shoulders: readonly Vec3[];
 }
 
+/** How much bigger than its arm's root a mittened arm's round shoulder is. */
+const SHOULDER = 1.15;
+
 const models = new Map<PetHatchedStage, PandaModel>();
 
 /** The panda for `stage`, built once per page. */
@@ -474,9 +482,9 @@ function buildModel(S: PandaShape): PandaModel {
         ];
       });
     const wrist = points[steps]!;
-    // A mittened arm turns in a ball at its root, centered on the arm's line where it comes out of
-    // the body: turning about its own center, the ball's surface stays where it was, so a raised
-    // arm swings up off the side without stretching or pinching the skin round its root.
+    // A mittened arm turns about a pivot on its line where it comes out of the body, the center of
+    // its round shoulder (`trunk`): turning about the shoulder's own center, the arm always leaves
+    // it at the same circle, so a raised arm swings up without stretching or pinching anything.
     let root = 0;
     while (root < steps && torso(...points[root]!) < -0.4 * radius(root / steps)) root += 1;
     const pivot = S.mitten ? points[root]! : shoulder;
@@ -558,9 +566,9 @@ function buildModel(S: PandaShape): PandaModel {
         return smin(d, hoof(x, y, z), pawBlend);
       },
       /**
-       * A mittened arm as a piece of its own, like a vinyl toy's: the ball and the arm below it,
-       * meshed apart from the body and sunk into it at the shoulder. It turns whole in its ball,
-       * which stays where it is, so nothing stretches and the seam round it never moves.
+       * A mittened arm as a piece of its own, like a vinyl toy's: a ball at its pivot and the arm
+       * below it, meshed apart from the body and sunk into its round shoulder. It turns whole
+       * about the shoulder's center, so nothing stretches and the seam round it never moves.
        */
       piece(x: number, y: number, z: number) {
         let d = Infinity;
@@ -671,7 +679,7 @@ function buildModel(S: PandaShape): PandaModel {
 
   /** Each part's own distance at a point, by part index. */
   function partDistances(x: number, y: number, z: number, out: Float64Array) {
-    out[BODY] = torso(x, y, z);
+    out[BODY] = trunk(x, y, z);
     out[HEAD] = head(x, y, z);
     out[EAR_L] = ears[0]!.distance(x, y, z);
     out[EAR_R] = ears[1]!.distance(x, y, z);
@@ -682,13 +690,30 @@ function buildModel(S: PandaShape): PandaModel {
     out[LEG_R] = legs[1]!.distance(x, y, z);
   }
 
+  /**
+   * The body with a round shoulder over each mittened arm's root, melted into the torso. The
+   * shoulder is a ball centered on the arm's pivot, so the arm turning in it always leaves it at
+   * the same circle, black on black.
+   */
+  function trunk(x: number, y: number, z: number) {
+    const t = torso(x, y, z);
+    if (!S.mitten) return t;
+    let s = Infinity;
+    for (const arm of arms)
+      s = Math.min(
+        s,
+        Math.hypot(x - arm.pivot[0], y - arm.pivot[1], z - arm.pivot[2]) - arm.ballR * SHOULDER,
+      );
+    return smin(t, s, 0.22);
+  }
+
   /** How far a point is outside a part's bounding sphere, so far points skip its exact distance. */
   const outside = (x: number, y: number, z: number, b: { center: Vec3; reach: number }) =>
     Math.sqrt((x - b.center[0]) ** 2 + (y - b.center[1]) ** 2 + (z - b.center[2]) ** 2) - b.reach;
 
   /** The whole panda: every part melted together, with the creases a clay toy has between them. */
   function pandaDistance(x: number, y: number, z: number) {
-    let d = smin(torso(x, y, z), head(x, y, z), 0.07);
+    let d = smin(trunk(x, y, z), head(x, y, z), 0.07);
     for (let side = 0; side < 2; side += 1) {
       if (!S.mitten && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = arms[side]!.joined(d, x, y, z);
@@ -832,18 +857,21 @@ function buildModel(S: PandaShape): PandaModel {
       // Its front edge runs diagonally down and back from the shoulder, like a vest's armhole.
       // It stops behind the shoulder's top, or a sliver of it shows past the arm under the chin.
       const front = Math.min(0.05 + 0.7 * (y - S.shoulderY + 0.25), 0.1);
-      const band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
+      let band = smooth(-0.05, 0.05, y - lower) * smooth(0.06, -0.06, z - front) * onBody;
+      // A mittened panda's band also crosses the chest as a yoke, its lower edge sweeping down from
+      // under the chin to each shoulder, so both arms grow out of one black band.
+      if (S.mitten) {
+        const edge = S.shoulderY + S.yokeTop - S.yokeDrop * sideways * sideways;
+        band = Math.max(band, onBody * smooth(-0.03, 0.03, y - edge));
+      }
       black = Math.max(black, band);
-      // A mittened arm turns on its own, so the band cannot run down into it: it stops at the
-      // shoulder and wraps the back of each arm's root, so a raised arm still comes out of black
-      // fur while its front meets the white chest in a clean line.
+      // Each mittened arm's round shoulder is black all over, so the arm turning in it never
+      // shows its seam against white fur.
       if (S.mitten)
         for (const arm of arms) {
-          const gap = Math.hypot(x - arm.pivot[0], y - arm.pivot[1], z - arm.pivot[2]) - arm.ballR;
-          // A crescent, widest straight behind the root and narrowing to nothing well before its
-          // sides, so no tip of it shows past a raised arm seen from the front or the side.
-          const reach = 0.12 * smooth(-0.12, -0.27, z - arm.pivot[2]);
-          black = Math.max(black, onBody * smooth(reach + 0.02, reach - 0.02, gap));
+          const shoulder =
+            Math.hypot(x - arm.pivot[0], y - arm.pivot[1], z - arm.pivot[2]) - arm.ballR * SHOULDER;
+          black = Math.max(black, onBody * smooth(0.07, 0.03, shoulder));
         }
       // A pink pad on each sole, cut out of the black.
       let pad = 0;
@@ -917,7 +945,7 @@ function buildModel(S: PandaShape): PandaModel {
     straightWave: S.mitten > 0,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
-    torso,
+    torso: trunk,
     skull: inHead(skull),
     view: S.view,
     shadow: S.shadow,

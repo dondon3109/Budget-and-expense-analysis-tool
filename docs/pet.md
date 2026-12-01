@@ -278,12 +278,14 @@ the figure, or the tombstone.
   Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
   `pandaShape.ts`). Their arms are built like a vinyl collectible's (`mitten`): each is one smooth
   limb tapering from a full shoulder to a slim wrist (`wristR`) and ending in a round mitten paw,
-  its line one curve with no elbow kink, and it is meshed as a piece of its own, sunk into the body
-  in a ball at its root. A raised arm turns whole about that ball's center, so its seam with the
-  body never moves and no skin stretches or pinches at the shoulder. The wave raises the whole arm
-  (`straightWave`, `STRAIGHT_LIFT` in `pigScene.ts`) and only wags the forearm. The shoulder band
-  stops at the shoulders on these stages (`saddleDrop`) and wraps the back of each arm's root in a
-  crescent, so a raised arm still comes out of black fur and leaves no arm-shaped patch on the side.
+  its line one curve with no elbow kink, and it is meshed as a piece of its own, set in a round
+  shoulder (`SHOULDER` times the arm's root) that melts into the body (`trunk`). A raised arm turns
+  whole about that shoulder's center, so it always leaves the shoulder at the same circle and no
+  skin stretches or pinches. The wave raises the whole arm (`straightWave`, `STRAIGHT_LIFT` in
+  `pigScene.ts`) and only wags the forearm. The black band covers both shoulders and joins them
+  across the back (`saddleDrop`) and across the chest as a yoke under the chin (`yokeTop`,
+  `yokeDrop`), so both arms grow out of one black band and the seam is black on black. The
+  Legend's sash is fitted to the same body, shoulders included, so it lies over the left shoulder.
   Black fur keeps little of the key light's shine and glow (`hoofGloss`, `hoofMatte`,
   `hoofSheen`), so a limb turned to the light reads as black, not grey. The Baby, which sits and never waves, keeps its melted-on arms. The Juvenile, Adult, and Legend wave both arms on a tap. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
