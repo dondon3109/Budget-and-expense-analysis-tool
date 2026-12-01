@@ -9,7 +9,7 @@ import type { PetGradient, PetLayer, PetShape } from "./shapes";
 // spot, the base tone, a shaded edge, and a faint bounce light at the rim), with a glossy
 // highlight on the head and body and a soft contact shadow on the ground. The figure is built
 // from one chibi template: the stage sets the proportions, the species adds its ears, snout,
-// or muzzle, and a Legend wears its own golden outfit.
+// or muzzle and patches, and a Legend wears its own golden outfit.
 
 /** How a hatched pet looks: healthy, or sick (half-lidded, pale, sweating), or fading (washed out). */
 export type PetFigureHealth = "healthy" | "sick" | "fading";
@@ -149,13 +149,13 @@ const pt = (x: number, y: number) => `${r1(x)} ${r1(y)}`;
 // ---- Palettes ------------------------------------------------------------------------------
 
 interface Palette {
-  /** Skin: the part a pet color tints. */
+  /** Skin or fur: the part a pet color tints. */
   body: string;
   /** Belly, snout, or muzzle. */
   light: string;
   /** Inner ears and paw pads. */
   inner: string;
-  /** Nostrils. */
+  /** Nostrils, or a panda's nose and black fur (tinted with the body, as on its 3D figure). */
   dark: string;
 }
 
@@ -172,13 +172,13 @@ function palette(species: PetSpecies, color: PetColor): Palette {
         dark: darken(body, 0.45),
       };
     }
-    case "hippo": {
-      const body = tintPetHex("#A9A1CB", color);
+    case "panda": {
+      const body = tintPetHex("#F4F1EA", color);
       return {
         body,
-        light: lighten(body, 0.3),
-        inner: "#EAA8C0",
-        dark: darken(body, 0.5),
+        light: mix(body, "#FFF6E8", 0.6),
+        inner: "#F2A2AE",
+        dark: tintPetHex("#2E2B2F", color),
       };
     }
   }
@@ -269,15 +269,11 @@ function ears(species: PetSpecies, b: Build, c: Palette): PetShape[] {
     y: y - Math.sin(angle) * r * lift,
   });
   switch (species) {
-    case "hippo":
-      // Small round ears with a pink inside, high on the head.
-      return ([-1, 1] as const).flatMap((side) => {
-        const p = at(side, 1.12, 0.92);
-        const size = r * 0.17;
-        return [
-          circle(p.x, p.y, size, soft(c.body)),
-          circle(p.x + side * 1, p.y + 1.5, size * 0.55, soft(c.inner, 0.2, 0.15)),
-        ];
+    case "panda":
+      // Round black ears sunk into the top corners of the head.
+      return ([-1, 1] as const).map((side) => {
+        const p = at(side, 0.92, 0.92);
+        return circle(p.x, p.y, r * 0.28, soft(c.dark, 0.3, 0.3));
       });
     case "pig":
       // Soft floppy ears that tip out and down beside the head.
@@ -294,18 +290,21 @@ function ears(species: PetSpecies, b: Build, c: Palette): PetShape[] {
   }
 }
 
-function legs(b: Build, c: Palette): PetShape[] {
+/** The legs and a Legend's arms: a panda's black fur, the body color on a pig. */
+const limb = (species: PetSpecies, c: Palette) => (species === "panda" ? c.dark : c.body);
+
+function legs(species: PetSpecies, b: Build, c: Palette): PetShape[] {
   return ([-1, 1] as const).flatMap((side) => {
     // Short stumps that grow out of the bottom of the body, like a desk toy's.
     const x = 100 + side * b.bodyRx * 0.42;
     const top = b.bodyY + b.bodyRy * (b.sits ? 0.2 : 0.05);
     const ry = (GROUND - top) / 2 + 1;
-    return [ellipse(x, top + ry, 14, ry, soft(c.body, 0.3, 0.26))];
+    return [ellipse(x, top + ry, 14, ry, soft(limb(species, c), 0.3, 0.26))];
   });
 }
 
 /** Small side nubs: the arms a Legend holds its prize in. */
-function arms(b: Build, c: Palette, legend: boolean): PetShape[] {
+function arms(species: PetSpecies, b: Build, c: Palette, legend: boolean): PetShape[] {
   if (!legend) return [];
   return ([-1, 1] as const).map((side) =>
     ellipse(
@@ -313,14 +312,15 @@ function arms(b: Build, c: Palette, legend: boolean): PetShape[] {
       b.bodyY - b.bodyRy * 0.15,
       9,
       12,
-      soft(c.body),
+      soft(limb(species, c)),
       side * 22,
     ),
   );
 }
 
-/** Belly or chest: a lighter oval on the front of the body. */
-function belly(b: Build, c: Palette): PetShape[] {
+/** Belly or chest: a lighter oval on the front of the body. A panda's is white already. */
+function belly(species: PetSpecies, b: Build, c: Palette): PetShape[] {
+  if (species === "panda") return [];
   return [
     ellipse(
       100,
@@ -342,28 +342,43 @@ function face(species: PetSpecies, b: Build, c: Palette): PetShape[] {
         ellipse(100 - r * 0.12, y + r * 0.32, r * 0.06, r * 0.1, c.dark),
         ellipse(100 + r * 0.12, y + r * 0.32, r * 0.06, r * 0.1, c.dark),
       ];
-    case "hippo":
+    case "panda": {
+      // Tear-drop patches leaning out at the bottom, a cream muzzle, and a rounded nose.
+      const eyeY = eyeHeight(species, b);
       return [
-        ellipse(100, y + r * 0.4, r * 0.8, r * 0.5, soft(c.light, 0.42, 0.2)),
-        ellipse(100 - r * 0.26, y + r * 0.22, r * 0.07, r * 0.1, c.dark, -12),
-        ellipse(100 + r * 0.26, y + r * 0.22, r * 0.07, r * 0.1, c.dark, 12),
+        ellipse(100 - r * 0.42, eyeY + 3, r * 0.29, r * 0.36, soft(c.dark, 0.25, 0.2), 32),
+        ellipse(100 + r * 0.42, eyeY + 3, r * 0.29, r * 0.36, soft(c.dark, 0.25, 0.2), -32),
+        ellipse(100, y + r * 0.36, r * 0.34, r * 0.24, soft(c.light, 0.4, 0.16)),
+        ...nose(y + r * 0.2, r * 0.12, c.dark),
       ];
+    }
   }
 }
 
 function eyeHeight(species: PetSpecies, b: Build): number {
-  return b.headY - b.headR * (species === "hippo" ? 0.14 : 0.06);
+  return b.headY - b.headR * (species === "panda" ? 0.02 : 0.06);
 }
 
 function mouthAt(species: PetSpecies, b: Build): number {
-  return b.headY + b.headR * (species === "hippo" ? 0.6 : 0.62);
+  return b.headY + b.headR * (species === "panda" ? 0.48 : 0.62);
+}
+
+/** A small rounded nose with a glint, wider at the top. */
+function nose(y: number, w: number, color: string): PetShape[] {
+  return [
+    solid(
+      `M${pt(100 - w, y)} Q${pt(100, y - w * 0.45)} ${pt(100 + w, y)} Q${pt(100 + w * 0.7, y + w * 1.05)} ${pt(100, y + w * 1.15)} Q${pt(100 - w * 0.7, y + w * 1.05)} ${pt(100 - w, y)} Z`,
+      soft(color, 0.4, 0.3),
+    ),
+    ellipse(100 - w * 0.3, y + w * 0.15, w * 0.32, w * 0.18, glint(0.8)),
+  ];
 }
 
 function mouth(species: PetSpecies, b: Build, health: PetFigureHealth): PetShape[] {
   const y = mouthAt(species, b);
   if (health === "sick") return [stroke(`M${pt(100 - 7, y + 1)} q3.5 -3 7 0 q3.5 3 7 0`, INK, 2.2)];
   if (health === "fading") return [stroke(`M${pt(100 - 4, y + 1)} L${pt(100 + 4, y + 1)}`, INK, 2)];
-  const w = species === "hippo" ? 9 : 7;
+  const w = species === "panda" ? 6 : 7;
   return [
     stroke(
       `M${pt(100 - w, y)} Q${pt(100 - w / 2, y + 5)} ${pt(100, y + 0.5)} Q${pt(100 + w / 2, y + 5)} ${pt(100 + w, y)}`,
@@ -375,7 +390,7 @@ function mouth(species: PetSpecies, b: Build, health: PetFigureHealth): PetShape
 
 function cheeks(species: PetSpecies, b: Build): PetShape[] {
   const y = eyeHeight(species, b) + b.headR * 0.32;
-  const dx = b.headR * (species === "hippo" ? 0.66 : 0.58);
+  const dx = b.headR * (species === "panda" ? 0.66 : 0.58);
   return [ellipse(100 - dx, y, 9, 6, blush), ellipse(100 + dx, y, 9, 6, blush)];
 }
 
@@ -421,7 +436,8 @@ function eyes(species: PetSpecies, b: Build, health: PetFigureHealth, closed: bo
   const s = b.eye;
   const y = eyeHeight(species, b);
   const dx = b.headR * 0.42;
-  const lid = INK;
+  // On a panda's dark patches the lids need a light line to read.
+  const lid = species === "panda" ? "#F1ECE4" : INK;
   const shapes = ([-1, 1] as const).flatMap((side): PetShape[] => {
     const x = 100 + side * dx;
     if (closed)
@@ -447,6 +463,8 @@ function eyes(species: PetSpecies, b: Build, health: PetFigureHealth, closed: bo
     const rx = 7 * s;
     const ry = 8.6 * s;
     return [
+      // A panda's eye sits in a thin light ring so it reads on the black patch.
+      ...(species === "panda" ? [ellipse(x, y, rx + 1.6, ry + 1.6, "#F7F5EF")] : []),
       ellipse(x, y, rx, ry, eyeBall),
       // A big soft window reflection up and to the left, a small glint below, and a faint
       // rim of light along the bottom of the glass.
@@ -491,14 +509,14 @@ const GOLD = "#EDB93E";
 const goldFill = soft(GOLD, 0.55, 0.32);
 
 interface Outfit {
-  hat: "tophat" | "lotus";
-  item: "coin" | "lotus";
+  hat: "tophat" | "straw";
+  item: "coin" | "staff";
   sash: string;
 }
 
 const outfits: Record<PetSpecies, Outfit> = {
   pig: { hat: "tophat", item: "coin", sash: "#7A3B8F" },
-  hippo: { hat: "lotus", item: "lotus", sash: "#2A9D8F" },
+  panda: { hat: "straw", item: "staff", sash: "#C8443C" },
 };
 
 function collar(b: Build, outfit: Outfit): PetShape[] {
@@ -526,14 +544,20 @@ function hat(b: Build, kind: Outfit["hat"]): PetShape[] {
         ),
       ];
     }
-    case "lotus":
-      // A golden lotus: outer petals fanning out behind a tall middle one.
-      return [-52, -26, 26, 52]
-        .map((tilt) => ellipse(100 + tilt * 0.3, top - 4, 7.5, 13, goldFill, tilt))
-        .concat([
-          ellipse(100, top - 9, 7.5, 15, soft("#F6D46A", 0.55, 0.3)),
-          circle(100, top - 1, 3, soft("#D8344A", 0.5, 0.3)),
-        ]);
+    case "straw": {
+      const w = b.headR * 1.15;
+      return [
+        solid(
+          `M${pt(100 - w, top + 12)} Q${pt(100, top - 34)} ${pt(100 + w, top + 12)} Q${pt(100, top + 18)} ${pt(100 - w, top + 12)} Z`,
+          soft("#E6C26A", 0.45, 0.32),
+        ),
+        stroke(
+          `M${pt(100 - w * 0.62, top + 4)} Q${pt(100, top - 6)} ${pt(100 + w * 0.62, top + 4)}`,
+          "#B98B35",
+          2.2,
+        ),
+      ];
+    }
   }
 }
 
@@ -546,11 +570,13 @@ function item(b: Build, kind: Outfit["item"]): PetShape[] {
         circle(x + 2, y, 11, goldFill),
         stroke(`M${pt(x - 4, y)} a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0`, "#C08A1E", 1.8),
       ];
-    case "lotus":
+    case "staff":
       return [
-        ellipse(x + 2, y + 2, 5, 11, goldFill),
-        ellipse(x - 5, y + 4, 5, 10, goldFill, -32),
-        ellipse(x + 9, y + 4, 5, 10, goldFill, 32),
+        stroke(`M${pt(x + 2, y + 44)} L${pt(x + 2, y - 52)}`, "#D9A93A", 6),
+        ...[-34, -10, 14].map((dy) =>
+          stroke(`M${pt(x - 1.5, y + dy)} L${pt(x + 5.5, y + dy)}`, "#A87A22", 2),
+        ),
+        ellipse(x + 10, y - 50, 8, 3.4, soft("#7CC35A", 0.4, 0.3), -30),
       ];
   }
 }
@@ -596,17 +622,17 @@ export function petFigureArt(
   const c = washed(palette(species, color ?? "original"), health);
   const outfit = stage === "legend" ? outfits[species] : null;
   const transform = stageTransform(b, health);
-  const headRx = b.headR * (species === "hippo" ? 1.1 : 1.04);
+  const headRx = b.headR * (species === "panda" ? 1.06 : 1.04);
   const headRy = b.headR * 0.92;
 
   const back: PetShape[] = ears(species, b, c);
 
   const figure: PetShape[] = [
     ellipse(100, b.bodyY, b.bodyRx, b.bodyRy, soft(c.body)),
-    ...belly(b, c),
+    ...belly(species, b, c),
     ...(outfit ? collar(b, outfit) : []),
-    ...legs(b, c),
-    ...arms(b, c, outfit !== null),
+    ...legs(species, b, c),
+    ...arms(species, b, c, outfit !== null),
     ellipse(100, b.headY + headRy * 0.92, headRx * 0.7, 9, occlusion),
     ellipse(100, b.headY, headRx, headRy, soft(c.body, 0.36)),
     ...face(species, b, c),

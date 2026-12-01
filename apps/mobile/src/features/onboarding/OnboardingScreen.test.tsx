@@ -104,12 +104,12 @@ describe("OnboardingScreen", () => {
     await fireEvent.press(screen.getByRole("radio", { name: /Yes, give me a pet/ }));
     await fireEvent.press(screen.getByRole("button", { name: "Pick my egg" }));
 
-    await fireEvent.press(await screen.findByRole("radio", { name: "Hippo egg" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "Panda egg" }));
     await fireEvent.changeText(screen.getByLabelText("Name your pet"), "Bubbles");
-    await fireEvent.press(screen.getByRole("button", { name: "Choose the Hippo egg" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Choose the Panda egg" }));
     expect(choosePetEgg).toHaveBeenCalledWith(
       { accessToken: "token" },
-      "hippo",
+      "panda",
       "Bubbles",
       "original",
     );

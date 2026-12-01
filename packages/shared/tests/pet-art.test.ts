@@ -62,20 +62,19 @@ describe("pet figures", () => {
   });
 
   it("recolors the body and keeps the rest", () => {
-    const original = fills(petFigureArt("hippo", "adult", "healthy", "original").body);
-    const pink = fills(petFigureArt("hippo", "adult", "healthy", "pink").body);
-    expect(fills(petFigureArt("hippo", "adult", "healthy", null).body)).toEqual(original);
-    expect(original).toContain("#A9A1CB");
-    expect(pink).toContain(tintPetHex("#A9A1CB", "pink"));
-    expect(pink).not.toContain("#A9A1CB");
-    // The pink inner ears are drawn the same in every color.
-    expect(pink.filter((color) => color === "#EAA8C0")).toHaveLength(
-      original.filter((color) => color === "#EAA8C0").length,
-    );
+    const original = fills(petFigureArt("panda", "adult", "healthy", "original").body);
+    const pink = fills(petFigureArt("panda", "adult", "healthy", "pink").body);
+    expect(fills(petFigureArt("panda", "adult", "healthy", null).body)).toEqual(original);
+    expect(original).toContain("#F4F1EA");
+    expect(pink).toContain(tintPetHex("#F4F1EA", "pink"));
+    expect(pink).not.toContain("#F4F1EA");
+    // The black fur takes the color too, as on the 3D panda.
+    expect(original).toContain("#2E2B2F");
+    expect(pink).toContain(tintPetHex("#2E2B2F", "pink"));
   });
 
   it("only uses six-digit hex colors", () => {
-    const art = petFigureArt("hippo", "legend", "sick", "lilac");
+    const art = petFigureArt("panda", "legend", "sick", "lilac");
     const colors = fills([art.shadow, ...art.body, art.eyes]);
     for (const color of colors) expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/);
   });
@@ -84,23 +83,24 @@ describe("pet figures", () => {
 describe("pet colors", () => {
   it("tints only an egg's body fills", () => {
     const fills = (color: PetColor) =>
-      eggArt("hippo", 0, 0, color)
+      eggArt("panda", 0, 0, color)
         .flatMap((layer) => layer.shapes)
         .map((shape) => shape.fill)
         .filter((fill) => typeof fill === "string");
     const pink = fills("pink");
-    // The lilac shell turns pink; the water at its base stays as drawn.
-    expect(pink).toContain(tintPetHex("#A7A1C6", "pink"));
-    expect(pink).not.toContain("#A7A1C6");
-    expect(pink).toContain("#86CDEB");
-    expect(fills("original")).toContain("#A7A1C6");
+    // The black patches turn pink; the white shell and the bamboo leaf stay as drawn.
+    expect(pink).toContain(tintPetHex("#24242C", "pink"));
+    expect(pink).not.toContain("#24242C");
+    expect(pink).toContain("#FAFAF5");
+    expect(pink).toContain("#6CBF45");
+    expect(fills("original")).toContain("#24242C");
   });
 });
 
 describe("petMood", () => {
   const baby = {
     enabled: true,
-    species: "hippo",
+    species: "panda",
     name: "Bao",
     color: "original",
     stage: "baby",

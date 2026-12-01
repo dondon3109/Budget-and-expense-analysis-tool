@@ -170,7 +170,7 @@ describe("applyPetEvent", () => {
   const login = (occurredAt: number) => ({ action: "login" as const, occurredAt });
 
   function readyEgg(): PetState {
-    let state = startPetEgg("hippo", "Bao", "original");
+    let state = startPetEgg("panda", "Bao", "original");
     for (let day = 0; day < 7; day += 1)
       state = applyPetEvent(state, login(t0 + day * 24 * hour), true);
     return state;
@@ -190,7 +190,7 @@ describe("applyPetEvent", () => {
   });
 
   it("waits for a tap after seven days, then hatches healthy with no points carried over", () => {
-    let state = startPetEgg("hippo", "Bao", "original");
+    let state = startPetEgg("panda", "Bao", "original");
     state = applyPetEvent(state, { action: "transaction", occurredAt: t0 }, true);
     expect(state.eggStreak.streakDays).toBe(0);
     expect(hatchPetEgg(state, t0)).toBeNull();
@@ -285,14 +285,14 @@ describe("pet names", () => {
   });
 
   it("reads a pet of a retired species back as a pig that keeps its progress", () => {
-    const stored = { ...emptyPetState, species: "panda", name: "Bao", points: 400 };
+    const stored = { ...emptyPetState, species: "hippo", name: "Bao", points: 400 };
     expect(petStoredStateSchema.parse(stored)).toMatchObject({
       species: "pig",
       name: "Bao",
       points: 400,
     });
     expect(
-      petEggChoiceSchema.safeParse({ species: "panda", color: "pink", name: "Bao" }).success,
+      petEggChoiceSchema.safeParse({ species: "hippo", color: "pink", name: "Bao" }).success,
     ).toBe(false);
   });
 

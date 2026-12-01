@@ -6,9 +6,9 @@ the web it has its own page (`/app/pet`) in the sidebar. The rules live in
 
 ## Rules
 
-- The user picks one of two eggs (pig or hippo) and names it (1 to
+- The user picks one of two eggs (pig or panda) and names it (1 to
   20 characters, trimmed; `PET_NAME_MAX_LENGTH`). A pet stored as a retired species (hedgehog,
-  hamster, penguin, or panda; `retiredPetSpecies`) is read back as a pig with its name, color,
+  hamster, penguin, or hippo; `retiredPetSpecies`) is read back as a pig with its name, color,
   points, and stage, so no stored pet fails to load. The name is kept after death for the memorial
   and replaced by the next egg's. Pets stored before names existed go by their species label. An egg is ready
   after 7 consecutive Manila days with an app check-in; a missed day before then resets the count.
@@ -80,7 +80,7 @@ two seconds make it dance with a shower of sparkles, a slight celebratory pitch 
 sparkle jingle (then three seconds before the next dance). A sick pet wobbles with a 🤒 and a
 fading one barely stirs with a 💤, both in that stage's sad voice, quieter and slightly slower when
 fading. Every species and hatched stage (Baby, Juvenile, Adult, Legend) has its own happy and sad clip,
-growing from baby squeaks and grunts to full adult calls (like a hippo bellow-roar or a pig's
+growing from baby squeaks and grunts to full adult calls (like a panda's warm bleat or a pig's
 oink) and resonant Legend calls with a subtle chime flourish.
 `scripts/generate-pet-sounds.mjs` (backed by `scripts/pet-sounds/`) synthesizes all 17 loudness-matched
 clips into `apps/mobile/assets/sounds/pet/` and `apps/web/public/pet/sounds/` and writes the mobile
@@ -135,9 +135,11 @@ the figure, or the tombstone.
   and Adult stand a little taller with slightly smaller eyes; Legend is the Adult in an outfit), and
   younger stages are scaled around the feet. Two stubby front legs stand under the body; only a
   Legend's prize-holding arms stick out at the sides. The species adds its parts: pig floppy ears
-  and snout, hippo wide head, small round ears, muzzle, and nostrils.
+  and snout; panda round black ears, tear-drop eye patches (the eyes ringed in white so they read on
+  black, with light lids), a cream muzzle, a rounded nose, and black legs (and Legend arms) on a
+  white body with no separate belly.
 - Legend outfits, all gold with no glow or sparkles: pig in a top hat and purple sash holding a
-  gold coin, hippo in a lotus crown and teal sash holding a golden lotus.
+  gold coin, panda in a straw hat and red sash holding a golden bamboo staff.
 - Health looks: a sick pet goes pale and slightly green, with half-closed droopy eyes, a wavy
   mouth, a sweat drop, and a thermometer; a fading pet washes out toward grey, slumps lower and
   wider, and its eyes are flat lines.
@@ -270,17 +272,53 @@ the figure, or the tombstone.
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a
   browser without WebGL2 keeps the SVG figure.
+- Prototype, web only: a healthy panda draws as a live 3D figure at every stage, Baby through
+  Legend (`PetModel`). The Baby panda is built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
+  with a panda's parts, so the two can be tuned apart until both are approved and share one
+  builder). It keeps the Baby pig's body, arms, legs, and rig, with a rounder head
+  (`headP` 2.05), round flattened ears sunk into the head's top corners with a shallow cup in
+  front, and a soft white muzzle melted into the lower face with a rounded black nose on top. The
+  black fur (`PANDA_PATCH`, on white `PANDA_BODY`) uses the hooves' sharp 0.5 cut: the ears, arms,
+  and legs whole up to their creases, a tear-drop patch round each eye leaning out at the bottom
+  (`PATCH`), and a saddle over the back of the shoulders joining the arms (its lower edge arching up
+  toward the spine, its front edge running diagonally down and back like a vest's armhole), with
+  a pink pad cut out of each sole. The paws are blunt and round rather than the pig's pointed hooves. `pandaPalette` in `pigScene.ts` drops the hooves' groove at the color's edge, shades
+  creases a neutral grey instead of the pig's warm rose, scatters less of its color (white fur
+  otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
+  color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
+  Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
+  `pandaShape.ts`). Their arms are built like a vinyl collectible's (`mitten`): each is one smooth
+  limb tapering from a full shoulder to a slim wrist (`wristR`) and ending in a round mitten paw
+  (longer down the arm and flatter front to back than it is wide), its line one curve with no
+  elbow kink. At rest the arms hang angled a little out and forward (`wristX`, `wristZ`). Each arm
+  is meshed as a piece of its own whose top is a ball at its pivot; the body carries the same ball
+  melted in as a round shoulder (`trunk`), so the arm turns in it like a ball joint in its socket
+  and leaves it smoothly at every angle, with nothing stretched or pinched. The wave turns the
+  whole arm the shortest way from hanging to raised (`straightWave`, `STRAIGHT_LIFT` in
+  `pigScene.ts`), so it sweeps up out to the side and never toward the viewer, and only wags the
+  forearm. The black band covers both shoulders and joins them
+  across the back (`saddleDrop`) and across the chest as a yoke under the chin (`yokeTop`,
+  `yokeDrop`), so both arms grow out of one black band and the seam is black on black. The
+  Legend's sash is fitted to the same body, shoulders included, so it lies over the left shoulder.
+  Black fur keeps little of the key light's shine and glow (`hoofGloss`, `hoofMatte`,
+  `hoofSheen`), so a limb turned to the light reads as black, not grey, and black patches fade into
+  white over a short soft band (`hoofSoft`) instead of a cut edge. The Baby, which sits and never waves, keeps its melted-on arms. The Juvenile, Adult, and Legend wave both arms on a tap. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
+  straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
+  medallion on the chest, and a golden bamboo staff with a leaf held upright in the right paw, each
+  a rigid mesh riding its bone so it follows the hop and the wave. The staff turns back upright
+  with the body every frame, so a wave lifts it like a banner and it never crosses the face.
 - The figure is returned in parts (`shadow`, `body`, `eyes`, `blink`) so the shadow stays on the
   ground while the body moves and the eyes can swap for a blink.
 
 ### Colors
 
 A pet color changes only the body (skin), so cheeks, bellies, eyes, and Legend
-outfits stay as drawn, and Pink is the same pink on both species.
+outfits stay as drawn, and Pink is the same pink on both species, a panda's
+black fur included.
 `tintPetHex` (`packages/shared/src/petArt/colors.ts`) maps a body color's luminance onto the
 color's dark-to-light ramp, so shading survives: eggs tint their body fills, and figures tint the
-species' base body color before deriving its shading (pig and hippo derive their snout, muzzle,
-and belly from the tinted body too).
+species' base body color before deriving its shading (the pig derives its snout and belly from
+the tinted body too, and the panda tints its black fur the same way).
 
 ## Notifications
 
