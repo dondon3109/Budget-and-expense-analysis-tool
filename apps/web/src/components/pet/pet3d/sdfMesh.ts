@@ -346,3 +346,32 @@ export function roundCone(
     return (Math.sqrt(x2 * a2 * il2) + py * rr) * il2 - r1;
   };
 }
+
+// Small vector helpers for modeling the parts.
+export type Vec3 = readonly [number, number, number];
+export const sub = (a: Vec3, b: Vec3): [number, number, number] => [
+  a[0] - b[0],
+  a[1] - b[1],
+  a[2] - b[2],
+];
+export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+export const unit = (a: Vec3): Vec3 => {
+  const length = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / length, a[1] / length, a[2] / length];
+};
+export const mirror = (side: number, p: Vec3): Vec3 => [p[0] * side, p[1], p[2]];
+export const scaled = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
+
+/** A sphere holding every ball (`points` with their `radii`), so far points skip a part's field. */
+export function bound(points: Vec3[], radii: number[]) {
+  const lo = [0, 1, 2].map((c) => Math.min(...points.map((p) => p[c]!)));
+  const hi = [0, 1, 2].map((c) => Math.max(...points.map((p) => p[c]!)));
+  const center: Vec3 = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
+  const reach = Math.max(...points.map((p, i) => Math.hypot(...sub(p, center)) + radii[i]!));
+  return { center, reach };
+}

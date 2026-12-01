@@ -1,12 +1,12 @@
 import type { PetHatchedStage } from "@zoption/shared";
 
+import { pigArm } from "./pigArm";
 import {
   ARM_L,
   ARM_R,
   BODY,
   EAR_L,
   EAR_R,
-  ELBOW_AT,
   HEAD,
   LEG_L,
   LEG_R,
@@ -16,17 +16,25 @@ import {
 } from "./pigSkin";
 import {
   blurAttribute,
+  bound,
+  cross,
+  dot,
   ellipsoid,
   joinMeshes,
   meshNeighbors,
   meshSdf,
   meshSdfAround,
+  mirror,
   relaxMesh,
   roundCone,
+  scaled,
   smax,
   smin,
   smooth,
+  sub,
+  unit,
   type SdfMesh,
+  type Vec3,
 } from "./sdfMesh";
 
 // The pig's shape as one signed distance field, modeled on a soft clay toy figure: a big round
@@ -34,30 +42,17 @@ import {
 // forward, little arms resting on the belly ending in split hooves, stubby legs, and a short snout
 // with deep nostrils. The Baby sits with its legs stretched forward showing round soles; the
 // Juvenile is the same toy a little older, standing on its legs, and the Adult older again, taller
-// on longer legs. Every part melts into its
-// neighbor (`smin`), so the figure is one seamless piece with soft creases, like the toy; the Baby's
-// arms melt in only at the shoulder, and a standing pig's are jointed pieces of their own.
+// on longer legs. Every part melts into its neighbor (`smin`), so the figure is one seamless piece
+// with soft creases, like the toy; the Baby's arms (pigArm.ts) melt in only at the shoulder, and a
+// standing pig's are jointed pieces of their own.
 //
 // Units: the floor is y = 0, the figure faces +z, and the Baby stands about 3 units tall.
 
-type Vec3 = readonly [number, number, number];
 export type Field = (x: number, y: number, z: number) => number;
 
 /** The stages that draw as the 3D pig. */
 export type PigStage = PetHatchedStage;
 
-const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const unit = (a: Vec3): Vec3 => {
-  const length = Math.hypot(a[0], a[1], a[2]);
-  return [a[0] / length, a[1] / length, a[2] / length];
-};
-const mirror = (side: number, p: Vec3): Vec3 => [p[0] * side, p[1], p[2]];
 // A distance standing in for "not this part": far enough to carry no weight, finite so sums stay numbers.
 const FAR = 1e3;
 
@@ -146,8 +141,16 @@ const BABY = {
   // A waving arm is its own piece ending in a ball round its pivot, `ballR` times the arm's radius,
   // set in a cup the torso swells into: a sphere `cup` radii smaller on that center, `shoulderBlend`.
   ballR: 1,
+  // How wide that ball melts into the arm, so a ball fuller than the arm tapers into it.
+  ballBlend: 0.1,
   cup: 0.15,
   shoulderBlend: 0.24,
+  // The torso's slope from the neck out to that cup: a cone from (`x`, `up` above the shoulder,
+  // `z`) inside the neck, `r` thick there, to the cup, so the outline runs from under the cheek
+  // over the shoulder in one curve (`r` 0: the cup alone).
+  yoke: [0, 0, 0, 0] as readonly [number, number, number, number],
+  // How wide the head melts into the body round the back of the neck (0: the chin's 0.07 all round).
+  neckBack: 0,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
   // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
@@ -187,7 +190,7 @@ const BABY = {
   outfit: false,
 };
 
-type PigShape = typeof BABY;
+export type PigShape = typeof BABY;
 
 /**
  * The Juvenile: the same toy a little older, after the SVG figure's proportions. It stands on its
@@ -227,6 +230,16 @@ const JUVENILE: PigShape = {
   restFrom: 0,
   restOver: 0.9,
   waves: true,
+  // A full round shoulder: the ball a little fatter than the arm and tapering into it, in a cup
+  // just inside it (so the body's slope meets the ball almost level, with no notch), the slope from
+  // the neck filling the hollow under the cheek, and the nape melted in, so neck and shoulder read
+  // as one curve. The ball stays a sphere on the pivot, so all of it holds through the wave.
+  ballR: 1.1,
+  ballBlend: 0.2,
+  cup: 0.08,
+  shoulderBlend: 0.32,
+  yoke: [0.4, 0.28, 0.2, 0.3],
+  neckBack: 0.2,
   elbowBlend: [-0.25, 0.25],
   stands: true,
   hipX: 0.42,
@@ -310,34 +323,6 @@ function petal(a: Vec3, b: Vec3, r1: number, r2: number, normal: Vec3, thickness
     const extra = along * (stretch - 1);
     return cone(x + n[0] * extra, y + n[1] * extra, z + n[2] * extra) / stretch;
   };
-}
-
-function scaled(a: Vec3, s: number): Vec3 {
-  return [a[0] * s, a[1] * s, a[2] * s];
-}
-
-/** The smoothstep ease from 0 to 1 over `t` in 0..1. */
-function smoothstep01(t: number) {
-  return t * t * (3 - 2 * t);
-}
-
-/** A point on the quadratic Bézier curve from `a` to `c` bent toward `b`, at `t` from 0 to 1. */
-function bezier(a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 {
-  const u = 1 - t;
-  return [
-    u * u * a[0] + 2 * u * t * b[0] + t * t * c[0],
-    u * u * a[1] + 2 * u * t * b[1] + t * t * c[1],
-    u * u * a[2] + 2 * u * t * b[2] + t * t * c[2],
-  ];
-}
-
-/** A sphere holding every ball (`points` with their `radii`), so far points skip a part's field. */
-function bound(points: Vec3[], radii: number[]) {
-  const lo = [0, 1, 2].map((c) => Math.min(...points.map((p) => p[c]!)));
-  const hi = [0, 1, 2].map((c) => Math.max(...points.map((p) => p[c]!)));
-  const center: Vec3 = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
-  const reach = Math.max(...points.map((p, i) => Math.hypot(...sub(p, center)) + radii[i]!));
-  return { center, reach };
 }
 
 /**
@@ -474,170 +459,6 @@ function buildModel(S: PigShape): PigModel {
     egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
 
   /**
-   * `p` pushed out from the body until it is at least `gap` off its surface: along the body's
-   * normal, its sideways part damped by `restOut` and never up, so an arm on the belly comes off
-   * it without widening the figure's outline or lifting into a shrug. A few Newton steps on the
-   * body's distance, close to exact near the surface.
-   */
-  function settle(p: Vec3, gap: number): Vec3 {
-    let q: [number, number, number] = [p[0], p[1], p[2]];
-    const h = 0.001;
-    for (let i = 0; i < 6; i += 1) {
-      const d = torso(q[0], q[1], q[2]);
-      if (d >= gap - 0.001) break;
-      const g = unit([
-        torso(q[0] + h, q[1], q[2]) - torso(q[0] - h, q[1], q[2]),
-        torso(q[0], q[1] + h, q[2]) - torso(q[0], q[1] - h, q[2]),
-        torso(q[0], q[1], q[2] + h) - torso(q[0], q[1], q[2] - h),
-      ]);
-      const n = unit([g[0] * S.restOut, Math.min(g[1], 0) * 0.25, g[2]]);
-      // How far a step along `n` moves the point off the surface, so the step lands on `gap`.
-      const rate = Math.max(dot(n, g), 0.3);
-      q = [
-        q[0] + (n[0] * (gap - d)) / rate,
-        q[1] + (n[1] * (gap - d)) / rate,
-        q[2] + (n[2] * (gap - d)) / rate,
-      ];
-    }
-    return q;
-  }
-
-  /**
-   * An arm on `side` (-1 viewer's left, 1 right): a soft round arm that comes out of the body's
-   * side under the cheek, bows out along the side as it comes down, and turns in across the belly,
-   * tapering a little to a small split hoof that points down and in above the legs. It is one
-   * smooth tube along a curve (no elbow corner), and only its shoulder melts into the body: the
-   * rest lies against it as a limb of its own, with a crease all along.
-   */
-  function arm(side: number) {
-    const { armR, handR } = S;
-    const shoulder = mirror(side, [S.shoulderX, S.shoulderY, S.shoulderZ]);
-    const elbow = mirror(side, [S.elbowX, S.elbowY, S.elbowZ]);
-    const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
-    const steps = S.pawR ? 16 : 12;
-    // Thick at the shoulder, tapering evenly to the hand, like a drumstick. A mitten arm tapers to
-    // the wrist the same way and swells again into the round paw, with no corner anywhere.
-    const radius = (t: number) => {
-      if (!S.pawR) return armR + (handR - armR) * t;
-      const neck = 1 - S.pawLen;
-      const taper = Math.min(t / neck, 1);
-      const swell = smoothstep01(Math.max((t - neck) / S.pawLen, 0));
-      return armR + (handR - armR) * taper + (S.pawR - handR) * Math.sin((swell * Math.PI) / 2);
-    };
-    // A mitten arm hangs free: one straight, slightly bowed line from the shoulder to the paw,
-    // which settles just clear of the body, so it bends nowhere along its length.
-    const paw = S.pawR ? settle(guide, radius(1) * S.armRest) : guide;
-    const middle: Vec3 = [
-      (shoulder[0] + paw[0]) / 2 + side * S.armBow,
-      (shoulder[1] + paw[1]) / 2,
-      (shoulder[2] + paw[2]) / 2,
-    ];
-    let points: Vec3[] = Array.from({ length: steps + 1 }, (_, i) =>
-      bezier(shoulder, middle, paw, i / steps),
-    );
-    if (!S.pawR) {
-      // The shoulder stays where it is, melting into the body; the rest settles onto it.
-      const settled = Array.from({ length: steps + 1 }, (_, i) => {
-        const t = i / steps;
-        const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
-        const gap = radius(t) * S.armRest * rise * rise * (3 - 2 * rise);
-        // The hand turns down at the end, so the hoof continues the forearm instead of hanging off
-        // a knuckle.
-        const turn = Math.max((t - 0.6) / 0.4, 0) ** 2 * S.handDroop;
-        const [px, py, pz] = bezier(shoulder, elbow, guide, t);
-        return settle([px, py - turn, pz], gap);
-      });
-      // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
-      // or the arm shows a lump at every joint.
-      points = settled;
-      for (let pass = 0; pass < 3; pass += 1)
-        points = points.map((p, i) => {
-          if (i === 0 || i === steps) return p;
-          const [a, b] = [points[i - 1]!, points[i + 1]!];
-          return [
-            (a[0] + 2 * p[0] + b[0]) / 4,
-            (a[1] + 2 * p[1] + b[1]) / 4,
-            (a[2] + 2 * p[2] + b[2]) / 4,
-          ];
-        });
-    }
-    const wrist = points[steps]!;
-    const segments = points
-      .slice(1)
-      .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
-    // The hoof turns down and in off the forearm, so its tip points onto the belly.
-    const forearm = unit(sub(wrist, points[steps - 2]!));
-    const dir = unit([forearm[0], forearm[1] - S.hoofDown, forearm[2] - S.hoofBack]);
-    const { hoofR, hoofLen } = S;
-    const tip: Vec3 = [
-      wrist[0] + dir[0] * hoofLen,
-      wrist[1] + dir[1] * hoofLen,
-      wrist[2] + dir[2] * hoofLen,
-    ];
-    // A mitten's paw has no hoof cone (`hoofLen` 0), just the round end of the arm.
-    const hoof = hoofLen ? roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint) : () => Infinity;
-    // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
-    const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
-    const across = unit(cross(dir, front));
-    const ballR = armR * S.ballR;
-    const [sx, sy, sz] = shoulder;
-    const ball = (x: number, y: number, z: number) =>
-      Math.sqrt((x - sx) ** 2 + (y - sy) ** 2 + (z - sz) ** 2) - ballR;
-    return {
-      shoulder,
-      elbow: points[Math.round(steps * ELBOW_AT)]!,
-      wrist,
-      forearm,
-      front,
-      across,
-      /** How far along the arm (0 at the shoulder, 1 at the wrist and hoof) a point lies. */
-      along(x: number, y: number, z: number) {
-        let best = Infinity;
-        let at = 0;
-        for (let i = 0; i < steps; i += 1) {
-          const a = points[i]!;
-          const ab = sub(points[i + 1]!, a);
-          const ap = sub([x, y, z], a);
-          const f = Math.min(Math.max(dot(ap, ab) / dot(ab, ab), 0), 1);
-          const gap = Math.hypot(ap[0] - ab[0] * f, ap[1] - ab[1] * f, ap[2] - ab[2] * f);
-          if (gap < best) {
-            best = gap;
-            at = (i + f) / steps;
-          }
-        }
-        return at;
-      },
-      bound: bound(
-        [...points, tip],
-        [...points.map((_, i) => (i === 0 && S.waves ? ballR : radius(i / steps))), hoofR],
-      ),
-      ball,
-      distance(x: number, y: number, z: number) {
-        let d = Infinity;
-        for (const segment of segments) d = Math.min(d, segment(x, y, z));
-        d = smin(d, hoof(x, y, z), 0.06);
-        return S.waves ? smin(d, ball(x, y, z), 0.1) : d;
-      },
-      /**
-       * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
-       * upper arm melts in; the rest meets the body in a narrow crease, so it reads as a limb of
-       * its own.
-       */
-      joined(rest: number, x: number, y: number, z: number) {
-        let top = Infinity;
-        let d = Infinity;
-        for (let i = 0; i < steps; i += 1) {
-          const segment = segments[i]!(x, y, z);
-          if (i < S.melt) top = Math.min(top, segment);
-          d = Math.min(d, segment);
-        }
-        d = smin(d, hoof(x, y, z), 0.06);
-        return smin(smin(rest, top, S.meltBlend), d, 0.04);
-      },
-    };
-  }
-
-  /**
    * A leg on `side`: a short thick stump from the hip, either stretched forward to a flat round
    * sole (sitting) or standing flat on the floor (standing).
    */
@@ -750,7 +571,22 @@ function buildModel(S: PigShape): PigModel {
   const snoutBound = { center: fromHead([0, SNOUT_UP, FACE_Z]), reach: 0.45 * hs };
   const head = inHead(skull);
 
-  const arms = [arm(-1), arm(1)];
+  const arms = [pigArm(S, torso, -1), pigArm(S, torso, 1)];
+  // Each cup and the torso's slope up from it to the neck. The cup is a sphere on the arm's pivot
+  // smaller than its ball, so the ball covers it in any pose.
+  const cups = arms.map(({ shoulder }, side): Field => {
+    const cupR = S.armR * (S.ballR - S.cup);
+    const [yx, up, yz, yr] = S.yoke;
+    if (!yr)
+      return (x, y, z) => Math.hypot(x - shoulder[0], y - shoulder[1], z - shoulder[2]) - cupR;
+    return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, cupR);
+  });
+  /** The torso with its shoulders, which the sash is laid on. */
+  const shoulders: Field = (x, y, z) => {
+    let d = torso(x, y, z);
+    if (S.waves) for (const cup of cups) d = smin(d, cup(x, y, z), S.shoulderBlend);
+    return d;
+  };
   const legs = [leg(-1), leg(1)];
   const ears = [ear(-1), ear(1)];
 
@@ -776,9 +612,12 @@ function buildModel(S: PigShape): PigModel {
    * waving pig's arms are pieces of their own (`waves`), meshed apart and left out `withArms` false.
    */
   function pigDistance(x: number, y: number, z: number, withArms = true) {
-    let d = smin(torso(x, y, z), head(x, y, z), 0.07);
+    // The chin sits on the body in a narrow crease; round the sides and back of a standing pig's
+    // neck it melts in over `neckBack`, so the nape and the slope down to the shoulders are one curve.
+    const neck = S.neckBack ? 0.07 + (S.neckBack - 0.07) * smooth(0.35, -0.2, z) : 0.07;
+    let d = smin(torso(x, y, z), head(x, y, z), neck);
     for (let side = 0; side < 2; side += 1) {
-      if (S.waves) d = smin(d, arms[side]!.ball(x, y, z) + S.armR * S.cup, S.shoulderBlend);
+      if (S.waves) d = smin(d, cups[side]!(x, y, z), S.shoulderBlend);
       if (withArms && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = S.waves ? Math.min(d, arms[side]!.distance(x, y, z)) : arms[side]!.joined(d, x, y, z);
       if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
@@ -995,7 +834,7 @@ function buildModel(S: PigShape): PigModel {
     waves: S.waves,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
-    torso,
+    torso: shoulders,
     skull: inHead(skull),
     view: S.view,
     shadow: S.shadow,
