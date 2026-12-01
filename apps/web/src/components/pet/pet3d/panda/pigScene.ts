@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { foldNormals } from "./foldNormals";
+import { dressDetails } from "./pandaDetails";
 import { dressPanda } from "./pandaOutfit";
 import { pandaModel } from "./pandaShape";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
@@ -422,6 +423,7 @@ function buildPig(model: PigModel, o: Palette) {
     arms: [bone("armL"), bone("armR")],
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
+    bones,
     armpits,
     eyes,
     smile,
@@ -594,10 +596,12 @@ export function mountPigScene(
   scene.environmentIntensity = 0.15;
 
   // Framed with headroom above the ears for the hop and the dance; a taller pig's camera stands
-  // back and up in proportion, so it fills the canvas the same way.
+  // back and up in proportion, so it fills the canvas the same way. A big panda's camera also
+  // rises a little (`frameUp`), keeping its headroom while the figure fills more of the canvas.
   const camera = new THREE.PerspectiveCamera(25, canvas.clientWidth / canvas.clientHeight, 0.1, 50);
-  camera.position.set(0, 2.0 * model.view, 9.4 * model.view);
-  camera.lookAt(0, 1.66 * model.view, 0.2);
+  const frameUp = panda?.frameUp ?? 0;
+  camera.position.set(0, 2.0 * model.view + frameUp, 9.4 * model.view);
+  camera.lookAt(0, 1.66 * model.view + frameUp, 0.2);
 
   // Bright white studio lighting like a product shot: a strong key low from the right that leaves
   // the left side in warm shade, a rim behind, a glow along the right edge, and a little bounce
@@ -642,8 +646,17 @@ export function mountPigScene(
   const shadow = contactShadow(model.shadow);
   scene.add(shadow);
 
-  const pet = buildPig(model, species === "panda" ? pandaPalette(body, patch) : pigPalette(body));
+  // A grown panda's big black limbs take more light and a soft velvet sheen, so each reads as a
+  // round limb against the black yoke instead of a flat dark shape.
+  const palette = !panda
+    ? pigPalette(body)
+    : panda.teeth
+      ? { ...pandaPalette(body, patch), hoofSheen: 0.38, hoofMatte: 0.38, hoofGloss: 0.1 }
+      : pandaPalette(body, patch);
+  const pet = buildPig(model, palette);
   scene.add(pet.root);
+  // A grown panda's claws and teeth (pandaDetails.ts); the teeth follow the mouth open.
+  const moveTeeth = panda ? dressDetails(panda, { head: pet.head, bones: pet.bones }) : null;
   const outfit = panda?.outfit
     ? dressPanda(
         panda,
@@ -792,6 +805,7 @@ export function mountPigScene(
     // The mouth opens into a happy smile with the joy curve.
     const openness = Math.max(joy, 0);
     pet.open.scale.set(openness, openness, openness || 0.001);
+    moveTeeth?.(openness);
     pet.smile.scale.setScalar(1 - openness * 0.9);
 
     // The shadow shrinks while the pet is up.

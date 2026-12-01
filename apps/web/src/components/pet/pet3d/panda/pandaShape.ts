@@ -15,6 +15,7 @@ import {
 import type { PetHatchedStage } from "@zoption/shared";
 
 import { pandaHand, STAFF_R } from "./pandaHand";
+import { type PandaShape, SHAPES } from "./pandaStages";
 import type { PigMesh, PigModel } from "./pigShape";
 import {
   blurAttribute,
@@ -54,233 +55,6 @@ const unit = (a: Vec3): Vec3 => {
   return [a[0] / length, a[1] / length, a[2] / length];
 };
 const mirror = (side: number, p: Vec3): Vec3 => [p[0] * side, p[1], p[2]];
-
-/**
- * The Baby's proportions, fitted to the reference toy's photo (its outline and where its features
- * sit). Lengths are in figure units; `p` is a superellipse exponent (2 is a plain ellipse).
- */
-const BABY = {
-  headY: 2.01,
-  headRx: 1.14,
-  headRy: 0.96,
-  headRz: 0.92,
-  headTaper: 0.16,
-  headP: 2.05,
-  // The head and everything on it (ears, snout, eyes, mouth, blush) is modeled at the Baby's size
-  // around the head's middle (head space); an older pig's is scaled by `headScale` around `headY`.
-  headScale: 1,
-  bodyY: 0.705,
-  bodyRx: 0.95,
-  bodyRy: 1.11,
-  bodyRz: 1.0,
-  bodyTaper: 0.12,
-  bodyP: 2,
-  // A round tummy swelling out of the belly's front between the arms, melted in over a wide blend.
-  tummyY: 0.66,
-  tummyZ: 0.58,
-  tummyRx: 0.65,
-  tummyRy: 0.55,
-  tummyRz: 0.6,
-  tummyBlend: 0.3,
-  // Each arm follows a curve from the shoulder, sunk into the body's side under the cheek (so its
-  // top never rises toward the neck in a shrug), bowed out toward the elbow point (which it does
-  // not reach) so it hugs the side, to the wrist on the belly. It tapers only gently from `armR`
-  // to `handR` (a fat shoulder over a thin hand reads as muscle), and its last stretch drops by
-  // `handDroop` so the hand turns down into the hoof.
-  shoulderX: 0.55,
-  shoulderY: 0.98,
-  shoulderZ: 0.3,
-  elbowX: 1.05,
-  elbowY: 0.72,
-  elbowZ: 0.55,
-  wristX: 0.36,
-  wristY: 0.9,
-  wristZ: 0.98,
-  armR: 0.26,
-  handR: 0.15,
-  handDroop: 0.12,
-  // Below the shoulder, how far each arm's center line sits off the body, as a share of its radius,
-  // so the arm rests on the belly with most of its round showing instead of sinking into it (or,
-  // past 1, hangs just clear of it). `restOut` is how much of that push may go sideways rather
-  // than forward: a little, so an arm on the belly comes forward off it without widening the
-  // outline; all of it for an arm hanging at the side.
-  armRest: 0.6,
-  restOut: 0.25,
-  // How far down the arm (0 at the shoulder, 1 at the wrist) it starts to settle onto that rest,
-  // and over how much of its length.
-  restFrom: 0.2,
-  restOver: 0.5,
-  /** How far the shoulder band's lower edge drops at the sides, toward the arms. */
-  saddleDrop: 0.5,
-  /** A mittened panda's chest yoke: its lower edge's height under the chin, and its drop at the sides. */
-  yokeTop: 0,
-  yokeDrop: 0,
-  // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
-  melt: 3,
-  // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
-  // away: an arm lying on the belly would drag the belly's skin up with it.
-  waves: false,
-  // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
-  // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
-  // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
-  elbowBlend: [-0.12, 0.12] as readonly [number, number],
-  // The hoof: a cone `hoofR` thick reaching `hoofLen` from the wrist and narrowing to `hoofPoint`
-  // of that, turned down by `hoofDown` and back toward the belly by `hoofBack` from the forearm's
-  // line, so it continues the hand to a point.
-  hoofR: 0.14,
-  // A standing panda's arm (`mitten` above 0) ends in a paw instead of a hoof: the arm slims evenly
-  // from the shoulder to `wristR` of its shoulder's thickness, then opens into a padded paw with
-  // four fingers (pandaHand.ts), melted on with no step.
-  mitten: 0,
-  wristR: 0.8,
-  hoofLen: 0.1,
-  hoofDown: 0.05,
-  hoofPoint: 0.9,
-  hoofBack: 0.1,
-  // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
-  // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
-  // stand on the floor, each foot a trotter (hoof-colored below `trotter`, split down the front).
-  stands: false,
-  hipX: 0.72,
-  hipY: 0.34,
-  hipZ: 0.2,
-  footX: 0.74,
-  footY: 0.33,
-  footZ: 0.94,
-  legR: 0.38,
-  footR: 0.28,
-  trotter: 0,
-  // Each ear (in head space) is a round, flattened bun centered at (`earX`, `earUp`), half sunk
-  // into the head's top corner, `earR` wide and tall and `earThick` thick, turned out by `earTurn`
-  // and back by `earTilt` (radians), with a soft hollow cupped into its front.
-  earX: 0.74,
-  earUp: 0.64,
-  earR: 0.3,
-  earThick: 0.16,
-  earTurn: 0.55,
-  earTilt: 0.25,
-  // The top of the box the shape is meshed in, just above the ears.
-  top: 3.15,
-  // How far back the camera stands, as a share of the Baby's view, so the figure fits the canvas,
-  // and the soft floor shadow's width, depth, and how far forward it sits.
-  view: 1,
-  shadow: [3.4, 1.9, 0.25] as Vec3,
-  // Whether it wears the Legend's outfit (pandaOutfit.ts).
-  outfit: false,
-};
-
-type PandaShape = typeof BABY;
-
-/**
- * The Juvenile: the Baby a little older, standing on two chubby legs, with the Juvenile pig's
- * proportions (`pigShape.ts`) so the two species grow alike. Its short arms hang clear of the body,
- * ending in round paws, so a tap can wave them.
- */
-const JUVENILE: PandaShape = {
-  ...BABY,
-  headY: 2.5,
-  headScale: 0.92,
-  bodyY: 1.22,
-  bodyRx: 0.95,
-  bodyRy: 1.05,
-  bodyRz: 0.88,
-  bodyTaper: 0.2,
-  tummyY: 1.02,
-  tummyZ: 0.5,
-  tummyRy: 0.6,
-  shoulderX: 0.76,
-  shoulderY: 1.56,
-  shoulderZ: 0.36,
-  elbowX: 0.92,
-  elbowY: 1.3,
-  elbowZ: 0.38,
-  wristX: 1.06,
-  wristY: 1.04,
-  wristZ: 0.52,
-  armR: 0.225,
-  handR: 0.17,
-  handDroop: 0,
-  hoofR: 0.17,
-  mitten: 0.8,
-  wristR: 0.7,
-  hoofLen: 0.08,
-  hoofPoint: 0.92,
-  hoofDown: 0,
-  hoofBack: 0,
-  armRest: 1.6,
-  restOut: 0.9,
-  restFrom: 0,
-  restOver: 0.15,
-  saddleDrop: 0.25,
-  yokeTop: 0.2,
-  yokeDrop: 0.65,
-  melt: 1,
-  waves: true,
-  elbowBlend: [-0.25, 0.25],
-  stands: true,
-  hipX: 0.42,
-  hipY: 0.55,
-  hipZ: 0.0,
-  footX: 0.47,
-  footY: 0.28,
-  footZ: 0.12,
-  legR: 0.36,
-  footR: 0.32,
-  top: 3.5,
-  view: 1.04,
-  shadow: [2.6, 1.4, 0.15],
-};
-
-/**
- * The Adult: the Juvenile grown up, after the Adult pig: taller on longer legs, its body fuller
- * and deeper through the belly, and its head smaller again for its body.
- */
-const ADULT: PandaShape = {
-  ...JUVENILE,
-  headY: 2.98,
-  headScale: 0.86,
-  bodyY: 1.6,
-  bodyRx: 0.97,
-  bodyRy: 1.08,
-  bodyRz: 0.95,
-  bodyTaper: 0.22,
-  tummyY: 1.4,
-  tummyZ: 0.56,
-  tummyRx: 0.7,
-  tummyRy: 0.68,
-  shoulderX: 0.8,
-  shoulderY: 2.0,
-  shoulderZ: 0.36,
-  elbowX: 0.98,
-  elbowY: 1.66,
-  elbowZ: 0.42,
-  wristX: 1.14,
-  wristY: 1.34,
-  wristZ: 0.56,
-  armR: 0.245,
-  handR: 0.18,
-  hoofR: 0.18,
-  hipX: 0.45,
-  hipY: 0.78,
-  footX: 0.5,
-  footY: 0.3,
-  footZ: 0.14,
-  legR: 0.38,
-  footR: 0.34,
-  top: 3.95,
-  view: 1.16,
-  shadow: [2.8, 1.5, 0.15],
-};
-
-/** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
-const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.24 };
-
-const SHAPES: Record<PetHatchedStage, PandaShape> = {
-  baby: BABY,
-  juvenile: JUVENILE,
-  adult: ADULT,
-  legend: LEGEND,
-};
 
 /** `a` followed by `b`. */
 function concat(a: Float32Array, b: Float32Array) {
@@ -360,6 +134,21 @@ export interface PandaModel extends PigModel {
   shoulders: readonly Vec3[];
   /** Where the Legend's staff stands up through its right paw's fist (null without the outfit). */
   staff: Vec3 | null;
+  /** How much higher the camera stands and aims, in figure units (see `frameUp` on the shapes). */
+  frameUp: number;
+  /** Whether it shows two little front teeth (pandaDetails.ts). */
+  teeth: boolean;
+  /** A grown panda's nose, drawn as its own glossy bead over the clay's (center and radii). */
+  nose: { at: Vec3; radii: Vec3 } | null;
+  /** Its claws: each on a bone (by index), at a tip's surface, pointing `dir`, `size` long. */
+  claws: readonly Claw[];
+}
+
+export interface Claw {
+  bone: number;
+  at: Vec3;
+  dir: Vec3;
+  size: number;
 }
 
 const models = new Map<PetHatchedStage, PandaModel>();
@@ -489,7 +278,7 @@ function buildModel(S: PandaShape): PandaModel {
     let root = 0;
     while (root < steps && torso(...points[root]!) < -0.4 * radius(root / steps)) root += 1;
     const pivot = S.mitten ? points[root]! : shoulder;
-    const ballR = radius(root / steps);
+    const ballR = radius(root / steps) * S.shoulderBall;
     const ball = (x: number, y: number, z: number) =>
       Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ballR;
     const segments = points
@@ -659,18 +448,75 @@ function buildModel(S: PandaShape): PandaModel {
    * The muzzle, in head space: a soft white oval standing out of the lower face, melted in over a
    * wide blend, with a rounded nose on its top front. `nose` alone picks the nose's black.
    */
-  const noseAt: Vec3 = [0, SNOUT_UP + 0.11, FACE_Z + 0.09];
-  const noseHead = (x: number, y: number, z: number) =>
-    ellipsoid(x, y - noseAt[1], z - noseAt[2], 0.125, 0.08, 0.07);
-  const snout = inHead((x, y, z) =>
-    smin(ellipsoid(x, y - SNOUT_UP, z - (FACE_Z - 0.1), 0.36, 0.25, 0.22), noseHead(x, y, z), 0.03),
-  );
+  const muzzleZ = FACE_Z - 0.1 + S.snoutOut;
+  const noseAt: Vec3 = S.snoutOut
+    ? [0, SNOUT_UP + 0.1, muzzleZ + S.snoutLong - 0.04]
+    : [0, SNOUT_UP + 0.11, FACE_Z + 0.09];
+  const noseHead = S.snoutOut
+    ? (x: number, y: number, z: number) =>
+        ellipsoid(
+          x,
+          y - noseAt[1],
+          z - noseAt[2],
+          0.125 * S.noseSize,
+          0.08 * S.noseSize,
+          0.07 * S.noseSize,
+        )
+    : (x: number, y: number, z: number) =>
+        ellipsoid(x, y - noseAt[1], z - noseAt[2], 0.125, 0.08, 0.07);
+  const muzzle = (x: number, y: number, z: number) => {
+    const base = ellipsoid(x, y - SNOUT_UP, z - (FACE_Z - 0.1), 0.36, 0.25, 0.22);
+    if (!S.snoutOut) return base;
+    const front = ellipsoid(
+      x,
+      y - SNOUT_UP + 0.02,
+      z - muzzleZ,
+      S.snoutWide,
+      S.snoutTall,
+      S.snoutLong,
+    );
+    return smin(base, front, 0.12);
+  };
+  const snout = inHead((x, y, z) => smin(muzzle(x, y, z), noseHead(x, y, z), 0.03));
   const nose = inHead(noseHead);
-  const snoutBound = { center: fromHead([0, SNOUT_UP, FACE_Z]), reach: 0.5 * hs };
+  const snoutBound = { center: fromHead([0, SNOUT_UP, FACE_Z]), reach: (0.5 + S.snoutOut) * hs };
   const head = inHead(skull);
 
   const arms = [arm(-1), arm(1)];
   const legs = [leg(-1), leg(1)];
+
+  /**
+   * A grown panda's claws: one off each fingertip (riding its forearm), and four along the front
+   * of each foot just above the floor, pointing forward and a little down (riding its leg).
+   */
+  function claws(): Claw[] {
+    if (!S.grown) return [];
+    const out: Claw[] = [];
+    arms.forEach(({ hand }, side) => {
+      for (const { at, dir } of hand?.claws ?? [])
+        out.push({ bone: 10 + side, at, dir, size: S.armR * 0.2 });
+    });
+    legs.forEach((leg, side) => {
+      for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+        const x = (side ? 1 : -1) * S.footX + k * S.footR * 0.36;
+        const y = 0.1;
+        // Step back from in front of the foot onto its surface.
+        let z = S.footZ + S.footR + 0.6;
+        for (let i = 0; i < 100; i += 1) {
+          const d = leg.distance(x, y, z);
+          if (d < 0.0005) break;
+          z -= Math.max(d, 0.001);
+        }
+        out.push({
+          bone: 8 + side,
+          at: [x, y, z],
+          dir: unit([k * 0.12, -0.3, 1]),
+          size: S.footR * 0.17,
+        });
+      }
+    });
+    return out;
+  }
   const ears = [ear(-1), ear(1)];
 
   /** Each part's own distance at a point, by part index. */
@@ -696,7 +542,16 @@ function buildModel(S: PandaShape): PandaModel {
     if (!S.mitten) return t;
     let s = Infinity;
     for (const arm of arms) s = Math.min(s, arm.ball(x, y, z));
-    return smin(t, s, 0.22);
+    if (!S.yoke) return smin(t, s, 0.22);
+    const yoke = ellipsoid(
+      x,
+      y - S.shoulderY - 0.24,
+      z - S.shoulderZ + 0.25,
+      S.shoulderX + 0.22,
+      S.yoke,
+      0.72,
+    );
+    return smin(smin(t, yoke, 0.3), s, 0.22);
   }
 
   /** How far a point is outside a part's bounding sphere, so far points skip its exact distance. */
@@ -705,7 +560,7 @@ function buildModel(S: PandaShape): PandaModel {
 
   /** The whole panda: every part melted together, with the creases a clay toy has between them. */
   function pandaDistance(x: number, y: number, z: number) {
-    let d = smin(trunk(x, y, z), head(x, y, z), 0.07);
+    let d = smin(trunk(x, y, z), head(x, y, z), S.neckBlend);
     for (let side = 0; side < 2; side += 1) {
       if (!S.mitten && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = arms[side]!.joined(d, x, y, z);
@@ -938,6 +793,15 @@ function buildModel(S: PandaShape): PandaModel {
     waves: S.waves,
     shoulders: arms.map(({ shoulder }) => shoulder),
     staff: arms[1]!.hand?.staff ?? null,
+    frameUp: S.frameUp,
+    teeth: S.grown,
+    nose: S.grown
+      ? {
+          at: fromHead(noseAt),
+          radii: [0.125 * S.noseSize * hs, 0.08 * S.noseSize * hs, 0.07 * S.noseSize * hs],
+        }
+      : null,
+    claws: claws(),
     straightWave: S.mitten > 0,
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,

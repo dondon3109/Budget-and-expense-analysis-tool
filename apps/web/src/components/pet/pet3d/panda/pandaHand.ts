@@ -131,8 +131,11 @@ export function pandaHand(
           roundCone(arc[i]!, end, thick, thick * (i === H.gripSteps - 1 ? 0.92 : 1)),
         );
       const at = arc[H.gripSteps - 1]!;
+      const end = arc[H.gripSteps]!;
+      const along = unit(sub(end, at));
       return {
         points: arc,
+        claw: { at: offset(end, [along, thick * 0.92]), dir: along },
         distance: (x: number, y: number, z: number) => {
           let d = Infinity;
           for (const joint of joints) d = Math.min(d, joint(x, y, z));
@@ -157,6 +160,8 @@ export function pandaHand(
     );
     return {
       points: [offset(at, [dir, fingerR * H.fingerLong])],
+      // The claw leaves the fingertip curving a little further toward the palm.
+      claw: { at: offset(at, [dir, fingerR * H.fingerLong]), dir: unit(offset(dir, [palm, 0.35])) },
       distance: (x: number, y: number, z: number) => {
         const [u, v, n] = local([x, y, z], at, side, dir, out);
         return ellipsoid(u, v, n, fingerR, fingerR * H.fingerLong, fingerR);
@@ -203,6 +208,8 @@ export function pandaHand(
     staff,
     // Every finger's far points, for the arm's bounding sphere.
     tips: fingers.flatMap(({ points }) => points),
+    /** Where each fingertip's surface is and which way its claw points. */
+    claws: fingers.map(({ claw }) => claw),
     fingerR,
     palmAt,
     palmR: H.palmLong * size,
