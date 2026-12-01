@@ -276,12 +276,16 @@ the figure, or the tombstone.
   otherwise glows), and gives the eyes a darker, smaller iris so black shows all round them. A pet
   color tints the fur and the patches through `tintPetHex`, so a Pink panda has deep pink patches.
   Juvenile, Adult, and Legend follow the pig's proportions for those stages (`SHAPES` in
-  `pandaShape.ts`) with round paws, and arms that hang straight down the sides just clear of the
-  body (a gap of 1.6 arm radii, so a lifted arm never drags the body's skin up into a web). While
-  an arm is raised, its armpit is relit the same way as the pig's (`pet3d/foldNormals.ts`), so the
-  stretched skin shades smooth instead of in pale streaks; an arm at rest is untouched. The Adult and Legend wave both arms on a tap, and a waving arm's
-  black fur blends round the shoulder by its distance along the forearm so the whole arm doesn't
-  pin to the forearm bone. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
+  `pandaShape.ts`). Their arms are built like a vinyl collectible's (`mitten`): each is one smooth
+  limb tapering from a full shoulder to a slim wrist (`wristR`) and ending in a round mitten paw,
+  its line one curve with no elbow kink, and it is meshed as a piece of its own, sunk into the body
+  in a ball at its root. A raised arm turns whole about that ball's center, so its seam with the
+  body never moves and no skin stretches or pinches at the shoulder. The wave raises the whole arm
+  (`straightWave`, `STRAIGHT_LIFT` in `pigScene.ts`) and only wags the forearm. The shoulder band
+  stops at the shoulders on these stages (`saddleDrop`) and wraps the back of each arm's root in a
+  crescent, so a raised arm still comes out of black fur and leaves no arm-shaped patch on the side.
+  Black fur keeps little of the key light's shine and glow (`hoofGloss`, `hoofMatte`,
+  `hoofSheen`), so a limb turned to the light reads as black, not grey. The Baby, which sits and never waves, keeps its melted-on arms. The Juvenile, Adult, and Legend wave both arms on a tap. The Legend wears its SVG outfit in 3D (`pet3d/pandaOutfit.ts`): a woven
   straw hat on the head bone, a red satin sash fitted to the body's distance field with a gold
   medallion on the chest, and a golden bamboo staff with a leaf held upright in the right paw, each
   a rigid mesh riding its bone so it follows the hop and the wave. The staff turns back upright

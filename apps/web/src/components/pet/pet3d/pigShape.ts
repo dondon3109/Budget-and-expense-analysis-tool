@@ -344,6 +344,11 @@ export interface PigModel {
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;
+  /**
+   * Whether a waving arm rises straight from the shoulder, its elbow kept at its rest bend (a
+   * mittened panda's soft limb), rather than folding its forearm over the other way.
+   */
+  straightWave?: boolean;
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */

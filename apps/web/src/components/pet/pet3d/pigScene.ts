@@ -27,6 +27,21 @@ interface Palette {
    * just a change of color (the panda's black fur).
    */
   groove: boolean;
+  /**
+   * How much of the velvet sheen the hoof color keeps (1 all of it). The sheen is the body's pale
+   * glow, so on the panda's black fur it would turn any patch facing the light silver grey.
+   */
+  hoofSheen: number;
+  /**
+   * How much of the key light's shine the hoof color keeps (1 all of it). On black fur the shine is
+   * all the light there is, so a limb turned to the key light washed out to pale grey.
+   */
+  hoofGloss: number;
+  /**
+   * How much of the direct light's diffuse glow the hoof color keeps (1 all of it). Black fur lit
+   * head on by the strong key light otherwise reads as mid grey, as if it were another material.
+   */
+  hoofMatte: number;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
   scatter: readonly [number, number];
   /** The eyes' iris color and size (1 is the pig's). */
@@ -81,6 +96,9 @@ export function pigPalette(body: string): Palette {
     blush: mix(body, "#E8685A", 0.75),
     crease: [0.6, 0.4, 0.38],
     groove: true,
+    hoofSheen: 1,
+    hoofGloss: 1,
+    hoofMatte: 1,
     scatter: [0.08, 0.56],
     iris: "#4B2418",
     eyeSize: 1,
@@ -102,6 +120,9 @@ export function pandaPalette(body: string, patch: string): Palette {
     blush: mix(body, "#F08C96", 0.7),
     crease: [0.5, 0.48, 0.5],
     groove: false,
+    hoofSheen: 0.15,
+    hoofGloss: 0.06,
+    hoofMatte: 0.25,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
     iris: "#3A1D14",
@@ -163,6 +184,9 @@ function softSkin(o: Palette, waves: boolean) {
       CREASE_OVER_DARK: CREASE.overDark.toFixed(3),
       CREASE_DIRECT: CREASE.direct.toFixed(3),
       HOOF_GROOVE: o.groove ? "0.3" : "0.0",
+      HOOF_SHEEN: o.hoofSheen.toFixed(3),
+      HOOF_GLOSS: o.hoofGloss.toFixed(3),
+      HOOF_MATTE: o.hoofMatte.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
@@ -185,12 +209,16 @@ function softSkin(o: Palette, waves: boolean) {
         "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>",
+      "#include <lights_physical_fragment>\n\tmaterial.sheenColor *= mix( 1.0, HOOF_SHEEN, onHoof );",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * SCATTER + diffuseColor.rgb * diffuseColor.rgb * SCATTER_SQUARED;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
-      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
+      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT ) * mix( 1.0, HOOF_MATTE, onHoof );\n\treflectedLight.directSpecular *= creaseOcclusion * mix( 1.0, HOOF_GLOSS, onHoof );\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
     // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
@@ -453,6 +481,9 @@ const WAVE_POSE = {
   rate: 2.6,
 } as const;
 
+/** A straight-armed wave (the mittened panda) raises its whole arm this high (radians), as one limb. */
+const STRAIGHT_LIFT = 0.9;
+
 /**
  * A waving arm, from its rest pose: the turn that raises its upper arm, and its elbow (the forearm's
  * hinge and bend, in the upper arm's frame). Raised, the forearm bends the other way from how it
@@ -472,11 +503,18 @@ function waveArm(model: PigModel, i: number) {
     const z = a.clone().cross(b).normalize();
     return new THREE.Matrix4().makeBasis(a, z.clone().cross(a), z);
   };
+  // A straight wave raises the whole arm (shoulder to wrist) higher, its curl turned in toward the
+  // head; the folding wave raises the upper arm and its curl faces down, to be folded over.
+  const straight = model.straightWave === true;
+  const lift = straight ? STRAIGHT_LIFT : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
-    side * Math.cos(WAVE_POSE.lift),
-    Math.sin(WAVE_POSE.lift),
+    side * Math.cos(lift),
+    Math.sin(lift),
     WAVE_POSE.forward,
   ).normalize();
+  const chord = new THREE.Vector3(...model.hands[i]!.wrist)
+    .sub(at(i === 0 ? "armL" : "armR"))
+    .normalize();
   return {
     side,
     upper,
@@ -484,7 +522,9 @@ function waveArm(model: PigModel, i: number) {
     bend: upper.angleTo(forearm),
     unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
     raised: new THREE.Quaternion().setFromRotationMatrix(
-      basis(lifted, new THREE.Vector3(0, 0, -side)).multiply(basis(upper, hinge).transpose()),
+      basis(lifted, new THREE.Vector3(0, 0, straight ? side : -side)).multiply(
+        basis(straight ? chord : upper, hinge).transpose(),
+      ),
     ),
   };
 }
@@ -713,6 +753,11 @@ export function mountPigScene(
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
+      if (model.straightWave) {
+        // The whole arm rises as one, keeping its rest bend; only the wag bends the elbow a little.
+        pet.forearms[i]!.quaternion.setFromAxisAngle(waveArm.hinge, wag * WAVE_POSE.wag);
+        return;
+      }
       hinge.copy(waveArm.hinge).applyAxisAngle(waveArm.upper, -side * Math.PI * Math.min(up, 1));
       pet.forearms[i]!.quaternion.setFromAxisAngle(
         hinge,
