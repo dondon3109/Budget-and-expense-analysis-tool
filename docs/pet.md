@@ -251,7 +251,13 @@ the figure, or the tombstone.
   under the head (a white notch at the inward end of the wave). The hoof caps stay out of it:
   wherever a cap is drawn as hoof it follows its forearm alone, or a share of the body lagging
   behind it nicks pink skin into its rim as the arm rises. So the arm lifts away without
-  dragging the body's skin, tearing streaks under it, or folding the neck. The Baby's arms lie on
+  dragging the body's skin, tearing streaks under it, or folding the neck. The skin still stretches
+  across the armpit as the arm rises, and skinning turns each vertex's normal by its own blend of
+  bones, which lit that band in fine light and dark streaks. So while an arm is raised, the band the
+  arm holds only partly is relit every frame (`pet3d/foldNormals.ts`): each vertex's normal is
+  turned by how its faces actually turned on the posed mesh against how the blend turned it,
+  smoothed over its neighbors and faded in from the body's side to the arm's, so the stretched
+  skin shades as one smooth surface. An arm at rest keeps its normals exactly. The Baby's arms lie on
   its belly, so they never wave, and it keeps the wrapped
   shine. Its head is the Baby's at 92%
   (the head, ears, snout, and face are modeled once in head space and scaled together, so the eyes

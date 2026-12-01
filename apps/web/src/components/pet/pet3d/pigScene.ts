@@ -2,6 +2,7 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { foldNormals } from "./foldNormals";
 import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -308,7 +309,12 @@ function buildPig(model: PigModel, o: Palette) {
   skin.updateMatrixWorld(true);
   skin.bind(new THREE.Skeleton(bones));
   root.add(skin);
-  const bone = (name: string) => bones[model.bones.findIndex((b) => b.name === name)]!;
+  const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
+  const bone = (name: string) => bones[boneAt(name)]!;
+  const armpits = foldNormals(skin, [
+    [boneAt("armL"), boneAt("foreL")],
+    [boneAt("armR"), boneAt("foreR")],
+  ]);
 
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
@@ -324,6 +330,7 @@ function buildPig(model: PigModel, o: Palette) {
     arms: [bone("armL"), bone("armR")],
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
+    armpits,
     eyes,
     smile,
     open,
@@ -694,6 +701,8 @@ export function mountPigScene(
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     pose(clock.getElapsedTime());
+    scene.updateMatrixWorld();
+    pet.armpits.update();
     renderer.render(scene, camera);
   });
   return {
