@@ -651,7 +651,9 @@ export function mountPigScene(
         scene.environment,
       )
     : null;
-  const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
+  // The Legend waves only its free hand: the other keeps its staff upright in its fist, which a
+  // raised, turned fist could not hold along its grip.
+  const waveArms = model.waves ? [waveArm(model, 0), outfit ? undefined : waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
@@ -802,8 +804,8 @@ export function mountPigScene(
     const eyeOpen = blinking ? 0.12 : 1 - joy * 0.75;
     for (const eye of pet.eyes) eye.scale.y = eyeOpen;
 
-    // The staff rides the paw but stays upright with the body, so a wave lifts it like a banner
-    // instead of swinging it level across the face.
+    // The staff rides the paw but stays upright with the body, so the arm's idle sway and a hop
+    // never tip it.
     if (outfit) {
       pet.root.updateMatrixWorld(true);
       pet.body.getWorldQuaternion(bodyTurn);
