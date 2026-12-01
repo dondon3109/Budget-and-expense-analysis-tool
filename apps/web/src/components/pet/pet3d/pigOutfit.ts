@@ -112,7 +112,7 @@ function topHat(model: PigModel, environment: THREE.Texture | null) {
  * passes under the arms where they meet the body.
  */
 function sash(model: PigModel, environment: THREE.Texture | null) {
-  const left = model.shoulders[0]!;
+  const left = model.bones[6]!.at;
   const right = model.bones[9]!.at;
   const from = new THREE.Vector3(left[0] * 0.6, left[1] + 0.12, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);

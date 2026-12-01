@@ -383,7 +383,7 @@ const WAVE = 1.6;
  * the forearm with it by `wag`.
  */
 const WAVE_POSE = {
-  lift: 0.75,
+  lift: 0.45,
   forward: 0.4,
   sway: 0.2,
   wag: 0.2,
