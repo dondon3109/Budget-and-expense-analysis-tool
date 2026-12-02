@@ -126,29 +126,24 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
   // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
   const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
   const across = unit(cross(dir, front));
-  // A trotter paw's two toes: balls side by side across its end, a little forward, so it reads
-  // as a cloven hoof rather than a round mitten.
+  // A trotter paw's two toes: blunt wedges side by side down the paw, each tapering to its tip a
+  // little past the paw's round end, so it reads as a cloven hoof rather than a round mitten.
   const toes = S.toeR
     ? [-1, 1].map((k) => {
-        const r = S.pawR * S.toeR;
-        const c: Vec3 = [
-          wrist[0] + forearm[0] * S.pawR * 0.5 + across[0] * k * S.pawR * 0.42 + front[0] * 0.03,
-          wrist[1] + forearm[1] * S.pawR * 0.5 + across[1] * k * S.pawR * 0.42 + front[1] * 0.03,
-          wrist[2] + forearm[2] * S.pawR * 0.5 + across[2] * k * S.pawR * 0.42 + front[2] * 0.03,
+        const at = (along: number): Vec3 => [
+          wrist[0] + forearm[0] * S.pawR * along + across[0] * k * S.pawR * 0.3 + front[0] * 0.02,
+          wrist[1] + forearm[1] * S.pawR * along + across[1] * k * S.pawR * 0.3 + front[1] * 0.02,
+          wrist[2] + forearm[2] * S.pawR * along + across[2] * k * S.pawR * 0.3 + front[2] * 0.02,
         ];
-        return (x: number, y: number, z: number) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r;
+        return roundCone(at(0.15), at(0.95), S.pawR * S.toeR, S.pawR * S.toeR * 0.8);
       })
     : [];
-  // A trotter paw's split: a thin slab through the forearm's line and the paw's front, from
-  // `cleftFrom` past the wrist on and only on the front half, so the back of the paw stays whole.
+  // A trotter paw's split: a slab through the forearm's line and the paw's front, from
+  // `cleftFrom` past the wrist on, right through the paw, so the two toes part in a clear V.
   const cleft = S.cleft
     ? (x: number, y: number, z: number) => {
         const p = sub([x, y, z], wrist);
-        return Math.max(
-          Math.abs(dot(p, across)) - S.cleft,
-          S.cleftFrom - dot(p, forearm),
-          -0.02 - dot(p, front),
-        );
+        return Math.max(Math.abs(dot(p, across)) - S.cleft, S.cleftFrom - dot(p, forearm));
       }
     : null;
   const ballR = armR * S.ballR;

@@ -138,8 +138,8 @@ const BABY = {
   pawLen: 0.3,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
-  // A mitten paw's trotter: two round toes side by side at its end, each `toeR` of the paw's
-  // radius, split down the front `cleft` half wide from `cleftFrom` past the wrist (0: a smooth paw).
+  // A mitten paw's trotter: two blunt toes side by side down its end, each `toeR` of the paw's
+  // radius at its root, parted `cleft` half wide from `cleftFrom` past the wrist (0: a smooth paw).
   toeR: 0,
   cleft: 0,
   cleftFrom: 0,
@@ -231,9 +231,9 @@ const JUVENILE: PigShape = {
   // `hoofStart`, like the feet, and split into two toes down its front.
   hoofLen: 0,
   hoofStart: 0.05,
-  toeR: 0.6,
-  cleft: 0.012,
-  cleftFrom: 0.1,
+  toeR: 0.55,
+  cleft: 0.022,
+  cleftFrom: 0.04,
   armRest: 0.95,
   restOut: 0.9,
   restFrom: 0,
