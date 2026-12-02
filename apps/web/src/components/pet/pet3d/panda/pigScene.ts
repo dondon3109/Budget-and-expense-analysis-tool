@@ -53,6 +53,8 @@ interface Palette {
   /** The eyes' iris color and size (1 is the pig's). */
   iris: string;
   eyeSize: number;
+  /** The color of a happy, shut eye's arch: dark on the pig, light on the panda's black patch. */
+  lid: string;
 }
 
 /** The 3D species. */
@@ -109,6 +111,7 @@ export function pigPalette(body: string): Palette {
     scatter: [0.08, 0.56],
     iris: "#4B2418",
     eyeSize: 1,
+    lid: "#3A1A14",
   };
 }
 
@@ -135,6 +138,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
     iris: "#3A1D14",
     eyeSize: 0.85,
+    lid: body,
   };
 }
 
@@ -287,8 +291,9 @@ function facing(object: THREE.Object3D, normal: readonly [number, number, number
 
 /**
  * An eye: a glossy dark-brown bead with a lighter brown rim, set into the face along its surface
- * normal, with one bright highlight to the upper right, sized with the head. Its group scales on y
- * to blink.
+ * normal, with one bright highlight to the upper right, sized with the head. The bead scales on y to
+ * blink. Shut tight with joy it gives way to an arch of the `lid` color, so a happy squint reads as
+ * ^ ^ rather than as a sleepy, flattened bead.
  */
 function eye(
   side: number,
@@ -298,6 +303,8 @@ function eye(
   o: Palette,
 ) {
   const { face } = model;
+  const size = face.scale * o.eyeSize;
+  const lid = o.lid;
   const { point, normal } = model.onSurface(side * face.eye.x, face.eye.y);
   const group = new THREE.Group();
   group.position.set(point[0], point[1], point[2]).sub(headAt);
@@ -322,11 +329,25 @@ function eye(
   spark.scale.set(0.05, 0.054, 0.02);
   spark.position.set(0.06, 0.068, 0.075);
   const bead = new THREE.Group();
-  bead.scale.setScalar(face.scale * o.eyeSize);
+  bead.scale.setScalar(size);
   bead.add(iris, pupil, spark);
-  group.add(bead);
+  // The arch hugs the front of the bead, highest in the middle.
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= 8; i += 1) {
+    const x = -0.19 + (0.38 * i) / 8;
+    const u = x / 0.19;
+    const z = 0.075 * Math.sqrt(Math.max(0, 1 - (x / 0.21) ** 2)) + 0.012;
+    points.push(new THREE.Vector3(x, 0.06 * (1 - u * u) - 0.02, z));
+  }
+  const arch = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 32, 0.034, 8, false),
+    new THREE.MeshStandardMaterial({ color: lid, roughness: 0.5 }),
+  );
+  arch.scale.setScalar(size);
+  arch.visible = false;
+  group.add(bead, arch);
   head.add(group);
-  return group;
+  return { bead, spark, arch, size };
 }
 
 /** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
@@ -356,12 +377,12 @@ function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
     new THREE.SphereGeometry(1, 32, 16),
     new THREE.MeshStandardMaterial({ color: "#5a1f2b", roughness: 0.7 }),
   );
-  throat.scale.set(0.09, 0.07, 0.04);
+  throat.scale.set(0.15, 0.075, 0.04);
   const tongue = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 12),
     new THREE.MeshStandardMaterial({ color: "#f07c90", roughness: 0.6 }),
   );
-  tongue.scale.set(0.06, 0.035, 0.03);
+  tongue.scale.set(0.1, 0.035, 0.03);
   tongue.position.set(0, -0.03, 0.02);
   const inside = new THREE.Group();
   inside.scale.setScalar(scale);
@@ -548,15 +569,15 @@ function waveArm(model: PigModel, i: number) {
 /**
  * How far a waving arm is lifted (0 at rest, about 1 up), `waving` seconds into the wave: it
  * springs up like a soft limb with some weight (a damped spring's response to a step, which starts
- * still, overshoots by under a tenth, and settles), and eases back down over the wave's last
- * `fall` seconds.
+ * still, overshoots by under a tenth, and settles), and eases back down over the last `fall` seconds
+ * of a wave `length` seconds long.
  */
-function lifted(waving: number, fall: number) {
+function lifted(waving: number, fall: number, length: number) {
   const decay = 6.5;
   const ring = 9;
   const spring = Math.exp(-decay * waving);
   const rise = 1 - spring * (Math.cos(ring * waving) + (decay / ring) * Math.sin(ring * waving));
-  return rise * (1 - THREE.MathUtils.smoothstep(waving, WAVE - fall, WAVE));
+  return rise * (1 - THREE.MathUtils.smoothstep(waving, length - fall, length));
 }
 
 /**
@@ -680,13 +701,20 @@ export function mountPigScene(
   const nodSpring = new Spring(90, 9);
 
   const BREATH = 3.6;
-  const BLINK = 3.4;
   let reaction: { kind: PetReaction; start: number } | null = null;
   let waveStart = -Infinity;
+  // How long the current wave lasts (a tap mid-wave extends it), and how high the arms were when
+  // a tap restarted a wave that was already coming down, so it rises again from there.
+  let waveLength = WAVE;
+  let upFrom = 0;
+  let lastUp = 0;
+  // How high the pet was when a tap restarted its hop, so it hops on from there, not the floor.
+  let liftFrom = 0;
   let lastLift = 0;
   let lastTime = 0;
   // Idle moments, each scheduled a few seconds apart so the pet never loops like a machine.
   let twitchAt = 1.5;
+  let blinkAt = 2;
   let flickAt = 3;
 
   function pose(t: number) {
@@ -705,6 +733,7 @@ export function mountPigScene(
       if (p >= 1) reaction = null;
       else {
         lift = -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view;
+        lift += liftFrom * (1 - THREE.MathUtils.smoothstep(p, 0, 0.35));
         tilt = (keyed(motion.at, motion.tilt, p) * Math.PI) / 180;
         squash = keyed(motion.at, motion.squash, p);
         if (reaction.kind === "happy" || reaction.kind === "combo") joy = Math.sin(Math.PI * p);
@@ -755,13 +784,19 @@ export function mountPigScene(
     const waving = t - waveStart;
     let up = 0;
     let wag = 0;
-    if (waving < WAVE) {
+    let cheer = 0;
+    if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
-      up = lifted(waving, 0.5);
+      up = Math.max(lifted(waving, 0.5, waveLength), upFrom * (1 - smoothstep(waving, 0, 0.3)));
       const wagging =
-        smoothstep(waving, 0.3, 0.55) * (1 - smoothstep(waving, WAVE - 0.6, WAVE - 0.35));
+        smoothstep(waving, 0.3, 0.55) *
+        (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
+      // The pet keeps smiling while it waves, not only for the hop.
+      cheer =
+        smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
     }
+    lastUp = up;
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
@@ -805,7 +840,7 @@ export function mountPigScene(
     pet.snout.rotation.z = twitching * 0.05;
 
     // The mouth opens into a happy smile with the joy curve.
-    const openness = Math.max(joy, 0);
+    const openness = Math.max(joy, cheer * 0.8, 0);
     pet.open.scale.set(openness, openness, openness || 0.001);
     pet.smile.scale.setScalar(1 - openness * 0.9);
 
@@ -814,10 +849,19 @@ export function mountPigScene(
     shadow.scale.set(s, s, s);
     shadow.material.opacity = 0.5 + 0.5 * s;
 
-    // Eyes squint shut with joy; otherwise a quick blink every few seconds.
-    const blinking = t % BLINK > BLINK - 0.14;
-    const eyeOpen = blinking ? 0.12 : 1 - joy * 0.75;
-    for (const eye of pet.eyes) eye.scale.y = eyeOpen;
+    // Eyes blink every few seconds, eased shut and open again, and never on a beat. Joy squints them
+    // shut into happy arches; the highlight goes with the open eye.
+    if (t > blinkAt + 0.16) blinkAt = t + 2.5 + Math.random() * 3.5;
+    const blink = t > blinkAt ? Math.sin(Math.PI * Math.min((t - blinkAt) / 0.16, 1)) : 0;
+    const squint = joy;
+    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
+    const arched = THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
+    for (const eye of pet.eyes) {
+      eye.bead.scale.y = eye.size * eyeOpen;
+      eye.spark.visible = eyeOpen > 0.45;
+      eye.arch.visible = arched > 0;
+      eye.arch.scale.y = eye.size * arched;
+    }
 
     // The staff rides the paw but stays upright with the body, so a hop never tips it.
     if (outfit) {
@@ -857,8 +901,19 @@ export function mountPigScene(
   });
   return {
     react(kind) {
-      reaction = { kind, start: clock.getElapsedTime() };
-      if (model.waves && (kind === "happy" || kind === "combo")) waveStart = reaction.start;
+      const now = clock.getElapsedTime();
+      liftFrom = reaction ? lastLift : 0;
+      reaction = { kind, start: now };
+      if (!model.waves || (kind !== "happy" && kind !== "combo")) return;
+      // A tap while the arms are up keeps them waving; one while they come down raises them again
+      // from where they are, so neither snaps them back to rest.
+      const waving = now - waveStart;
+      if (waving < waveLength - 0.5) waveLength = waving + WAVE - 0.3;
+      else {
+        upFrom = waving < waveLength ? lastUp : 0;
+        waveStart = now;
+        waveLength = WAVE;
+      }
     },
     dispose,
   };
