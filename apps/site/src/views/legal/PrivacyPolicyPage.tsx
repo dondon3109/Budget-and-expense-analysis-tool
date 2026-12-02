@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="October 19, 2026"
+      lastUpdated="December 2, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -321,6 +321,24 @@ export function PrivacyPolicyPage() {
           credentials confidential, use a unique password, protect the devices you use to access
           Zoption, and promptly report suspected unauthorized access to
           <a href="mailto:support@zoption.site">support@zoption.site</a>.
+        </p>
+        <p>
+          <strong>Shared budget links sent to analytics (fixed).</strong> A shared budget link, the
+          read-only snapshot link made with Share envelopes, carries the shared snapshot in the link
+          address itself: the share title, month, and currency, each selected envelope&apos;s name,
+          color, limit, and spent and remaining amounts, and the owner name, notes, and expiry date
+          if they were added. From October 17, 2026 until [RELEASE DATE], when someone opened a
+          shared budget link in the Zoption web app in a browser where Analytics was allowed, the
+          full link address was included in analytics events sent to PostHog: page performance
+          measurements and, if the page hit an error, an error report. If that person was signed in
+          to Zoption, those events were linked to their own user ID and email address, as described
+          in section 2. Nothing else from the owner&apos;s workspace was sent: no transactions,
+          financial accounts, or envelopes left out of the link. Opening a link with Analytics off
+          sent nothing. Zoption now replaces everything after /shared/budget/ in the address with
+          &quot;[redacted]&quot; before any analytics event leaves the browser. A shared budget link
+          cannot be revoked, because its contents travel in the link itself; it stops opening after
+          the expiry chosen when it was made. To have PostHog events that contain a shared budget
+          link deleted, contact <a href="mailto:support@zoption.site">support@zoption.site</a>.
         </p>
       </section>
 
