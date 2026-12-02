@@ -34,8 +34,9 @@ interface Palette {
    */
   hoofSheen: number;
   /**
-   * How much of the key light's shine the hoof color keeps (1 all of it). On black fur the shine is
-   * all the light there is, so a limb turned to the key light washed out to pale grey.
+   * How much of the shine the hoof color keeps, from the key light and the room's reflections alike
+   * (1 all of it). On black fur the shine is all the light there is, so a limb turned to the key
+   * light washed out to pale grey, and the reflections streaked it like patent leather.
    */
   hoofGloss: number;
   /**
@@ -231,7 +232,7 @@ function softSkin(o: Palette, waves: boolean) {
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
-      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT ) * mix( 1.0, HOOF_MATTE, onHoof );\n\treflectedLight.directSpecular *= creaseOcclusion * mix( 1.0, HOOF_GLOSS, onHoof );\n\ttotalEmissiveRadiance *= creaseOcclusion;",
+      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion * mix( 1.0, HOOF_GLOSS, onHoof );\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT ) * mix( 1.0, HOOF_MATTE, onHoof );\n\treflectedLight.directSpecular *= creaseOcclusion * mix( 1.0, HOOF_GLOSS, onHoof );\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
     // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
