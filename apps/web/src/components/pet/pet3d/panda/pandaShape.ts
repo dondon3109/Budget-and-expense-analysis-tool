@@ -844,6 +844,7 @@ function buildModel(S: PandaShape): PandaModel {
       : null,
     claws: claws(),
     straightWave: S.mitten > 0,
+    straightPose: { lift: S.waveLift, curl: S.waveCurl },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
     torso: trunk,

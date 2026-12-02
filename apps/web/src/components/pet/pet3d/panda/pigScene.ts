@@ -514,13 +514,6 @@ export const WAVE_POSE = {
 } as const;
 
 /**
- * A straight-armed wave (the mittened panda) raises its whole arm this high above level (radians),
- * as one limb. Kept low: swayed in from much steeper, the skin at the shoulder lags behind the arm
- * and the arm reads as bent at the elbow.
- */
-export const STRAIGHT = { lift: 0.55 };
-
-/**
  * A waving arm, from its rest pose: the turn that raises its upper arm, and its elbow (the forearm's
  * hinge and bend, in the upper arm's frame). Raised, the forearm bends the other way from how it
  * hangs, about the same hinge turned to face the viewer, so the hoof faces the viewer too.
@@ -542,21 +535,30 @@ function waveArm(model: PigModel, i: number) {
   // A straight wave raises the whole arm (shoulder to wrist) higher; the folding wave raises the
   // upper arm with its curl facing down, to be folded over.
   const straight = model.straightWave === true;
-  const lift = straight ? STRAIGHT.lift : WAVE_POSE.lift;
+  const pose = model.straightPose ?? { lift: 0.55, curl: 0 };
+  const lift = straight ? pose.lift : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
     side * Math.cos(lift),
     Math.sin(lift),
     WAVE_POSE.forward,
   ).normalize();
+  // A curled straight arm's forearm, in the arm's rest frame: its upper arm's line turned on up
+  // toward the head by `curl`, about the axis that tips the raised arm toward the vertical.
+  const tip = lifted
+    .clone()
+    .cross(new THREE.Vector3(0, 1, 0))
+    .normalize();
+  const rest = new THREE.Quaternion().setFromUnitVectors(upper, lifted).invert();
+  const curled = upper.clone().applyAxisAngle(tip.applyQuaternion(rest), pose.curl);
   return {
     side,
     upper,
     hinge,
     bend: upper.angleTo(forearm),
     unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
-    // A straight arm's forearm turns onto its upper arm's line as it rises, so it waves as one
-    // straight limb.
-    straighten: new THREE.Quaternion().setFromUnitVectors(forearm, upper),
+    // A straight arm's forearm turns onto its upper arm's line as it rises, curled on up by the
+    // pose's `curl`, so it waves as one soft limb.
+    straighten: new THREE.Quaternion().setFromUnitVectors(forearm, curled),
     // A straight arm swings the shortest way from its rest line up to the raised one, out to the
     // side, so on the way up and down it never turns toward the viewer.
     raised: straight

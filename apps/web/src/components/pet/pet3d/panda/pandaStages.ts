@@ -68,6 +68,10 @@ const BABY = {
   yokeRise: 0,
   // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
   melt: 3,
+  // A waving arm's pose (see `straightPose` in pigShape.ts): how high it rises above level and
+  // how far its forearm curls on up (radians). The Juvenile's short arm waves straight.
+  waveLift: 0.55,
+  waveCurl: 0,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
@@ -283,6 +287,9 @@ const ADULT: PandaShape = {
   neckSlope: [0.336, 2.8, 0.448],
   collarGap: 0.2,
   grown: true,
+  // Its long arm waves higher, the forearm curling on up, so it waves in a soft curve.
+  waveLift: 0.62,
+  waveCurl: 0.5,
 };
 
 /** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
