@@ -26,6 +26,11 @@ export interface SubscriptionOwner {
  * new subscription is matched to the checkout that sold it and inherits its family, or, for a
  * Google Play purchase, to the `owner` it was verified for; an update older than the stored one
  * is ignored. A stored subscription never moves to another owner.
+ *
+ * A revocation (refund, reversal, dispute) applies whatever its timestamp and marks the row
+ * `revoked_at`. Nothing is written over a revoked row afterwards: the provider may still report
+ * the subscription as active, and Dodo stamps every event with its arrival time, so ordering
+ * alone cannot keep a later or retried update from restoring access.
  */
 export async function applySubscriptionUpdate(
   env: Bindings,
@@ -59,7 +64,8 @@ export async function applySubscriptionUpdate(
     `SELECT tenant_id AS tenantId, provider_customer_id AS providerCustomerId,
             family_tenant_id AS familyTenantId,
             last_provider_occurred_at AS lastProviderOccurredAt,
-            last_provider_event_id AS lastProviderEventId
+            last_provider_event_id AS lastProviderEventId,
+            revoked_at AS revokedAt
      FROM billing_subscriptions
      WHERE provider = ? AND provider_subscription_id = ?`,
   )
@@ -70,6 +76,7 @@ export async function applySubscriptionUpdate(
       familyTenantId: string | null;
       lastProviderOccurredAt: string;
       lastProviderEventId: string;
+      revokedAt: string | null;
     }>();
   if (
     owner &&
@@ -94,8 +101,10 @@ export async function applySubscriptionUpdate(
   ) {
     throw new HttpError(409, "invalid_webhook_ownership", "Invalid billing ownership.");
   }
+  if (existingSubscription?.revokedAt) return "duplicate_or_stale";
   if (
     existingSubscription &&
+    !update.revocation &&
     (update.occurredAt < existingSubscription.lastProviderOccurredAt ||
       (update.occurredAt === existingSubscription.lastProviderOccurredAt &&
         update.providerUpdateId <= existingSubscription.lastProviderEventId))
@@ -187,8 +196,8 @@ export async function applySubscriptionUpdate(
          (provider, provider_subscription_id, tenant_id, provider_customer_id,
           provider_product_id, provider_plan_id, provider_status, status, interval,
           current_period_ends_at, scheduled_change_at, cancel_at_period_end,
-          last_provider_occurred_at, last_provider_event_id, plan, family_tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          last_provider_occurred_at, last_provider_event_id, plan, family_tenant_id, revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(provider, provider_subscription_id) DO UPDATE SET
          provider_customer_id = COALESCE(excluded.provider_customer_id, billing_subscriptions.provider_customer_id),
          provider_product_id = COALESCE(excluded.provider_product_id, billing_subscriptions.provider_product_id),
@@ -206,14 +215,25 @@ export async function applySubscriptionUpdate(
          END,
          scheduled_change_at = excluded.scheduled_change_at,
          cancel_at_period_end = excluded.cancel_at_period_end,
-         last_provider_occurred_at = excluded.last_provider_occurred_at,
-         last_provider_event_id = excluded.last_provider_event_id,
+         last_provider_occurred_at = MAX(
+           excluded.last_provider_occurred_at, billing_subscriptions.last_provider_occurred_at
+         ),
+         last_provider_event_id = CASE
+           WHEN excluded.last_provider_occurred_at >= billing_subscriptions.last_provider_occurred_at
+           THEN excluded.last_provider_event_id
+           ELSE billing_subscriptions.last_provider_event_id
+         END,
+         revoked_at = excluded.revoked_at,
          updated_at = datetime('now')
-       WHERE excluded.last_provider_occurred_at > billing_subscriptions.last_provider_occurred_at
-          OR (
-            excluded.last_provider_occurred_at = billing_subscriptions.last_provider_occurred_at
-            AND excluded.last_provider_event_id > billing_subscriptions.last_provider_event_id
-          )`,
+       WHERE billing_subscriptions.revoked_at IS NULL
+         AND (
+           excluded.revoked_at IS NOT NULL
+           OR excluded.last_provider_occurred_at > billing_subscriptions.last_provider_occurred_at
+           OR (
+             excluded.last_provider_occurred_at = billing_subscriptions.last_provider_occurred_at
+             AND excluded.last_provider_event_id > billing_subscriptions.last_provider_event_id
+           )
+         )`,
     ).bind(
       update.provider,
       update.providerSubscriptionId,
@@ -231,6 +251,7 @@ export async function applySubscriptionUpdate(
       update.providerUpdateId,
       plan,
       familyTenantId,
+      update.revocation ? update.occurredAt : null,
     ),
   );
   if (reference && update.checkoutReference) {

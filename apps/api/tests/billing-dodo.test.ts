@@ -321,6 +321,95 @@ describe("Dodo Payments subscriptions", () => {
     expect(summary).toMatchObject({ plan: "free", status: "canceled", canCheckout: true });
   });
 
+  it("keeps a refunded subscription revoked when Dodo still reports it active", async () => {
+    const { env, database } = environment();
+    stubDodo();
+    await openDodoCheckout(env);
+    await reconcileBillingCheckout(billingRepository, env, TENANT_ID);
+
+    const refund = {
+      type: "refund.succeeded",
+      data: { payload_type: "Refund", payment_id: PAYMENT_ID, is_partial: false },
+    };
+    expect((await deliver(env, "msg_refund", refund)).status).toBe(200);
+
+    // Every later event is stamped with its arrival time and re-reads an active subscription.
+    for (const [id, type] of [
+      ["msg_active", "subscription.active"],
+      ["msg_updated", "subscription.updated"],
+      ["msg_renewed", "subscription.renewed"],
+    ] as const) {
+      const response = await deliver(env, id, {
+        type,
+        data: { payload_type: "Subscription", subscription_id: SUBSCRIPTION_ID },
+      });
+      expect(response.status).toBe(200);
+    }
+    // A second refund or dispute for the same subscription leaves the first marker in place.
+    const { revokedAt } = database
+      .prepare("SELECT revoked_at AS revokedAt FROM billing_subscriptions")
+      .get() as { revokedAt: string | null };
+    expect(revokedAt).not.toBeNull();
+    expect((await deliver(env, "msg_dispute", { ...refund, type: "dispute.opened" })).status).toBe(
+      200,
+    );
+
+    expect(database.prepare("SELECT * FROM billing_subscriptions").get()).toMatchObject({
+      status: "canceled",
+      provider_status: "refunded",
+      cancel_at_period_end: 0,
+      revoked_at: revokedAt,
+    });
+    expect(await billingRepository.getSummary(env, TENANT_ID)).toMatchObject({
+      plan: "free",
+      status: "canceled",
+      canCheckout: true,
+    });
+  });
+
+  it("grants a new subscription bought after a refund", async () => {
+    const { env } = environment();
+    stubDodo();
+    await openDodoCheckout(env);
+    await reconcileBillingCheckout(billingRepository, env, TENANT_ID);
+    await deliver(env, "msg_refund", {
+      type: "refund.succeeded",
+      data: { payload_type: "Refund", payment_id: PAYMENT_ID, is_partial: false },
+    });
+
+    const next = await billingRepository.createCheckoutReference(env, TENANT_ID, {
+      plan: "pro",
+      interval: "month",
+      provider: "dodo",
+      familyTenantId: null,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          subscription_id: "sub_second",
+          status: "active",
+          product_id: PRODUCT_ID,
+          customer: { customer_id: "cus_1" },
+          metadata: { checkout_reference: next.reference },
+          next_billing_date: "2099-01-01T00:00:00Z",
+          cancel_at_next_billing_date: false,
+        }),
+      ),
+    );
+    const response = await deliver(env, "msg_second", {
+      type: "subscription.active",
+      data: { payload_type: "Subscription", subscription_id: "sub_second" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await billingRepository.getSummary(env, TENANT_ID)).toMatchObject({
+      plan: "zoption_pro",
+      entitlementSource: "dodo",
+      status: "active",
+    });
+  });
+
   it("closes an abandoned session but still honors a payment that arrives later", async () => {
     const { env, checkoutRow } = environment();
     stubDodo({ paymentId: null });
