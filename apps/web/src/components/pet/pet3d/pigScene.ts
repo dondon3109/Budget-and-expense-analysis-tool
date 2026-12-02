@@ -458,6 +458,8 @@ export function mountPigScene(
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
   const snoutY = model.bones[5]!.at[1] - headY;
+  // Where the arms' shoulder pivots rest; the breath carries them with the body.
+  const armAt = [6, 7].map((i) => new THREE.Vector3(...model.bones[i]!.at));
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -589,6 +591,9 @@ export function mountPigScene(
     const sy = 1 + squash;
     pet.root.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
     pet.body.scale.set(1 + breath * 0.012, 1 + breath * 0.02, 1 + breath * 0.012);
+    // The shoulders ride the breath with the body: held still while it swells, they would sink
+    // into it and pop back out with every breath.
+    pet.arms.forEach((arm, i) => arm.position.copy(armAt[i]!).multiply(pet.body.scale));
 
     // The head rides a touch behind the breath, wanders slowly, and nods as the body moves.
     const nod = nodSpring.step(-rise * 0.05, dt);
