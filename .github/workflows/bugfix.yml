@@ -71,6 +71,18 @@ jobs:
         with:
           node-version: 24
 
+      # The agent edits this checkout, so the scrubber that judges its draft, the redaction rules it
+      # imports, and git's own configuration are copied out before it runs, to a directory outside
+      # the checkout that its file tools cannot write.
+      - name: Keep the scrubber out of the agent's reach
+        run: |
+          set -euo pipefail
+          trusted="${RUNNER_TEMP}/trusted"
+          mkdir -p "${trusted}/scripts" "${trusted}/packages/shared/src"
+          cp scripts/bugfix-scrub.mjs "${trusted}/scripts/"
+          cp packages/shared/src/redaction.ts "${trusted}/packages/shared/src/"
+          cp .git/config "${trusted}/git-config"
+
       - name: Fetch the scrubbed report
         env:
           OPS_API_BASE_URL: ${{ vars.OPS_API_BASE_URL || 'https://api.zoption.site' }}
@@ -135,6 +147,11 @@ jobs:
           BUG_REPORT_ID: ${{ needs.claim.outputs.id }}
         run: |
           set -euo pipefail
+          # A filter or fsmonitor command written into .git/config would run on the git add below.
+          if ! cmp --silent "${RUNNER_TEMP}/trusted/git-config" .git/config; then
+            echo "::error::The agent changed .git/config"
+            exit 1
+          fi
           if [ ! -f .bugfix-pr-body.md ]; then
             echo "::error::The agent did not write .bugfix-pr-body.md"
             exit 1
@@ -162,7 +179,7 @@ jobs:
       # passed. The open-pr job therefore never applies a patch this check rejected.
       - name: Check the draft for leaked identifiers
         # meta.json carries the report title, which reaches the pull request title unchecked.
-        run: node scripts/bugfix-scrub.mjs bugfix-artifact/fix.patch bugfix-artifact/pr-body.md bugfix-artifact/meta.json
+        run: node "${RUNNER_TEMP}/trusted/scripts/bugfix-scrub.mjs" bugfix-artifact/fix.patch bugfix-artifact/pr-body.md bugfix-artifact/meta.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
