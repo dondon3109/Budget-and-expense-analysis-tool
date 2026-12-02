@@ -229,7 +229,9 @@ function buildModel(S: PandaShape): PandaModel {
     const shoulder = mirror(side, [S.shoulderX, S.shoulderY, S.shoulderZ]);
     const elbow = mirror(side, [S.elbowX, S.elbowY, S.elbowZ]);
     const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
-    const steps = 12;
+    // A mittened arm is a piece of its own seen end on as it rises, so it takes finer steps: at 12
+    // the turn between neighboring segments showed as rings of light down the raised arm.
+    const steps = S.mitten ? 24 : 12;
     // Thick at the shoulder, tapering evenly to the hand, like a drumstick; a mittened arm eases
     // from its full shoulder to its slim wrist, so it reads as one soft limb.
     const radius = (t: number) =>
