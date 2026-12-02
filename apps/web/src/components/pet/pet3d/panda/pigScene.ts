@@ -675,7 +675,7 @@ export function mountPigScene(
   const palette = !panda
     ? pigPalette(body)
     : panda.teeth
-      ? { ...pandaPalette(body, patch), hoofSheen: 0.38, hoofMatte: 0.38, hoofGloss: 0.1 }
+      ? { ...pandaPalette(body, patch), hoofSheen: 0.2, hoofMatte: 0.38, hoofGloss: 0.03 }
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
   scene.add(pet.root);

@@ -142,6 +142,10 @@ const BABY = {
   // `yoke` thick (0 for none), so its outline runs from the head out over the shoulders in one
   // curve instead of dipping between them.
   yoke: 0,
+  // A grown panda's neck slope (see `trunk` in pandaShape.ts): a cone from (x, y) under the head,
+  // `r` thick, to each shoulder (r 0: none). The black stops `collarGap` below the head (0: at it).
+  neckSlope: [0, 0, 0] as readonly [number, number, number],
+  collarGap: 0,
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
 };
@@ -272,6 +276,8 @@ const ADULT: PandaShape = {
   shoulderMelt: 0.46,
   neckBlend: 0.38,
   yoke: 0,
+  neckSlope: [0.3, 2.5, 0.4],
+  collarGap: 0.2,
   grown: true,
 };
 

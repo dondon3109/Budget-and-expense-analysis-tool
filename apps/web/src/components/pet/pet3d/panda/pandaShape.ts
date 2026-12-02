@@ -540,11 +540,22 @@ function buildModel(S: PandaShape): PandaModel {
    * shoulder is the arm's own top ball, so the arm turns in it like a ball joint in its socket:
    * the two surfaces lie on each other and the arm always leaves the shoulder smoothly.
    */
+  // A grown panda's neck runs down into each shoulder in one sloping line, like a real panda's:
+  // a cone from under the head to the shoulder's ball fills the step where the trunk's round top
+  // would otherwise run out flat under the chin to a corner at the arm.
+  const [slopeX, slopeY, slopeR] = S.neckSlope;
+  const neckSlopes = slopeR
+    ? arms.map(({ pivot, ballR }) =>
+        roundCone([Math.sign(pivot[0]) * slopeX, slopeY, pivot[2] * 0.5], pivot, slopeR, ballR),
+      )
+    : [];
+
   function trunk(x: number, y: number, z: number) {
     const t = torso(x, y, z);
     if (!S.mitten) return t;
     let s = Infinity;
     for (const arm of arms) s = Math.min(s, arm.ball(x, y, z));
+    for (const slope of neckSlopes) s = Math.min(s, slope(x, y, z));
     if (!S.yoke) return smin(t, s, S.shoulderMelt);
     const yoke = ellipsoid(
       x,
@@ -730,6 +741,13 @@ function buildModel(S: PandaShape): PandaModel {
         // the band narrows over the shoulders and its edge curves down into each arm, not a step.
         const back = edge + S.yokeRise * smooth(0.1, -0.7, z) * (1 - sideways * sideways);
         band = Math.max(band, onBody * smooth(-0.03, 0.03, y - back));
+      }
+      // A grown panda's black stops a little below its head on a line drawn from the head's own
+      // smooth surface, not where the mesh's vertices change from head to body, which zigzags. The
+      // white reaches further down under the chin than at the sides, so the line curves like fur.
+      if (S.collarGap) {
+        const gap = S.collarGap * (1.5 - sideways * sideways);
+        band *= smooth(gap * 0.3, gap, d[HEAD]!);
       }
       black = Math.max(black, band);
       // Each mittened arm's round shoulder is black all over, so the arm turning in it never
