@@ -609,8 +609,10 @@ export function mountPigScene(
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
+      // Only arms resting on the belly drift with the idle: a standing pet's arm turns about its
+      // shoulder ball, and any idle swing there pushes the shoulder forward out of the body.
       arm.rotation.set(
-        Math.sin(t * 0.9 + i * 2) * 0.03,
+        model.waves ? 0 : Math.sin(t * 0.9 + i * 2) * 0.03,
         0,
         side * (flap * 0.7 + Math.abs(paddle) * 0.6) * (1 - Math.min(up, 1)),
       );

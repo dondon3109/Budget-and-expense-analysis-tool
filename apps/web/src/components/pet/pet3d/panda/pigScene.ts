@@ -765,8 +765,10 @@ export function mountPigScene(
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
+      // Only arms resting on the belly drift with the idle: a standing pet's arm turns about its
+      // shoulder ball, and any idle swing there pushes the shoulder forward out of the body.
       arm.rotation.set(
-        Math.sin(t * 0.9 + i * 2) * 0.03,
+        model.waves ? 0 : Math.sin(t * 0.9 + i * 2) * 0.03,
         0,
         side * (flap * 0.7 + Math.abs(paddle) * 0.6) * (1 - Math.min(up, 1)),
       );
@@ -817,8 +819,7 @@ export function mountPigScene(
     const eyeOpen = blinking ? 0.12 : 1 - joy * 0.75;
     for (const eye of pet.eyes) eye.scale.y = eyeOpen;
 
-    // The staff rides the paw but stays upright with the body, so the arm's idle sway and a hop
-    // never tip it.
+    // The staff rides the paw but stays upright with the body, so a hop never tips it.
     if (outfit) {
       pet.root.updateMatrixWorld(true);
       pet.body.getWorldQuaternion(bodyTurn);
