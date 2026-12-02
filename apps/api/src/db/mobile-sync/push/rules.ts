@@ -3,6 +3,7 @@ import {
   mobileSyncAccountSnapshotSchema,
   mobileSyncGoalSnapshotSchema,
   mobileSyncRemittanceSnapshotSchema,
+  TRANSACTION_MAX_MINOR,
   type MobileSyncPushOperation,
   type MobileSyncPushResult,
 } from "@zoption/shared";
@@ -107,12 +108,35 @@ export async function remainingCustomCategorySlots(
   return allowance.limit === null ? null : Math.max(0, allowance.limit - allowance.used);
 }
 
+/**
+ * The push contract accepts any safe integer amount so that one over-cap entry an installed app
+ * queued is refused on its own; REST callers meet the same cap in the shared schemas.
+ */
+export function transactionAmountRejection(
+  operation: MobileSyncPushOperation,
+): MobileSyncPushResult | null {
+  if (operation.operationType === "delete") return null;
+  const amountMinor =
+    operation.entityType === "transaction"
+      ? operation.payload.amountMinor
+      : operation.entityType === "transfer"
+        ? operation.payload.transfer.amountMinor
+        : operation.entityType === "remittance"
+          ? (operation.operationType === "create" ? operation.payload.received : operation.payload)
+              ?.amountMinor
+          : undefined;
+  if (amountMinor === undefined || Math.abs(amountMinor) <= TRANSACTION_MAX_MINOR) return null;
+  return rejectedResult(operation, "invalid_operation", "The amount is too large.");
+}
+
 export async function businessRejection(
   env: Bindings,
   tenantId: string,
   operation: MobileSyncPushOperation,
   current: EntitySnapshot | null,
 ): Promise<MobileSyncPushResult | null> {
+  const overCap = transactionAmountRejection(operation);
+  if (overCap) return overCap;
   if (
     operation.entityType === "transaction" ||
     operation.entityType === "transfer" ||
