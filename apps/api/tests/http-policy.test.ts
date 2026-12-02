@@ -167,7 +167,10 @@ const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] 
   ["DELETE", "/api/app/profile/avatar", "tenant", tenantWrite],
   ["GET", "/api/app/transactions", "tenant", tenantRead],
   ["GET", "/api/app/dashboard", "tenant", tenantRead],
-  ["HEAD", "/api/app/transactions", "tenant", []],
+  ["HEAD", "/api/app/transactions", "tenant", tenantRead],
+  ["HEAD", "/api/app/dashboard", "tenant", tenantRead],
+  ["HEAD", "/api/app/exports/account-archive.json", "tenant", exportRead],
+  ["HEAD", "/api/app/assistant/threads", "tenant", assistantRead],
   ["OPTIONS", "/api/app/transactions", "tenant", []],
 ];
 
@@ -317,12 +320,14 @@ describe("app rate limit policy", () => {
     await send(app, "DELETE", "/api/app/account");
     await send(app, "GET", "/api/app/admin/seats");
     await send(app, "GET", "/api/app/transactions");
+    await send(app, "HEAD", "/api/app/exports/transactions.csv");
     await send(app, "OPTIONS", "/api/app/transactions");
 
     expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
       ["user-1", "user-account-deletion"],
       ["user-1", "platform-admin-seat-read"],
       ["tenant-1", "tenant-read"],
+      ["tenant-1", "tenant-export-read"],
     ]);
   });
 });
