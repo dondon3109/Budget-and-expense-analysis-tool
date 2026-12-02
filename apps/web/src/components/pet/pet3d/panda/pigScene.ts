@@ -655,8 +655,8 @@ export function mountPigScene(
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
   scene.add(pet.root);
-  // A grown panda's claws and teeth (pandaDetails.ts); the teeth follow the mouth open.
-  const moveTeeth = panda ? dressDetails(panda, { head: pet.head, bones: pet.bones }) : null;
+  // A grown panda's claws and teeth (pandaDetails.ts); the teeth ride the open mouth.
+  if (panda) dressDetails(panda, { open: pet.open, bones: pet.bones });
   const outfit = panda?.outfit
     ? dressPanda(
         panda,
@@ -805,7 +805,6 @@ export function mountPigScene(
     // The mouth opens into a happy smile with the joy curve.
     const openness = Math.max(joy, 0);
     pet.open.scale.set(openness, openness, openness || 0.001);
-    moveTeeth?.(openness);
     pet.smile.scale.setScalar(1 - openness * 0.9);
 
     // The shadow shrinks while the pet is up.

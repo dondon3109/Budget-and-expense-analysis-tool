@@ -3,8 +3,8 @@ import * as THREE from "three";
 import type { PandaModel } from "./pandaShape";
 
 // A grown panda's small details, as rigid meshes riding their bones like the Legend's outfit
-// (pandaOutfit.ts): ivory claws on its fingertips and feet, and two little front teeth under the
-// smile. They are small and crisp, which the clay mesh's grid could not draw.
+// (pandaOutfit.ts): ivory claws on its fingertips and feet, and two little front teeth in the
+// open mouth. They are small and crisp, which the clay mesh's grid could not draw.
 
 const IVORY = "#F1E8D6";
 
@@ -34,38 +34,47 @@ function claws(model: PandaModel, bones: readonly THREE.Object3D[]) {
 }
 
 /**
- * Two little rounded front teeth hanging from the middle of the smile, like a toy bear's. `open`
- * carries them up to the top of the happy open mouth (pigScene.ts's `mouth`) and out in front of
- * its dark inside, so they show at rest as a hint and fully when the mouth opens.
+ * Two little front incisors set in the top of the happy open mouth (pigScene.ts's `mouth`), like a
+ * toy bear's: each a flat tile, square at the gum and rounded at the tip, hanging just in front of
+ * the dark inside. They ride the open mouth, which shrinks to nothing when it shuts, so they never
+ * show on the closed smile and grow in with the mouth on a tap.
  */
-function teeth(model: PandaModel, head: THREE.Object3D, headAt: THREE.Vector3) {
-  const { scale, smile } = model.face;
-  const { point, normal } = model.onSurface(0, smile.y - 0.034 * scale);
-  const mount = new THREE.Group();
-  mount.position.set(...point).sub(headAt);
-  mount.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0, 0, 1),
-    new THREE.Vector3(...normal).normalize(),
-  );
-  const pair = new THREE.Group();
+function teeth(model: PandaModel, open: THREE.Object3D) {
   const material = new THREE.MeshPhysicalMaterial({
     color: "#FFFCF5",
     roughness: 0.3,
     clearcoat: 0.8,
     clearcoatRoughness: 0.15,
   });
-  const geometry = new THREE.SphereGeometry(1, 20, 14);
+  // A rounded tile 1 wide, 1.2 tall, and 0.5 thick, its top at y = 0 so it hangs from the gum.
+  const tile = new THREE.Shape();
+  tile.moveTo(-0.5, 0);
+  tile.lineTo(0.5, 0);
+  tile.lineTo(0.5, -0.7);
+  tile.quadraticCurveTo(0.5, -1.2, 0, -1.2);
+  tile.quadraticCurveTo(-0.5, -1.2, -0.5, -0.7);
+  tile.closePath();
+  const geometry = new THREE.ExtrudeGeometry(tile, {
+    depth: 0.3,
+    bevelEnabled: true,
+    bevelThickness: 0.1,
+    bevelSize: 0.08,
+    bevelSegments: 4,
+    curveSegments: 10,
+  });
+  geometry.translate(0, 0, -0.15);
+  // In the open mouth's own units (its throat is 0.09 by 0.07 by 0.04): hung from just inside the
+  // top edge, a hair apart, and just in front of the throat's surface there.
+  const pair = new THREE.Group();
+  pair.scale.setScalar(model.face.scale);
   for (const side of [-1, 1]) {
     const tooth = new THREE.Mesh(geometry, material);
-    tooth.scale.set(0.027 * scale, 0.034 * scale, 0.013 * scale);
-    tooth.position.set(side * 0.028 * scale, -0.028 * scale, 0);
+    tooth.scale.set(0.034, 0.034, 0.034);
+    tooth.position.set(side * 0.0185, 0.066, 0.03);
+    tooth.rotation.z = side * -0.05;
     pair.add(tooth);
   }
-  mount.add(pair);
-  head.add(mount);
-  return (openness: number) => {
-    pair.position.set(0, 0.1 * scale * openness, (0.004 + 0.03 * openness) * scale);
-  };
+  open.add(pair);
 }
 
 /**
@@ -91,18 +100,12 @@ function nose(model: PandaModel, snout: THREE.Object3D) {
   snout.add(bead);
 }
 
-/**
- * Adds a grown panda's claws, nose, and teeth to its rig. Returns how to move the teeth with the mouth's
- * openness (0 shut to 1 open).
- */
+/** Adds a grown panda's claws, nose, and teeth to its rig (the teeth inside its open mouth). */
 export function dressDetails(
   model: PandaModel,
-  rig: { head: THREE.Object3D; bones: readonly THREE.Object3D[] },
+  rig: { open: THREE.Object3D; bones: readonly THREE.Object3D[] },
 ) {
   claws(model, rig.bones);
   nose(model, rig.bones[5]!);
-  if (!model.teeth) return () => {};
-  const move = teeth(model, rig.head, new THREE.Vector3(...model.bones[2]!.at));
-  move(0);
-  return move;
+  if (model.teeth) teeth(model, rig.open);
 }
