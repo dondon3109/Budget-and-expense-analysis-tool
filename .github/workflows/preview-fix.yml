@@ -356,11 +356,18 @@ jobs:
       - name: Refuse a draft that changes the tests or the automation
         run: |
           set -euo pipefail
+          # A rename or copy reports only its destination path, so a protected file renamed out
+          # would pass the path check below; a symlink or mode change can point a harmless path at
+          # one; and a binary hunk cannot be read in review. None of these belongs in a draft.
+          if grep -nE '^(rename (from|to)|copy (from|to)|similarity index|old mode|new mode|new file mode 120000|GIT binary patch)' preview-fix-artifact/fix.patch; then
+            echo "::error::This draft renames, copies, links, changes a file mode, or adds a binary file"
+            exit 1
+          fi
           # Paths from the patch itself, as in bugfix.yml. On top of that list, e2e/ and the
           # Playwright configs are refused so the cheapest route to green, weakening the audit,
           # never reaches a pull request.
           changed="$(git apply --numstat -z preview-fix-artifact/fix.patch | tr '\000' '\n' | cut -f3 | sort -u)"
-          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/|e2e/)|^playwright(\.[a-z]+)?\.config\.ts$|(^|/)\.claude/|(^|/)(pnpm-lock\.yaml|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
+          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/|e2e/)|^playwright(\.[a-z]+)?\.config\.ts$|(^|/)\.claude/|(^|/)\.agents/|^(db|supabase|patches)/|^apps/[^/]+/wrangler[^/]*\.jsonc$|^packages/shared/src/redaction\.ts$|(^|/)(vitest|jest)\.config\.[cm]?[jt]s$|(^|/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|\.npmrc|eslint\.config\.mjs|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
           if [ -n "${blocked}" ]; then
             echo "::error::This draft changes files the automation may not change"
             printf '%s\n' "${blocked}"

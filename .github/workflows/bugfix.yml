@@ -262,15 +262,24 @@ jobs:
       - name: Refuse a draft that changes the automation itself
         run: |
           set -euo pipefail
-          # The paths come from the patch itself. Grepping the diff text misses a binary file,
-          # which has no --- or +++ line, and a pure rename, which has no hunk at all. -z keeps a
-          # path verbatim that git would otherwise quote.
+          # A rename or copy reports only its destination path, so a protected file renamed out
+          # would pass the path check below; a symlink or mode change can point a harmless path at
+          # one; and a binary hunk cannot be read in review. None of these belongs in a draft.
+          if grep -nE '^(rename (from|to)|copy (from|to)|similarity index|old mode|new mode|new file mode 120000|GIT binary patch)' bugfix-artifact/fix.patch; then
+            echo "::error::This draft renames, copies, links, changes a file mode, or adds a binary file"
+            exit 1
+          fi
+          # The paths come from the patch itself. Grepping the diff text misses a file with no hunk,
+          # such as an empty new file. -z keeps a path verbatim that git would otherwise quote.
           changed="$(git apply --numstat -z bugfix-artifact/fix.patch | tr '\000' '\n' | cut -f3 | sort -u)"
           # A -diff attribute in .gitattributes makes git treat a file as binary, which hides the
           # change from the human reading the pull request.
-          # .claude/, .mcp.json, and the CLAUDE.md and AGENTS.md instructions configure Claude Code,
-          # which PR Review runs on this checkout.
-          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/)|(^|/)\.claude/|(^|/)(pnpm-lock\.yaml|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
+          # .claude/, .agents/, .mcp.json, and the CLAUDE.md and AGENTS.md instructions configure
+          # Claude Code, which PR Review runs on this checkout. Package manifests, the lockfile,
+          # patches, and the test and lint configs decide what CI installs and runs. db/, supabase/,
+          # and the wrangler configs change deployed infrastructure, and redaction.ts is the
+          # scrubber's own rules.
+          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/)|(^|/)\.claude/|(^|/)\.agents/|^(db|supabase|patches)/|^apps/[^/]+/wrangler[^/]*\.jsonc$|^packages/shared/src/redaction\.ts$|(^|/)(vitest|jest)\.config\.[cm]?[jt]s$|(^|/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|\.npmrc|eslint\.config\.mjs|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
           if [ -n "${blocked}" ]; then
             echo "::error::This draft changes files the automation may not change"
             printf '%s\n' "${blocked}"
