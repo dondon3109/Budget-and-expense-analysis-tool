@@ -591,7 +591,10 @@ function buildModel(S: PigShape): PigModel {
     const [yx, up, yz, yr] = S.yoke;
     if (!yr)
       return (x, y, z) => Math.hypot(x - shoulder[0], y - shoulder[1], z - shoulder[2]) - cupR;
-    return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, cupR);
+    // The slope ends just over the ball, so the outline runs from the neck down over the shoulder
+    // into the arm with no notch where the arm's own ball would stand proud of the body.
+    const overBall = S.armR * S.ballR * 1.03;
+    return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, overBall);
   });
   /** The torso with its shoulders, which the sash is laid on. */
   const shoulders: Field = (x, y, z) => {
