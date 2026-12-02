@@ -1,6 +1,6 @@
 import type { Field, PigShape } from "./pigShape";
 import { ELBOW_AT } from "./pigSkin";
-import { bound, cross, dot, mirror, roundCone, smin, sub, unit, type Vec3 } from "./sdfMesh";
+import { bound, cross, dot, mirror, roundCone, smax, smin, sub, unit, type Vec3 } from "./sdfMesh";
 
 // A pig's arms, split out of pigShape.ts: the arm's line, its distance field, and how it joins the
 // body.
@@ -126,6 +126,31 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
   // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
   const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
   const across = unit(cross(dir, front));
+  // A trotter paw's two toes: balls side by side across its end, a little forward, so it reads
+  // as a cloven hoof rather than a round mitten.
+  const toes = S.toeR
+    ? [-1, 1].map((k) => {
+        const r = S.pawR * S.toeR;
+        const c: Vec3 = [
+          wrist[0] + forearm[0] * S.pawR * 0.5 + across[0] * k * S.pawR * 0.42 + front[0] * 0.03,
+          wrist[1] + forearm[1] * S.pawR * 0.5 + across[1] * k * S.pawR * 0.42 + front[1] * 0.03,
+          wrist[2] + forearm[2] * S.pawR * 0.5 + across[2] * k * S.pawR * 0.42 + front[2] * 0.03,
+        ];
+        return (x: number, y: number, z: number) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r;
+      })
+    : [];
+  // A trotter paw's split: a thin slab through the forearm's line and the paw's front, from
+  // `cleftFrom` past the wrist on and only on the front half, so the back of the paw stays whole.
+  const cleft = S.cleft
+    ? (x: number, y: number, z: number) => {
+        const p = sub([x, y, z], wrist);
+        return Math.max(
+          Math.abs(dot(p, across)) - S.cleft,
+          S.cleftFrom - dot(p, forearm),
+          -0.02 - dot(p, front),
+        );
+      }
+    : null;
   const ballR = armR * S.ballR;
   const [sx, sy, sz] = shoulder;
   const ball = (x: number, y: number, z: number) =>
@@ -163,6 +188,8 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
       let d = Infinity;
       for (const segment of segments) d = Math.min(d, segment(x, y, z));
       d = smin(d, hoof(x, y, z), 0.06);
+      for (const toe of toes) d = smin(d, toe(x, y, z), 0.05);
+      if (cleft) d = smax(d, -cleft(x, y, z), 0.02);
       return S.waves ? smin(d, ball(x, y, z), S.ballBlend) : d;
     },
     /**

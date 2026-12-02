@@ -138,6 +138,11 @@ const BABY = {
   pawLen: 0.3,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
+  // A mitten paw's trotter: two round toes side by side at its end, each `toeR` of the paw's
+  // radius, split down the front `cleft` half wide from `cleftFrom` past the wrist (0: a smooth paw).
+  toeR: 0,
+  cleft: 0,
+  cleftFrom: 0,
   // A waving arm is its own piece ending in a ball round its pivot, `ballR` times the arm's radius,
   // set in a cup the torso swells into: a sphere `cup` radii smaller on that center, `shoulderBlend`.
   ballR: 1,
@@ -222,9 +227,13 @@ const JUVENILE: PigShape = {
   handR: 0.165,
   pawR: 0.18,
   handDroop: 0,
-  // Short straight arms hang clear of the body to a round hoofless paw, its tip coral past `hoofStart`.
+  // Short straight arms hang clear of the body to a round trotter: its end hoof-colored past
+  // `hoofStart`, like the feet, and split into two toes down its front.
   hoofLen: 0,
-  hoofStart: 0.08,
+  hoofStart: 0.05,
+  toeR: 0.6,
+  cleft: 0.012,
+  cleftFrom: 0.1,
   armRest: 0.95,
   restOut: 0.9,
   restFrom: 0,
@@ -727,7 +736,6 @@ function buildModel(S: PigShape): PigModel {
       ];
       let hoof = 0;
       let split = 0;
-      let pawTip = 0;
       // Measured from the hoof on this side everywhere (from the foot below a standing pig's
       // hips, far from either split), so it changes smoothly between vertices.
       const sideArm = arms[x < 0 ? 0 : 1]!;
@@ -741,12 +749,7 @@ function buildModel(S: PigShape): PigModel {
         // Measured along the forearm, so the whole round end of the hand is hoof, not just the
         // part that turns down.
         const past = dot(sub([x, y, z], limb.wrist), limb.forearm);
-        // A jointed mitten paw has no hoof: its tip just warms softly to the snout's coral.
-        const hoofed = S.waves ? 0 : onArm;
-        pawTip = Math.max(
-          pawTip,
-          (onArm - hoofed) * smooth(S.hoofStart - 0.04, S.hoofStart + 0.14, past),
-        );
+        const hoofed = onArm;
         // The toes' split: a dark line down the middle of the hoof's front, as on the toy.
         split = Math.max(
           split,
@@ -774,7 +777,7 @@ function buildModel(S: PigShape): PigModel {
       const { x: bx, y: by, radius } = face.blush;
       const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
       const blush = z > 0.2 * hs && own < 0 ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
-      regions.set([Math.max(snoutAmount, pawTip * 0.3), inNostril, blush], v * 3);
+      regions.set([snoutAmount, inNostril, blush], v * 3);
       field[v] = hoof;
       hoofs[v * 3 + 1] = across;
       hoofs[v * 3 + 2] = split;
