@@ -118,6 +118,10 @@ const BABY = {
   // and skinned apart from the body, like a jointed toy's, and turns about the center of the ball
   // at its root, so the ball turns in place in its cup and no skin stretches.
   waves: false,
+  // A waving arm's raised pose (see `wavePose` on the model): its lean out from upright and its
+  // forearm's curl back in (radians). The Juvenile's short arm waves straight and wide.
+  waveLean: 1.1,
+  waveCurl: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -314,6 +318,9 @@ const ADULT: PigShape = {
   box: [1.75, 1.3, 1.55],
   view: 1.24,
   shadow: [3.1, 1.7, 0.17],
+  // Its arm waves up nearer upright, the forearm curling in, so it waves in a soft curve.
+  waveLean: 0.85,
+  waveCurl: 0.4,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -421,6 +428,11 @@ export interface PigModel {
    * mittened panda's soft limb), rather than folding its forearm over the other way.
    */
   straightWave?: boolean;
+  /**
+   * A standing pig's raised arm: how far it leans out from upright, and how far its forearm then
+   * curls back in toward upright (radians), so it waves in a soft curve rather than a rod.
+   */
+  wavePose?: { lean: number; curl: number };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
@@ -847,6 +859,7 @@ function buildModel(S: PigShape): PigModel {
     ],
     face,
     waves: S.waves,
+    wavePose: { lean: S.waveLean, curl: S.waveCurl },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
     torso: shoulders,

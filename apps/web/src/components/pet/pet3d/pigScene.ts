@@ -396,24 +396,22 @@ const FIGURE_HEIGHT = 3;
 const WAVE = 1.6;
 
 /**
- * The wave, a child's two-handed hello. Each arm stays as stiff as a plush toy's and turns about
- * the ball at its root (see `waves` in pigShape.ts) the shortest way from hanging to raised, so it
- * sweeps out and up beside the body: raised, it leans `lean` (radians) out from upright and tips
- * `ahead` forward, so the paws come up wide of the face. Raised, the whole arm sways out and in by
- * `sway`, `rate` times a second, the elbow kept straight. `lean` stays wide: swayed in much
- * steeper, the skin at the shoulder lags behind the arm and the arm reads as bent at the elbow.
+ * The wave, a child's two-handed hello. Each arm turns about the ball at its root (see `waves` in
+ * pigShape.ts) the shortest way from hanging to raised, so it sweeps out and up beside the body:
+ * raised, it leans out from upright by its stage's `wavePose` and tips `ahead` forward, so the paws
+ * come up wide of the face, its forearm curling back in by the pose's curl. Raised, the whole arm
+ * sways out and in by `sway`, `rate` times a second, the elbow held.
  */
 export const WAVE_POSE = {
-  lean: 1.1,
   ahead: 0.05,
   sway: 0.2,
   rate: 2.6,
 } as const;
 
 /**
- * A waving arm's raised turn, and the turn that straightens its forearm onto the upper arm's line,
- * both in the arm's own frame. The arm rises as one straight limb: its rest bend is taken out as it
- * lifts, and the elbow stays straight through the wag.
+ * A waving arm's raised turn, and the turn that sets its forearm on the upper arm's line curled by
+ * the pose's curl, both in the arm's own frame: its rest bend is taken out as it lifts, the curl
+ * put in, and the elbow holds through the wag.
  */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
@@ -423,11 +421,19 @@ function waveArm(model: PigModel, i: number) {
   );
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const { lean, ahead } = WAVE_POSE;
-  const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
+  const { lean, curl } = model.wavePose ?? { lean: 1.1, curl: 0 };
+  const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), WAVE_POSE.ahead).normalize();
+  const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
+  // The curl turns the raised arm's line on toward upright, about an axis taken back into the
+  // arm's rest frame.
+  const axis = up
+    .clone()
+    .cross(new THREE.Vector3(0, 1, 0))
+    .normalize();
+  const curled = upper.clone().applyAxisAngle(axis.applyQuaternion(raised.clone().invert()), curl);
   return {
-    raised: new THREE.Quaternion().setFromUnitVectors(upper, up),
-    straight: new THREE.Quaternion().setFromUnitVectors(forearm, upper),
+    raised,
+    straight: new THREE.Quaternion().setFromUnitVectors(forearm, curled),
   };
 }
 
