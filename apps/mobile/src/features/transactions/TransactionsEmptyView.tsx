@@ -23,13 +23,14 @@ export function TransactionsEmptyView({
   filtering: boolean;
   search: string;
   kind: TransactionKindFilter;
-  month: string;
+  /** `null` for the All view, which spans every month. */
+  month: string | null;
   onResetFilters: () => void;
   onGoToCurrentMonth: () => void;
 }) {
   const theme = useZoptionTheme();
   const { openFeature } = useAccountGate();
-  const isCurrentMonth = month === monthStartForDate(new Date());
+  const isCurrentMonth = month === null || month === monthStartForDate(new Date());
 
   if (filtering) {
     return (
@@ -58,7 +59,9 @@ export function TransactionsEmptyView({
             ? `No ${kindLabels[kind].toLowerCase()} transactions match "${search.trim()}".`
             : search.trim().length > 0
               ? `No transactions match "${search.trim()}".`
-              : `No ${kindLabels[kind].toLowerCase()} transactions recorded in ${monthLabel(month)}.`}
+              : month
+                ? `No ${kindLabels[kind].toLowerCase()} transactions recorded in ${monthLabel(month)}.`
+                : `No ${kindLabels[kind].toLowerCase()} transactions recorded yet.`}
         </Text>
         <Button variant="secondary" onPress={onResetFilters}>
           Clear filters
@@ -82,10 +85,12 @@ export function TransactionsEmptyView({
         accessibilityRole="header"
         style={[typography.title, styles.emptyTitle, { color: theme.colors.text }]}
       >
-        No transactions in {monthLabel(month)}
+        {month ? `No transactions in ${monthLabel(month)}` : "No transactions yet"}
       </Text>
       <Text style={[typography.body, styles.emptyDescription, { color: theme.colors.textMuted }]}>
-        Record your spending, income, or scan a paper receipt to track this month&apos;s activity.
+        {month
+          ? "Record your spending, income, or scan a paper receipt to track this month's activity."
+          : "Record your spending, income, or scan a paper receipt to start tracking."}
       </Text>
       <View style={styles.emptyActions}>
         <Button
