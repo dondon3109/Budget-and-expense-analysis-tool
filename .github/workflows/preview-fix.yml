@@ -105,7 +105,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p preview-fix
-          node scripts/preview-failures.mjs preview-report/playwright-report/results.json \
+          # The release uploads results.json alone, so it lands at the artifact's root.
+          node scripts/preview-failures.mjs preview-report/results.json \
             preview-fix/failures.md | tee preview-fix/counts.json
           echo "all_sign_in=$(jq -r .allSignInFailures preview-fix/counts.json)" >> "${GITHUB_OUTPUT}"
 
