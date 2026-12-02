@@ -71,7 +71,10 @@ function byUser(...policies: RateLimitPolicy[]): AppRateLimit {
  * deletion and platform admin routes skip tenant resolution, so they are keyed by the signed-in
  * user instead of the tenant.
  */
-export function appRateLimitFor(method: string, path: string): AppRateLimit {
+export function appRateLimitFor(requestMethod: string, path: string): AppRateLimit {
+  // Hono answers HEAD with the GET handler but keeps the method as HEAD, so a HEAD request does
+  // the same work as a GET and must draw from the same budget.
+  const method = requestMethod === "HEAD" ? "GET" : requestMethod;
   // Mobile sync reads are POSTs but not writes. A first sync on a new phone pulls one page per
   // request back to back, which outran the shared write budget and left the phone half synced.
   if (
