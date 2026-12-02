@@ -211,15 +211,16 @@ jobs:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           E2E_EMPTY_EMAIL: ${{ secrets.E2E_EMPTY_EMAIL }}
           E2E_EMPTY_PASSWORD: ${{ secrets.E2E_EMPTY_PASSWORD }}
-      - name: Keep the Playwright report
+      # The repository is public, so anyone signed in to GitHub can download a run's artifacts. Only
+      # results.json goes up, the summary preview-fix.yml reads, never the HTML report or traces of
+      # the signed-in pages, and it lives one day: preview-fix runs as soon as this run fails.
+      - name: Keep the Playwright results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-playwright-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
+          path: playwright-report/results.json
+          retention-days: 1
       - name: Announce the failed preview
         if: failure()
         uses: ./.github/actions/notify

@@ -40,9 +40,11 @@ export default defineConfig({
     ["html", { open: "never" }],
     ["json", { outputFile: "playwright-report/results.json" }],
   ],
+  // No trace, screenshot, or video: each would capture the signed-in pages, the preview session's
+  // bearer token, and the test accounts' passwords as typed.
   use: {
     baseURL: process.env.APP_URL,
-    trace: "retain-on-failure",
+    trace: "off",
     screenshot: "off",
     video: "off",
   },

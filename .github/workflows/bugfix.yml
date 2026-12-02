@@ -1,8 +1,9 @@
 name: Bugfix Draft
 
-# The draft job reads user text and holds the model key, so it runs on a read only token and
-# cannot push anywhere. The open-pr job holds the write token, runs no model, and reads no user
-# text. An artifact sits between them, and that artifact is also the shadow mode deliverable.
+# The draft job reads user text and holds the model key, so it runs on a read only token, cannot
+# push anywhere, and runs nothing the agent wrote. The test job runs the agent's tests with no
+# secret. The open-pr job holds the write token, runs no model, and reads no user text. An artifact
+# sits between them, and that artifact is also the shadow mode deliverable.
 on:
   # The API Worker's cron dispatches this with no id when a report is waiting, and the claim job
   # takes at most one, so one dispatch is at most one coding agent run. GitHub's own schedule never
@@ -64,12 +65,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The content freshness tests date each page from git history, so a shallow clone
-          # fails several web tests that have nothing to do with the draft. ci.yml fetches the
-          # same way for the same reason.
-          fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      # Node only, for the scrubber: this job installs no dependencies and runs no tests.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # The agent edits this checkout, so the scrubber that judges its draft, the redaction rules it
+      # imports, and git's own configuration are copied out before it runs, to a directory outside
+      # the checkout that its file tools cannot write.
+      - name: Keep the scrubber out of the agent's reach
+        run: |
+          set -euo pipefail
+          trusted="${RUNNER_TEMP}/trusted"
+          mkdir -p "${trusted}/scripts" "${trusted}/packages/shared/src"
+          cp scripts/bugfix-scrub.mjs "${trusted}/scripts/"
+          cp packages/shared/src/redaction.ts "${trusted}/packages/shared/src/"
+          cp .git/config "${trusted}/git-config"
 
       - name: Fetch the scrubbed report
         env:
@@ -100,9 +112,10 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           set -euo pipefail
-          # Pinned because this step holds the model key, and to 2.1.280 or newer because older
-          # releases refuse claude-opus-5-5 as an unsupported model.
-          npm install --global @anthropic-ai/claude-code@2.1.280
+          # Pinned because this step holds the model key. 2.1.293 is the release preview-fix.yml
+          # runs with the same tool and settings flags; releases before 2.1.280 refuse
+          # claude-opus-5-5 as an unsupported model.
+          npm install --global @anthropic-ai/claude-code@2.1.293
           task="$(cat <<'TASK'
           A user filed the bug report in .bugfix-report.txt. Identifiers and amounts in it are
           already replaced with [REDACTED]; do not try to recover them.
@@ -110,9 +123,9 @@ jobs:
           Fix the underlying bug in this repository:
           - Follow the conventions in AGENTS.md and in the nearest nested AGENTS.md.
           - Reproduce the problem, find the root cause, and make the smallest change that fixes it.
-          - Add or update a focused test, run it with pnpm vitest run <paths> (or
-            pnpm test:mobile <paths> for apps/mobile, whose tests are Jest), and make it pass.
-            Do not run the end to end suite.
+          - Add or update a focused test. You cannot run commands here: a later job with no
+            credentials runs every test file your change adds or edits (Vitest, or Jest for
+            apps/mobile), and the draft is dropped if one fails. Do not touch the end to end suite.
           - Any email address a test needs uses example.com or a .test domain.
           - Write the pull request body to .bugfix-pr-body.md in the repository root. Keep it
             short: what broke, the root cause, what changed, how you verified it. Never quote the
@@ -120,20 +133,25 @@ jobs:
           - Do not create a branch, commit, push, or open a pull request.
           TASK
           )"
-          # The agent reads user text and holds the model key, so it gets file tools and the
-          # focused test runners only, with no general shell and no network tool. A tool outside
-          # this list is refused, since no terminal can approve it. This narrows the exposure
-          # rather than closing it: a test the agent writes still runs with the key in its
-          # environment, and a subscription token has no spend cap, so revoke and reissue it at
-          # any sign of misuse.
+          # The agent reads user text and holds the model key, so it gets file tools only: no
+          # shell, so nothing it writes runs while the key is in the environment, and no network
+          # tool. --setting-sources user and --strict-mcp-config keep a .claude/settings.json hook
+          # or a .mcp.json server it writes into the checkout from loading. A subscription token
+          # has no spend cap, so revoke and reissue it at any sign of misuse.
           claude -p "$task" --model claude-opus-5-5 --permission-mode acceptEdits \
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(pnpm vitest run:*),Bash(pnpm test:mobile:*),Bash(git diff:*),Bash(git status:*)"
+            --setting-sources user --strict-mcp-config \
+            --tools "Read,Edit,Write,Glob,Grep" --allowedTools "Read,Edit,Write,Glob,Grep"
 
       - name: Collect the draft
         env:
           BUG_REPORT_ID: ${{ needs.claim.outputs.id }}
         run: |
           set -euo pipefail
+          # A filter or fsmonitor command written into .git/config would run on the git add below.
+          if ! cmp --silent "${RUNNER_TEMP}/trusted/git-config" .git/config; then
+            echo "::error::The agent changed .git/config"
+            exit 1
+          fi
           if [ ! -f .bugfix-pr-body.md ]; then
             echo "::error::The agent did not write .bugfix-pr-body.md"
             exit 1
@@ -161,7 +179,7 @@ jobs:
       # passed. The open-pr job therefore never applies a patch this check rejected.
       - name: Check the draft for leaked identifiers
         # meta.json carries the report title, which reaches the pull request title unchecked.
-        run: node scripts/bugfix-scrub.mjs bugfix-artifact/fix.patch bugfix-artifact/pr-body.md bugfix-artifact/meta.json
+        run: node "${RUNNER_TEMP}/trusted/scripts/bugfix-scrub.mjs" bugfix-artifact/fix.patch bugfix-artifact/pr-body.md bugfix-artifact/meta.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -169,9 +187,53 @@ jobs:
           path: bugfix-artifact
           if-no-files-found: error
 
+  test:
+    name: Run the draft's tests
+    needs: draft
+    # This is the only job that runs code the agent wrote, so it holds no secret and a read only
+    # token, and nothing it does reaches the artifact the open-pr job applies.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The content freshness tests date each page from git history, so a shallow clone
+          # fails several web tests that have nothing to do with the draft. ci.yml fetches the
+          # same way for the same reason.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bugfix-draft
+          path: ${{ runner.temp }}/bugfix-artifact
+
+      - name: Run the test files the draft adds or changes
+        env:
+          ARTIFACT_DIR: ${{ runner.temp }}/bugfix-artifact
+        run: |
+          set -euo pipefail
+          git apply "${ARTIFACT_DIR}/fix.patch"
+          git add --all
+          tests="$(git diff --cached --name-only --diff-filter=AM | grep -E '\.test\.(ts|tsx|mjs)$' || true)"
+          mobile="$(printf '%s\n' "${tests}" | grep -E '^apps/mobile/' || true)"
+          other="$(printf '%s\n' "${tests}" | grep -vE '^apps/mobile/' | grep -v '^$' || true)"
+          if [ -z "${mobile}" ] && [ -z "${other}" ]; then
+            echo "::warning::The draft adds or changes no test file"
+            exit 0
+          fi
+          if [ -n "${other}" ]; then
+            # shellcheck disable=SC2086 # one path per word
+            pnpm vitest run ${other}
+          fi
+          if [ -n "${mobile}" ]; then
+            # shellcheck disable=SC2086
+            pnpm test:mobile ${mobile}
+          fi
+
   open-pr:
     name: Open the draft pull request
-    needs: draft
+    needs: [draft, test]
     # Shadow mode: with this repository variable unset the draft stays an artifact you read.
     if: vars.OPEN_BUGFIX_PRS == 'true'
     runs-on: ubuntu-latest
@@ -200,15 +262,24 @@ jobs:
       - name: Refuse a draft that changes the automation itself
         run: |
           set -euo pipefail
-          # The paths come from the patch itself. Grepping the diff text misses a binary file,
-          # which has no --- or +++ line, and a pure rename, which has no hunk at all. -z keeps a
-          # path verbatim that git would otherwise quote.
+          # A rename or copy reports only its destination path, so a protected file renamed out
+          # would pass the path check below; a symlink or mode change can point a harmless path at
+          # one; and a binary hunk cannot be read in review. None of these belongs in a draft.
+          if grep -nE '^(rename (from|to)|copy (from|to)|similarity index|old mode|new mode|new file mode 120000|GIT binary patch)' bugfix-artifact/fix.patch; then
+            echo "::error::This draft renames, copies, links, changes a file mode, or adds a binary file"
+            exit 1
+          fi
+          # The paths come from the patch itself. Grepping the diff text misses a file with no hunk,
+          # such as an empty new file. -z keeps a path verbatim that git would otherwise quote.
           changed="$(git apply --numstat -z bugfix-artifact/fix.patch | tr '\000' '\n' | cut -f3 | sort -u)"
           # A -diff attribute in .gitattributes makes git treat a file as binary, which hides the
           # change from the human reading the pull request.
-          # .claude/, .mcp.json, and the CLAUDE.md and AGENTS.md instructions configure Claude Code,
-          # which PR Review runs on this checkout.
-          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/)|(^|/)\.claude/|(^|/)(pnpm-lock\.yaml|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
+          # .claude/, .agents/, .mcp.json, and the CLAUDE.md and AGENTS.md instructions configure
+          # Claude Code, which PR Review runs on this checkout. Package manifests, the lockfile,
+          # patches, and the test and lint configs decide what CI installs and runs. db/, supabase/,
+          # and the wrangler configs change deployed infrastructure, and redaction.ts is the
+          # scrubber's own rules.
+          blocked="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|scripts/)|(^|/)\.claude/|(^|/)\.agents/|^(db|supabase|patches)/|^apps/[^/]+/wrangler[^/]*\.jsonc$|^packages/shared/src/redaction\.ts$|(^|/)(vitest|jest)\.config\.[cm]?[jt]s$|(^|/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|\.npmrc|eslint\.config\.mjs|release\.config\.mjs|\.gitattributes|\.mcp\.json|CLAUDE\.local\.md|CLAUDE\.md|AGENTS\.md)$' || true)"
           if [ -n "${blocked}" ]; then
             echo "::error::This draft changes files the automation may not change"
             printf '%s\n' "${blocked}"
@@ -250,7 +321,7 @@ jobs:
 
   notify:
     name: Notify on Telegram
-    needs: [claim, draft, open-pr]
+    needs: [claim, draft, test, open-pr]
     # Only a run that claimed a report has anything to say. A tick with an empty queue stays quiet.
     if: always() && needs.claim.outputs.id != ''
     runs-on: ubuntu-latest
@@ -263,6 +334,7 @@ jobs:
           REPORT_ID: ${{ needs.claim.outputs.id }}
           CLAIM_RESULT: ${{ needs.claim.result }}
           DRAFT_RESULT: ${{ needs.draft.result }}
+          TEST_RESULT: ${{ needs.test.result }}
           OPEN_PR_RESULT: ${{ needs.open-pr.result }}
           PR_URL: ${{ needs.open-pr.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -277,11 +349,11 @@ jobs:
           if [ "${OPEN_PR_RESULT}" = "success" ]; then
             text="Bug report ${REPORT_ID}: draft pull request ready for your review
           ${PR_URL}"
-          elif [ "${DRAFT_RESULT}" = "success" ] && [ "${OPEN_PR_RESULT}" = "skipped" ]; then
+          elif [ "${TEST_RESULT}" = "success" ] && [ "${OPEN_PR_RESULT}" = "skipped" ]; then
             text="Bug report ${REPORT_ID}: shadow mode draft ready as a run artifact
           ${RUN_URL}"
           else
-            text="Bug report ${REPORT_ID}: automation failed (claim ${CLAIM_RESULT}, draft ${DRAFT_RESULT}, open-pr ${OPEN_PR_RESULT}). Rerun by id once fixed.
+            text="Bug report ${REPORT_ID}: automation failed (claim ${CLAIM_RESULT}, draft ${DRAFT_RESULT}, test ${TEST_RESULT}, open-pr ${OPEN_PR_RESULT}). Rerun by id once fixed.
           ${RUN_URL}"
           fi
 
