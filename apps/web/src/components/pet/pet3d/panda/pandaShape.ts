@@ -607,7 +607,12 @@ function buildModel(S: PandaShape): PandaModel {
     const CELL = 0.024;
     // A separate arm is meshed finer, so its paw's small fingers come out round instead of stepped.
     const ARM_CELL = 0.014;
-    const mesh = meshSdf(pandaDistance, [-1.6, -0.1, -1.1], [1.6, S.top, 1.45], CELL);
+    const mesh = meshSdf(
+      pandaDistance,
+      [-S.box[0], -0.1, -S.box[1]],
+      [S.box[0], S.top, S.box[2]],
+      CELL,
+    );
     // Which piece each vertex is on: -1 the body, or the arm on that side (`piece`).
     let pieces = new Int8Array(mesh.positions.length / 3).fill(-1);
     if (S.mitten)
