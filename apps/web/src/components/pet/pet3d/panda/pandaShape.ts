@@ -635,13 +635,18 @@ function buildModel(S: PandaShape): PandaModel {
       // The creases (below) see every part, so a separate arm still shades the body it rests on.
       real.set(d);
       // Except where the arm hangs clear below its ball: a shadow baked there would stay on the
-      // belly when the arm rises.
+      // belly when the arm rises, and the belly's on the arm's underside would show as a dark line
+      // under the raised arm.
       if (S.mitten && pieces[v]! < 0)
         for (let side = 0; side < 2; side += 1) {
           const [px, py, pz] = arms[side]!.pivot;
           if (Math.hypot(x - px, y - py, z - pz) > arms[side]!.ballR + 0.06)
             real[ARM_L + side] = 1e9;
         }
+      if (S.mitten && pieces[v]! >= 0) {
+        const [px, py, pz] = arms[pieces[v]!]!.pivot;
+        if (Math.hypot(x - px, y - py, z - pz) > arms[pieces[v]!]!.ballR + 0.06) real[BODY] = 1e9;
+      }
       // A separate arm's vertices belong to it alone, and the body's to everything but the arms.
       if (S.mitten)
         for (let part = 0; part < PARTS; part += 1) {

@@ -216,7 +216,7 @@ const JUVENILE: PigShape = {
   // Each shoulder's ball sits about half sunk into the body's side.
   shoulderX: 0.88,
   shoulderY: 1.56,
-  shoulderZ: 0.36,
+  shoulderZ: 0.28,
   elbowX: 0.92,
   elbowY: 1.3,
   elbowZ: 0.4,

@@ -223,7 +223,7 @@ const ADULT: PandaShape = {
   tummyRz: 0.66,
   shoulderX: 0.9,
   shoulderY: 2.18,
-  shoulderZ: 0.3,
+  shoulderZ: 0.2,
   elbowX: 1.04,
   elbowY: 1.8,
   elbowZ: 0.46,
