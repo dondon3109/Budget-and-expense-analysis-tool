@@ -6,8 +6,9 @@ name: Preview Failure Fix
 # preview-fix/ branch. Nothing merges until the maintainer marks it ready for review and merges it;
 # the merge runs CI, and the next dispatched release runs the audit again.
 #
-# The same split as bugfix.yml: the jobs that run a model hold a read only token, the job that
-# pushes runs no model, and an artifact sits between them.
+# The same split as bugfix.yml: the jobs that run a model hold a read only token and run nothing
+# the model wrote, the test job runs the draft's tests with no secret, the job that pushes runs no
+# model, and an artifact sits between them.
 on:
   workflow_run:
     workflows: [Production Release]
@@ -190,10 +191,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          # The content freshness tests date each page from git history (see bugfix.yml).
-          fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      # Node only, for the scrubber: this job installs no dependencies and runs no tests.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: preview-failures
@@ -222,17 +224,21 @@ jobs:
             focus trap. Never relax accessibility behavior so the audit can see past a dialog; if a
             dialog only appears because of the test account's stored state, change nothing and
             say so in the pull request body file.
-          - The audit itself needs the deployed preview and cannot run here. Add or update a
-            focused unit test where one fits, run it with pnpm vitest run <paths>, and make it pass.
+          - The audit itself needs the deployed preview and cannot run here, and neither can any
+            other command. Add or update a focused unit test where one fits: a later job with no
+            credentials runs every test file your change adds or edits, and the draft is dropped
+            if one fails.
           - Write the pull request body to .preview-fix-pr-body.md in the repository root: which
             tests failed, the root cause, what changed, how you verified it.
           - If no app code change can fix it, change nothing and explain why in that file.
           - Do not create a branch, commit, push, or open a pull request.
           TASK
           )"
-          # File tools and the focused test runner only; no general shell and no network tool.
+          # File tools only, as in bugfix.yml: no shell, so nothing the model writes runs while the
+          # key is in the environment, no network tool, and no project settings or MCP servers.
           claude -p "$task" --model claude-opus-5-5 --effort medium --permission-mode acceptEdits \
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(pnpm vitest run:*),Bash(git diff:*),Bash(git status:*)"
+            --setting-sources user --strict-mcp-config \
+            --tools "Read,Edit,Write,Glob,Grep" --allowedTools "Read,Edit,Write,Glob,Grep"
 
       - name: Collect the draft
         run: |
@@ -267,9 +273,43 @@ jobs:
           path: preview-fix-artifact
           if-no-files-found: error
 
+  test:
+    name: Run the draft's tests
+    needs: draft
+    # The only job that runs code the model wrote, so it holds no secret and a read only token.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          # The content freshness tests date each page from git history (see bugfix.yml).
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-fix-draft
+          path: ${{ runner.temp }}/preview-fix-artifact
+
+      - name: Run the test files the draft adds or changes
+        env:
+          ARTIFACT_DIR: ${{ runner.temp }}/preview-fix-artifact
+        run: |
+          set -euo pipefail
+          git apply "${ARTIFACT_DIR}/fix.patch"
+          git add --all
+          tests="$(git diff --cached --name-only --diff-filter=AM | grep -E '\.test\.(ts|tsx|mjs)$' | grep -v '^apps/mobile/' || true)"
+          if [ -z "${tests}" ]; then
+            echo "::warning::The draft adds or changes no test file"
+            exit 0
+          fi
+          # shellcheck disable=SC2086 # one path per word
+          pnpm vitest run ${tests}
+
   open-pr:
     name: Open the draft pull request
-    needs: draft
+    needs: [draft, test]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Repository setting "Allow GitHub Actions to create pull requests" is off, and a push or pull
@@ -337,7 +377,7 @@ jobs:
 
   notify:
     name: Notify on Telegram
-    needs: [check, triage, rerun, draft, open-pr]
+    needs: [check, triage, rerun, draft, test, open-pr]
     if: always() && needs.check.outputs.audit_failed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -353,6 +393,7 @@ jobs:
           TRIAGE_RESULT: ${{ needs.triage.result }}
           RERUN_RESULT: ${{ needs.rerun.result }}
           DRAFT_RESULT: ${{ needs.draft.result }}
+          TEST_RESULT: ${{ needs.test.result }}
           OPEN_PR_RESULT: ${{ needs.open-pr.result }}
           PR_URL: ${{ needs.open-pr.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -376,7 +417,7 @@ jobs:
           elif [ "${CAN_FIX}" = "false" ]; then
             text="Preview audit still failing after ${FIXES} automatic fixes this release. Stopping; please look: ${REASON} ${RUN_URL}"
           else
-            text="Preview audit found an app bug but no fix was drafted (draft ${DRAFT_RESULT}, open-pr ${OPEN_PR_RESULT}): ${REASON} ${RUN_URL}"
+            text="Preview audit found an app bug but no fix was drafted (draft ${DRAFT_RESULT}, test ${TEST_RESULT}, open-pr ${OPEN_PR_RESULT}): ${REASON} ${RUN_URL}"
           fi
 
           curl --fail --silent --show-error --output /dev/null \
