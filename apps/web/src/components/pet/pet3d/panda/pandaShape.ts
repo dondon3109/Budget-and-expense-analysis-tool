@@ -726,8 +726,9 @@ function buildModel(S: PandaShape): PandaModel {
       // under the chin to each shoulder, so both arms grow out of one black band.
       if (S.mitten) {
         const edge = S.shoulderY + S.yokeTop - S.yokeDrop * sideways * sideways;
-        // Round the back its edge rises by `yokeRise`, so the band narrows over the shoulders.
-        const back = edge + S.yokeRise * smooth(0.1, -0.7, z);
+        // Round the back its edge rises by `yokeRise` at the spine and less toward the sides, so
+        // the band narrows over the shoulders and its edge curves down into each arm, not a step.
+        const back = edge + S.yokeRise * smooth(0.1, -0.7, z) * (1 - sideways * sideways);
         band = Math.max(band, onBody * smooth(-0.03, 0.03, y - back));
       }
       black = Math.max(black, band);
