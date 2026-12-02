@@ -64,6 +64,8 @@ const BABY = {
   /** A mittened panda's chest yoke: its lower edge's height under the chin, and its drop at the sides. */
   yokeTop: 0,
   yokeDrop: 0,
+  // How much higher the yoke's lower edge runs round the back than across the chest.
+  yokeRise: 0,
   // How many of the arm's 12 segments, from the shoulder, melt into the body over the wide blend.
   melt: 3,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
@@ -82,6 +84,8 @@ const BABY = {
   // four fingers (pandaHand.ts), melted on with no step.
   mitten: 0,
   wristR: 0.8,
+  // The paw's size, as the arm thickness it was drawn for (0: the arm's own `armR`).
+  pawSize: 0,
   hoofLen: 0.1,
   hoofDown: 0.05,
   hoofPoint: 0.9,
@@ -131,6 +135,8 @@ const BABY = {
   // How much rounder than the arm each mittened shoulder's ball is, and the blend that melts the
   // head into the body (wide, for one clean line from the shoulder up into the head).
   shoulderBall: 1,
+  // How wide a blend melts each mittened shoulder's ball into the body.
+  shoulderMelt: 0.22,
   neckBlend: 0.07,
   // A grown panda's shoulders fill up toward its neck in a soft hump across its back and chest,
   // `yoke` thick (0 for none), so its outline runs from the head out over the shoulders in one
@@ -230,7 +236,10 @@ const ADULT: PandaShape = {
   wristX: 1.16,
   wristY: 1.56,
   wristZ: 0.6,
-  armR: 0.265,
+  armR: 0.34,
+  wristR: 0.64,
+  // The thick shoulder tapers to a paw no bigger than before.
+  pawSize: 0.27,
   handR: 0.2,
   hoofR: 0.2,
   hipX: 0.52,
@@ -253,13 +262,16 @@ const ADULT: PandaShape = {
   // The black yoke and saddle stop higher at the sides, so each arm hangs against white fur and
   // reads as a round limb of its own rather than part of a black slab, and it hangs a little
   // clearer of the body.
-  yokeDrop: 0.42,
+  yokeTop: -0.24,
+  yokeDrop: 0.75,
+  yokeRise: 0.3,
   saddleDrop: 0.12,
-  armRest: 1.9,
+  armRest: 1.5,
   restOut: 1,
-  shoulderBall: 1,
+  shoulderBall: 1.05,
+  shoulderMelt: 0.34,
   neckBlend: 0.17,
-  yoke: 0,
+  yoke: 0.28,
   grown: true,
 };
 

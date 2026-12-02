@@ -302,10 +302,11 @@ function buildModel(S: PandaShape): PandaModel {
     // it faces the body at rest and the viewer once the straight wave has raised the arm. The
     // Legend's right paw grips its staff instead, palm in.
     const grips = S.outfit && side === 1;
+    const pawSize = S.pawSize || armR;
     const hand = S.mitten
       ? grips
-        ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), armR, STAFF_R)
-        : pandaHand(wrist, forearm, mirror(side, [-0.7, 0, 0.7]), armR)
+        ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), pawSize, STAFF_R)
+        : pandaHand(wrist, forearm, mirror(side, [-0.7, 0, 0.7]), pawSize)
       : null;
     const hoof = hand ? hand.distance : roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
     // Narrow enough that the blend fills the wrist without swelling the fingers next to it.
@@ -544,7 +545,7 @@ function buildModel(S: PandaShape): PandaModel {
     if (!S.mitten) return t;
     let s = Infinity;
     for (const arm of arms) s = Math.min(s, arm.ball(x, y, z));
-    if (!S.yoke) return smin(t, s, 0.22);
+    if (!S.yoke) return smin(t, s, S.shoulderMelt);
     const yoke = ellipsoid(
       x,
       y - S.shoulderY - 0.24,
@@ -553,7 +554,7 @@ function buildModel(S: PandaShape): PandaModel {
       S.yoke,
       0.72,
     );
-    return smin(smin(t, yoke, 0.3), s, 0.22);
+    return smin(smin(t, yoke, 0.3), s, S.shoulderMelt);
   }
 
   /** How far a point is outside a part's bounding sphere, so far points skip its exact distance. */
@@ -725,7 +726,9 @@ function buildModel(S: PandaShape): PandaModel {
       // under the chin to each shoulder, so both arms grow out of one black band.
       if (S.mitten) {
         const edge = S.shoulderY + S.yokeTop - S.yokeDrop * sideways * sideways;
-        band = Math.max(band, onBody * smooth(-0.03, 0.03, y - edge));
+        // Round the back its edge rises by `yokeRise`, so the band narrows over the shoulders.
+        const back = edge + S.yokeRise * smooth(0.1, -0.7, z);
+        band = Math.max(band, onBody * smooth(-0.03, 0.03, y - back));
       }
       black = Math.max(black, band);
       // Each mittened arm's round shoulder is black all over, so the arm turning in it never
