@@ -796,7 +796,14 @@ describe("ops bug report egress endpoint (/api/ops/bug-reports)", () => {
     it("14. offers only a report an admin triaged, never a new or finished one", async () => {
       const { env, database } = setupTestEnvironment();
       const triaged = seedBugReport(database, { title: "Triaged", ...fields }).id;
-      for (const status of ["new", "needs_info", "in_progress", "resolved", "closed", "duplicate"]) {
+      for (const status of [
+        "new",
+        "needs_info",
+        "in_progress",
+        "resolved",
+        "closed",
+        "duplicate",
+      ]) {
         seedBugReport(database, { title: `Not offered ${status}`, ...fields, status });
       }
 
