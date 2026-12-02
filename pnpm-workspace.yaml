@@ -42,6 +42,7 @@ overrides:
   "compression": 1.8.2
   "shell-quote": 1.11.0
   "http-cache-semantics": 4.3.0
+  "ws@8": 8.23.0
   # Tailwind 3 (under nativewind) still asks for ^6, and the 6.x line has no fix for
   # GHSA-rj75-hqrm-r3gf. 7.x keeps the API Tailwind 3 uses; the mobile CSS output is identical.
   "postcss-selector-parser@6": 7.1.6
