@@ -43,6 +43,13 @@ const assistantGeneration = [
   { scope: "tenant-assistant-minute", limit: 10, windowSeconds: MINUTE },
 ];
 const assistantRead = [{ scope: "tenant-assistant-read", limit: 60, windowSeconds: MINUTE }];
+const voiceTicket = [
+  { scope: "tenant-assistant-voice-ticket-minute", limit: 6, windowSeconds: MINUTE },
+];
+const voiceStream = [
+  { scope: "tenant-assistant-voice-stream-minute", limit: 6, windowSeconds: MINUTE },
+  { scope: "tenant-assistant-voice-stream-window", limit: 10, windowSeconds: 5 * MINUTE },
+];
 const exportRead = [{ scope: "tenant-export-read", limit: 20, windowSeconds: MINUTE }];
 
 const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] = [
@@ -55,7 +62,8 @@ const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] 
   ["POST", "/api/app/assistant/voice/speech", "tenant", voiceSpeech],
   ["POST", "/api/app/assistant/voice/preview", "tenant", voiceSpeech],
   ["PATCH", "/api/app/assistant/voice/speech", "tenant", tenantWrite],
-  ["GET", "/api/app/assistant/voice/stream", "tenant", tenantRead],
+  ["POST", "/api/app/assistant/voice/ticket", "tenant", voiceTicket],
+  ["GET", "/api/app/assistant/voice/stream", "tenant", voiceStream],
   [
     "POST",
     "/api/app/receipts/extract",

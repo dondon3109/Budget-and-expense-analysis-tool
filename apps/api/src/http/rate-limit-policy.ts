@@ -4,6 +4,7 @@ import type { RateLimitPolicy, RateLimiter } from "../rate-limit";
 import type { AppEnvironment } from "../types";
 
 const MINUTE = 60;
+const FIVE_MINUTES = 5 * 60;
 const QUARTER_HOUR = 15 * 60;
 const DAY = 24 * 60 * 60;
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
@@ -86,6 +87,12 @@ export function appRateLimitFor(method: string, path: string): AppRateLimit {
   // the monthly pool and reject a Pro tenant that has units left. The monthly pool is the cap.
   if (method === "POST") {
     switch (path) {
+      case "/api/app/assistant/voice/ticket":
+        return byTenant({
+          scope: "tenant-assistant-voice-ticket-minute",
+          limit: 6,
+          windowSeconds: MINUTE,
+        });
       case "/api/app/assistant/voice/transcriptions":
         return byTenant({
           scope: "tenant-assistant-voice-transcription-minute",
@@ -153,6 +160,16 @@ export function appRateLimitFor(method: string, path: string): AppRateLimit {
     return byTenant({ scope: "tenant-assistant-minute", limit: 10, windowSeconds: MINUTE });
   }
 
+  // Each live voice socket holds a platform-funded Gemini Live session for up to its max duration
+  // (5 minutes by default). Opens are keyed by path, so a ticket and a bearer token draw from the
+  // same budget. The fixed five-minute window matches that duration, so at most twice its limit
+  // sockets can be open for one tenant at once.
+  if (method === "GET" && path === "/api/app/assistant/voice/stream") {
+    return byTenant(
+      { scope: "tenant-assistant-voice-stream-minute", limit: 6, windowSeconds: MINUTE },
+      { scope: "tenant-assistant-voice-stream-window", limit: 10, windowSeconds: FIVE_MINUTES },
+    );
+  }
   if (method === "GET" && path.startsWith("/api/app/exports")) {
     return byTenant({ scope: "tenant-export-read", limit: 20, windowSeconds: MINUTE });
   }

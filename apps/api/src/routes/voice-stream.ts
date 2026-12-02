@@ -6,6 +6,7 @@ import { providerRegistry } from "../provider-registry";
 import type { AssistantVoiceService } from "../assistant/voice-service";
 import { isGoogleGenerativeLanguageApiKey, parseGoogleSecret } from "../assistant/google-stt";
 import { billingRepository } from "../db/billing";
+import { consumeAiUsage } from "../db/billing-usage";
 import { VOICE_TICKET_TTL_SECONDS, voiceTicketRepository } from "../db/voice-tickets";
 
 /**
@@ -16,6 +17,7 @@ import { VOICE_TICKET_TTL_SECONDS, voiceTicketRepository } from "../db/voice-tic
  * headers on a WebSocket handshake, so it first mints a single-use ticket with
  * POST /api/app/assistant/voice/ticket and passes that as ?ticket= instead of the access token.
  * Both routes run the voice consent gate and the Pro entitlement gate before reaching a provider.
+ * Opening the stream draws one unit from the monthly AI pool, whichever way it authenticated.
  * Active config is global (providerRegistry.getActive('stt')), not per-tenant — affects all users immediately (invalidate).
  * Latency instrumentation: t_mic_start from client header/param, t_stream_open/first_partial/final, forwarded to client.
  */
@@ -35,7 +37,18 @@ function createWebSocketResponse(client: WebSocket): Response {
  * rejected (`Fetch API cannot load wss://...`), which aborted the client
  * handshake before a 101 could be returned.
  */
-const DEFAULT_STREAM_MAX_DURATION_MS = 15 * 60 * 1_000;
+const DEFAULT_STREAM_MAX_DURATION_MS = 5 * 60 * 1_000;
+
+/**
+ * Bytes one session may send upstream. Mobile sends base64 JSON (about 43 KB a second of 16 kHz
+ * Int16 audio), so five minutes is about 13 MB; the cap sits above that so a real session reaches
+ * the duration ceiling first.
+ */
+export const STREAM_MAX_SESSION_BYTES = 16 * 1024 * 1024;
+/** One frame. Clients send 100 to 256 ms of audio per frame, a few KB to tens of KB. */
+export const STREAM_MAX_FRAME_BYTES = 256 * 1024;
+/** Characters of finalized transcript one session keeps; minutes of speech fit well inside. */
+export const STREAM_MAX_TRANSCRIPT_CHARS = 20_000;
 
 function configuredNumber(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -110,9 +123,9 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
   routes.post("/ticket", async (context) => {
     const tenantId = context.get("tenant").tenantId;
     await assistantVoiceService.requireConsent(context.env, tenantId);
-    // A live platform-funded socket has no per-request boundary to meter, so it stays Pro-only
-    // instead of drawing on the shared monthly AI pool. "ai_usage" is the capability the clients
-    // know; this route is the one AI surface that still returns upgrade_required.
+    // A live platform-funded socket stays Pro-only on top of the monthly AI pool the stream draws
+    // on. "ai_usage" is the capability the clients know; this route and the stream are the AI
+    // surfaces that still return upgrade_required.
     await billingRepository.requirePaidPlan(context.env, tenantId, "ai_usage");
     const { ticket, expiresAt } = await voiceTicketRepository.mint(
       context.env,
@@ -130,7 +143,7 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
 
     // The stream reaches the same providers as the POST voice routes, so it runs the same
     // consent and entitlement gates before any provider lookup or socket upgrade. A live
-    // platform-funded socket has no per-request boundary to meter, so it stays Pro-only.
+    // platform-funded socket stays Pro-only, and each one also draws on the monthly AI pool below.
     await assistantVoiceService.requireConsent(env, tenant.tenantId);
     await billingRepository.requirePaidPlan(env, tenant.tenantId, "ai_usage");
 
@@ -188,6 +201,12 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
       );
     }
 
+    // One session is one billable unit, drawn before the provider is reached so a trial's monthly
+    // AI pool bounds live voice too. This runs after the auth middleware, so a bearer token that
+    // skips the ticket is metered the same as a ticket. Over the pool it answers the same
+    // 409 monthly_limit_reached as the other AI routes, before the 101.
+    await consumeAiUsage(env, tenant.tenantId);
+
     // WebSocketPair is available in workerd
     const pair = new (
       globalThis as unknown as { WebSocketPair: new () => { 0: WebSocket; 1: WebSocket } }
@@ -210,6 +229,33 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
       }
     }, streamMaxDurationMs(env));
     server.addEventListener("close", () => clearTimeout(maxDurationTimer));
+
+    // Close cleanly, the same way as the duration ceiling, when a session sends more than a real
+    // recording would or builds a transcript longer than one could.
+    let closedForLimit = false;
+    const closeForLimit = (code: number, reason: string) => {
+      if (closedForLimit) return;
+      closedForLimit = true;
+      try {
+        server.close(code, reason);
+      } catch {
+        // Already closed.
+      }
+    };
+    let sessionBytes = 0;
+    const acceptFrame = (bytes: number): boolean => {
+      if (closedForLimit) return false;
+      if (bytes > STREAM_MAX_FRAME_BYTES) {
+        closeForLimit(1009, "frame_too_large");
+        return false;
+      }
+      sessionBytes += bytes;
+      if (sessionBytes > STREAM_MAX_SESSION_BYTES) {
+        closeForLimit(1000, "max_bytes");
+        return false;
+      }
+      return true;
+    };
 
     const tWorkerOpen = Date.now();
     let tFirstPartial: number | null = null;
@@ -331,6 +377,10 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
               // Gemini sends incremental fragments carrying their own spacing, so append
               // them verbatim. The session is one recording, and the client replaces its
               // transcript on every frame, so each frame must carry the whole text so far.
+              if (finalizedTranscript.length + finalText.length > STREAM_MAX_TRANSCRIPT_CHARS) {
+                closeForLimit(1000, "max_transcript");
+                return;
+              }
               finalizedTranscript += finalText;
             }
             const transcript = `${finalizedTranscript}${interimInputText}`.trim();
@@ -497,6 +547,13 @@ export function createVoiceStreamRoutes(assistantVoiceService: AssistantVoiceSer
 
     server.addEventListener("message", (event) => {
       const data = (event as unknown as { data: string | ArrayBuffer | Blob }).data;
+      const frameBytes =
+        typeof data === "string"
+          ? data.length
+          : data instanceof ArrayBuffer
+            ? data.byteLength
+            : data.size;
+      if (!acceptFrame(frameBytes)) return;
 
       if (typeof data !== "string") {
         if (data instanceof ArrayBuffer) {
