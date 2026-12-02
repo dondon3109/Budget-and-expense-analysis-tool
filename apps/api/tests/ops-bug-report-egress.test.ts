@@ -52,6 +52,7 @@ function seedBugReport(
     frequency?: string;
     pageContext?: string;
     diagnosticsJson?: string;
+    status?: string;
   },
 ) {
   const id = report.id ?? crypto.randomUUID();
@@ -79,8 +80,8 @@ function seedBugReport(
       `INSERT INTO bug_reports (
         id, reference, tenant_id, reporter_user_id, reporter_email, client_request_id,
         title, category, actual_behavior, expected_behavior, steps_to_reproduce,
-        frequency, page_context, diagnostics_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        frequency, page_context, diagnostics_json, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -97,6 +98,8 @@ function seedBugReport(
       frequency,
       pageContext,
       diagnosticsJson,
+      // Only a triaged report is offered for egress, so that is the default here.
+      report.status ?? "triaged",
     );
 
   return { id, reference };
@@ -790,17 +793,14 @@ describe("ops bug report egress endpoint (/api/ops/bug-reports)", () => {
     const setStatus = (database: TestDatabase, id: string, status: string) =>
       database.prepare("UPDATE bug_reports SET status = ? WHERE id = ?").run(status, id);
 
-    it("14. never offers a report an admin already resolved, closed, or marked duplicate", async () => {
+    it("14. offers only a report an admin triaged, never a new or finished one", async () => {
       const { env, database } = setupTestEnvironment();
-      const open = seedBugReport(database, { title: "Open", ...fields }).id;
       const triaged = seedBugReport(database, { title: "Triaged", ...fields }).id;
-      setStatus(database, triaged, "triaged");
-      for (const status of ["resolved", "closed", "duplicate"]) {
-        const { id } = seedBugReport(database, { title: `Done ${status}`, ...fields });
-        setStatus(database, id, status);
+      for (const status of ["new", "needs_info", "in_progress", "resolved", "closed", "duplicate"]) {
+        seedBugReport(database, { title: `Not offered ${status}`, ...fields, status });
       }
 
-      expect((await poll(env)).sort()).toEqual([open, triaged].sort());
+      expect(await poll(env)).toEqual([triaged]);
     });
 
     it("15. offers only the earliest of identical submissions from one tenant", async () => {
