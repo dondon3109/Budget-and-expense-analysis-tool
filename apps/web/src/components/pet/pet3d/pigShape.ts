@@ -225,7 +225,7 @@ const JUVENILE: PigShape = {
   // Short straight arms hang clear of the body to a round hoofless paw, its tip coral past `hoofStart`.
   hoofLen: 0,
   hoofStart: 0.08,
-  armRest: 1.25,
+  armRest: 0.95,
   restOut: 0.9,
   restFrom: 0,
   restOver: 0.9,
@@ -279,7 +279,7 @@ const ADULT: PigShape = {
   elbowX: 0.98,
   elbowY: 1.66,
   elbowZ: 0.42,
-  wristX: 1.13,
+  wristX: 1.05,
   wristY: 1.42,
   wristZ: 0.46,
   armR: 0.24,
