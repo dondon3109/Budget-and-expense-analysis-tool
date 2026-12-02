@@ -1,4 +1,4 @@
-import { parseCsv, type CategoryRecord } from "@zoption/shared";
+import { parseCsv, TRANSACTION_MAX_MINOR, type CategoryRecord } from "@zoption/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -167,6 +167,28 @@ describe("import preparation", () => {
       "user:user-2:account:default",
     );
     expect(firstTenant.records[0]?.fingerprint).not.toBe(secondTenant.records[0]?.fingerprint);
+  });
+
+  it("refuses an amount above the transaction cap", async () => {
+    // 100,000,000,000.00 is the cap; the debit row is one centavo over it.
+    const csv = parseCsv(
+      [
+        "Date,Description,Debit,Credit,Category",
+        "2026-07-20,At the cap,,100000000000.00,Food & dining",
+        "2026-07-20,Over the cap,100000000000.01,,Food & dining",
+        "2026-07-20,Safe integer limit,,90071992547409.91,Food & dining",
+      ].join("\n"),
+    );
+    const prepared = await prepareImportRows(
+      csv,
+      { date: "Date", description: "Description", debit: "Debit", credit: "Credit" },
+      [...categories, ...uncategorizedCategories],
+      new Set(),
+      "user:user-1:account:default",
+    );
+    expect(prepared.rows.map((row) => row.status)).toEqual(["ready", "invalid", "invalid"]);
+    expect(prepared.rows[1]?.errors).toContain("Amount is too large for one transaction.");
+    expect(prepared.records.map((row) => row.amountMinor)).toEqual([TRANSACTION_MAX_MINOR]);
   });
 
   it("rejects a mapped non-PHP currency", async () => {

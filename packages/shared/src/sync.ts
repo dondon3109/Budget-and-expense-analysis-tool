@@ -17,11 +17,9 @@ import {
   monthStartSchema,
   resourceIdSchema,
   subscriptionInputSchema,
-  debtLinkedTransferInputSchema,
   familyRemittanceReceiveSchema,
   familyRemittanceSendSchema,
-  transactionInputSchema,
-  transactionUpdateSchema,
+  mobileSyncTransactionPayloadSchemas,
 } from "./schemas";
 import {
   accountTypes,
@@ -443,6 +441,14 @@ export const mobileSyncSnapshotResponseSchema = z
   })
   .strict();
 
+// Uncapped on amount: the Worker refuses an over-cap transaction per operation (push/rules.ts),
+// so one queued entry cannot fail a whole batch from an installed app.
+const {
+  transactionInputSchema: pushTransactionInputSchema,
+  transactionUpdateSchema: pushTransactionUpdateSchema,
+  debtLinkedTransferInputSchema: pushTransferInputSchema,
+} = mobileSyncTransactionPayloadSchemas;
+
 const operationIdentityShape = {
   operationId: uuidSchema,
   idempotencyKey: uuidSchema,
@@ -592,8 +598,8 @@ export const mobileSyncPushOperationSchema = z
     createOperation("category", categoryInputSchema),
     updateOperation("category", categoryUpdateSchema),
     deleteOperation("category"),
-    createOperation("transaction", transactionInputSchema),
-    updateOperation("transaction", transactionUpdateSchema),
+    createOperation("transaction", pushTransactionInputSchema),
+    updateOperation("transaction", pushTransactionUpdateSchema),
     deleteOperation("transaction"),
     createOperation("budget", mobileSyncBudgetInputSchema),
     updateOperation("budget", mobileSyncBudgetUpdateSchema),
@@ -615,7 +621,7 @@ export const mobileSyncPushOperationSchema = z
         .object({
           fromTransactionId: uuidSchema,
           toTransactionId: uuidSchema,
-          transfer: debtLinkedTransferInputSchema,
+          transfer: pushTransferInputSchema,
         })
         .strict()
         .refine((value) => value.fromTransactionId !== value.toTransactionId, {
@@ -623,7 +629,7 @@ export const mobileSyncPushOperationSchema = z
           message: "Transfer legs must use different IDs.",
         }),
     ),
-    updateOperation("transfer", z.object({ transfer: debtLinkedTransferInputSchema }).strict()),
+    updateOperation("transfer", z.object({ transfer: pushTransferInputSchema }).strict()),
     deleteOperation("transfer"),
     createOperation("remittance", mobileSyncRemittanceCreateSchema),
     updateOperation("remittance", mobileSyncRemittanceReceiveSchema),
@@ -653,7 +659,7 @@ export const mobileSyncPushOperationSchema = z
     }
     const transactionCreate =
       operation.entityType === "transaction" && operation.operationType === "create"
-        ? transactionInputSchema.safeParse(operation.payload)
+        ? pushTransactionInputSchema.safeParse(operation.payload)
         : null;
     if (transactionCreate?.success && transactionCreate.data.kind === "transfer") {
       context.addIssue({

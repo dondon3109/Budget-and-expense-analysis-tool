@@ -62,6 +62,7 @@ All notable product changes are documented here.
 
 ### Changed
 
+- One transaction or transfer can be at most 100,000,000,000.00 in any currency, on web, mobile, imports, and voice entry. Entries saved before this limit still show as before.
 - Android/iOS: the Transactions tab opens on a new All view that lists every transaction across all months, grouped by day. The tabs are now All, Monthly, Calendar, and Summary.
 - First-run setup runs in the same order on web and mobile: base currency, starting cash, your goal, your money habits, then Make it yours (theme and streak pet). Zoption suggests a currency from your browser or phone settings, and leaving the starting cash blank counts as zero. Mobile setup drops from up to 8 steps to 5 or 6.
 - Workspaces in a currency other than PHP no longer start with GCash and Maya accounts, and setup wording that only fits the Philippines is shown only in PHP workspaces.
