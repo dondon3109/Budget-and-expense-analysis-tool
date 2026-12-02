@@ -663,6 +663,13 @@ function buildModel(S: PandaShape): PandaModel {
       const b = Math.max(first!, second!);
       creases[v * 3] = real[a]! - real[b]!;
       creases[v * 3 + 1] = b === SNOUT ? 0 : smooth(0.028, 0.02, (real[a]! + real[b]!) / 2);
+      // A grown panda's round shoulder sits in the body with no fold line: the seam round its ball
+      // fades out, so no dark ring shows on the front of the shoulder.
+      if (S.grown && a === BODY && (b === ARM_L || b === ARM_R)) {
+        const { pivot, ballR } = arms[b - ARM_L]!;
+        const far = Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]);
+        creases[v * 3 + 1] = creases[v * 3 + 1]! * smooth(ballR * 1.1, ballR * 1.6, far);
+      }
 
       // Colors: the muzzle where it stands out of the face, keeping its exact normals, the nose,
       // the black fur, pink paw pads, and a soft blush on each cheek.
