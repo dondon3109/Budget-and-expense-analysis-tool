@@ -27,7 +27,7 @@ import {
   revisePayPalSubscription,
 } from "./paypal";
 import { cancelGooglePlaySubscription } from "./google-play";
-import { configuredPlanId } from "./plan-ids";
+import { configuredPlanId, requireOfferedPlanInterval } from "./plan-ids";
 import { reconcileBillingCheckout } from "./reconciliation";
 
 // Starting, changing, and cancelling a plan. Personal plans and family plans share these; a
@@ -54,6 +54,7 @@ export async function startCheckout(
   tenantId: string,
   request: CheckoutRequest,
 ): Promise<BillingCheckoutResponse> {
+  requireOfferedPlanInterval(request.plan, request.interval);
   let checkout = await repository.createCheckoutReference(env, tenantId, request);
   if (checkout.provider !== request.provider) {
     throw new HttpError(
@@ -194,6 +195,7 @@ export async function changePlan(
   familyTenantId: string | null,
   target: BillingPlanChangeRequest,
 ): Promise<BillingPlanChangeResponse> {
+  requireOfferedPlanInterval(target.plan, target.interval);
   const { subscription, current } = await renewingSubscription(
     repository,
     env,
