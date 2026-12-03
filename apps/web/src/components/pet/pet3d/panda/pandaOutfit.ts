@@ -74,7 +74,7 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 
 /**
  * The straw hat: a wide, shallow cone sitting down on the crown between the ears, tipped a touch
- * back and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
+ * forward, so the front brim rests on the head, and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
  * the brim, and a rolled edge, plus a darker woven band round the crown.
  */
 function strawHat(model: PandaModel) {
@@ -120,7 +120,7 @@ function strawHat(model: PandaModel) {
   band.position.y = tall * (1 - bandAt) - 0.05 * s * Math.sin(Math.PI * bandAt) ** 2 + 0.01 * s;
   hat.add(band);
   hat.position.copy(crown).add(new THREE.Vector3(0, -0.12 * s, 0));
-  hat.rotation.set(-0.06, 0, -0.1);
+  hat.rotation.set(0.05, 0, -0.1);
   hat.traverse((o) => (o.castShadow = true));
   return hat;
 }
