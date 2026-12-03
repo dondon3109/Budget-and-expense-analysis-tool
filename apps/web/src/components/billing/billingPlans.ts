@@ -1,6 +1,10 @@
 import {
-  PLAN_PRICES_MINOR,
+  BUDGET_WEEKLY_PROMO,
+  PLAN_INTERVALS,
   TIER_LIMITS,
+  isBudgetWeeklyPromoActive,
+  planPriceMinor,
+  planRegularPriceMinor,
   type BillingInterval,
   type BillingPlanKey,
   type BillingTier,
@@ -8,6 +12,7 @@ import {
 } from "@zoption/shared";
 
 import { formatMoney } from "../../lib/formatters";
+import { formatManilaDate } from "./billingPresentation";
 
 function aiActions({ monthly }: TierLimits): string {
   return `${monthly.ai_usage.toLocaleString("en-PH")} per month, shared across every AI feature`;
@@ -92,13 +97,60 @@ export const planFeatures: ReadonlyArray<{ feature: string } & Record<BillingTie
   },
 ];
 
-/** "₱149" or "₱1,490": whole pesos, because every plan price is. */
-export function planPrice(plan: BillingPlanKey, interval: BillingInterval): string {
-  return formatMoney(PLAN_PRICES_MINOR[plan][interval], "PHP");
+export const INTERVAL_NAMES: Record<BillingInterval, string> = {
+  week: "Weekly",
+  month: "Monthly",
+  year: "Yearly",
+};
+
+/**
+ * What a new checkout pays, as "₱149" or "₱1,490": whole pesos, because every plan price is. The
+ * weekly Budget plan shows its launch promo price while the promo runs.
+ */
+export function planPrice(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
+  return formatMoney(planPriceMinor(plan, interval, at), "PHP");
 }
 
-export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval): string {
-  return `${planPrice(plan, interval)}/${interval === "month" ? "month" : "year"}`;
+export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
+  return `${planPrice(plan, interval, at)}/${interval}`;
+}
+
+/** The intervals any of these plans is sold at, shortest first. */
+export function offeredIntervals(plans: readonly BillingPlanKey[]): BillingInterval[] {
+  return (["week", "month", "year"] as const).filter((interval) =>
+    plans.some((plan) => PLAN_INTERVALS[plan].includes(interval)),
+  );
+}
+
+export interface WeeklyPromoOffer {
+  price: string;
+  regularPrice: string;
+  /** Whole percent off the regular weekly price, rounded. */
+  savePercent: number;
+  /** "Dec 3, 2027": the Manila day new checkouts stop getting the promo price. */
+  endsOn: string;
+  /** For a screen reader, since the struck-through regular price is only visual. */
+  accessibleLabel: string;
+}
+
+/** The weekly Budget launch promo while it runs at `at`, or null once it has ended. */
+export function budgetWeeklyPromo(at: Date = new Date()): WeeklyPromoOffer | null {
+  if (!isBudgetWeeklyPromoActive(at)) return null;
+  const { priceMinor, regularPriceMinor, endsAt } = BUDGET_WEEKLY_PROMO;
+  const price = formatMoney(priceMinor, "PHP");
+  const regularPrice = formatMoney(regularPriceMinor, "PHP");
+  return {
+    price,
+    regularPrice,
+    savePercent: Math.round(((regularPriceMinor - priceMinor) * 100) / regularPriceMinor),
+    endsOn: formatManilaDate(endsAt) ?? "",
+    accessibleLabel: `Was ${regularPrice}, now ${price} a week`,
+  };
+}
+
+/** The regular price for the struck-through "was" figure. */
+export function planRegularPrice(plan: BillingPlanKey, interval: BillingInterval): string {
+  return formatMoney(planRegularPriceMinor(plan, interval), "PHP");
 }
 
 /** Yearly costs ten months, so the saving is the same for every plan. */
