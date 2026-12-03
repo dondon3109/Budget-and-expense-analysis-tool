@@ -1,0 +1,93 @@
+name: Dependency Audit
+
+# CI's static job fails a pull request only on high and critical advisories, so moderate ones,
+# including those with no fixed release yet, would otherwise sit unnoticed. This weekly run audits
+# the workspace at moderate and the standalone /promo npm project, and keeps one open
+# `dependency-audit` issue assigned to the repository owner while either audit fails: it opens the
+# issue, comments on it while the failure lasts, and closes it on the next clean run. It never
+# blocks a merge. GitHub delays scheduled runs under load and disables them after 60 days without
+# repository activity.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Both audits read only the lockfiles, so nothing is installed.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # pnpm audit honours auditConfig.ignoreGhsas in pnpm-workspace.yaml, as CI's audit does.
+      - name: Audit
+        id: audit
+        run: |
+          status=0
+          {
+            echo "## Workspace: pnpm audit --audit-level moderate"
+            echo
+            echo '```'
+            pnpm audit --audit-level moderate 2>&1 || status=1
+            echo '```'
+            echo
+            echo "## /promo: npm audit --audit-level moderate"
+            echo
+            echo '```'
+            (cd promo && npm audit --audit-level moderate 2>&1) || status=1
+            echo '```'
+          } > "$RUNNER_TEMP/audit.md"
+          cat "$RUNNER_TEMP/audit.md"
+          if [[ "$status" -eq 0 ]]; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Report the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLEAN: ${{ steps.audit.outputs.clean }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          open="$(gh issue list --label dependency-audit --state open --json number --jq '.[0].number // empty')"
+          if [[ "$CLEAN" == "true" ]]; then
+            if [[ -n "$open" ]]; then
+              gh issue close "$open" --comment "The weekly dependency audit passes again ($RUN_URL)."
+            fi
+            exit 0
+          fi
+          # An issue body or comment holds at most 65536 characters.
+          report="$(head -c 60000 "$RUNNER_TEMP/audit.md")"
+          if [[ -n "$open" ]]; then
+            gh issue comment "$open" --body "Still failing ($RUN_URL):
+
+          ${report}"
+          else
+            gh label create dependency-audit --color D93F0B \
+              --description "The weekly dependency audit found moderate or higher advisories" 2>/dev/null || true
+            gh issue create --label dependency-audit --assignee "$OWNER" \
+              --title "Dependency audit found advisories" \
+              --body "The weekly Dependency Audit found moderate or higher advisories ($RUN_URL). Update or override the affected package; when no fixed release exists, record the advisory in auditConfig.ignoreGhsas in pnpm-workspace.yaml with the reason, or leave this issue open until one ships. It closes itself on the next clean run.
+
+          ${report}"
+          fi
+          exit 1
