@@ -29,20 +29,17 @@ const SUBSCRIPTION_EVENT_TYPES = new Set([
 ]);
 
 /**
- * Money taken back ends the paid period at once, while Dodo may still report the subscription
- * itself as active. A partial refund is a goodwill adjustment and keeps access.
+ * Money taken back for good (a full refund, or a dispute lost or accepted) ends the paid period
+ * at once, while Dodo may still report the subscription itself as active, and also cancels the
+ * subscription at Dodo so it bills no further period. A partial refund is a goodwill adjustment
+ * and keeps access. An opened dispute is only logged: the seller can still win it, and a won
+ * one changes nothing.
  */
 const REVOCATION_EVENT_TYPES = new Map<string, string>([
   ["refund.succeeded", "refunded"],
-  ["dispute.opened", "disputed"],
+  ["dispute.lost", "dispute_lost"],
+  ["dispute.accepted", "dispute_accepted"],
 ]);
-
-/**
- * A full refund also cancels the subscription at Dodo, or it would bill the next period for a
- * plan the customer no longer has. An opened dispute does not: the seller can still win it, so
- * it only revokes access locally.
- */
-const PROVIDER_CANCEL_EVENT_TYPES = new Set(["refund.succeeded"]);
 
 interface LocalSubscription {
   providerSubscriptionId: string;
@@ -109,6 +106,18 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
     const data = asRecord(event?.data);
     if (!eventType || !data) throw invalidWebhook();
 
+    if (eventType === "dispute.opened") {
+      console.log(
+        JSON.stringify({
+          message: "Dodo dispute opened; no access change",
+          eventId,
+          disputeId: stringAt(data, "dispute_id"),
+          paymentId: stringAt(data, "payment_id"),
+        }),
+      );
+      return context.json({ received: true });
+    }
+
     const revokedProviderStatus = REVOCATION_EVENT_TYPES.get(eventType);
     if (revokedProviderStatus) {
       const paymentId = stringAt(data, "payment_id");
@@ -155,20 +164,22 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
         revocation: true,
       });
       // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
-      // again, so a cancel that failed the first time is retried with the webhook.
+      // again, so a cancel that failed the first time is retried with the webhook, and the
+      // daily reconciliation retries one Dodo stopped redelivering.
       const revoked = applyOutcome === "applied" || applyOutcome === "duplicate_or_stale";
       let providerCancel: "cancelled" | "already_ended" | "skipped" = "skipped";
-      if (revoked && PROVIDER_CANCEL_EVENT_TYPES.has(eventType)) {
+      if (revoked) {
         try {
           providerCancel = await cancelRefundedDodoSubscription(
             context.env,
             subscription.providerSubscriptionId,
           );
         } catch (error) {
-          // Access stays revoked; answering 5xx makes Dodo redeliver until the cancel lands.
+          // Access stays revoked; answering 5xx makes Dodo redeliver (8 attempts over about
+          // 27 hours), and the daily reconciliation retries after that.
           console.error(
             JSON.stringify({
-              message: "Dodo subscription could not be cancelled after a refund",
+              message: "Dodo subscription could not be cancelled after a revocation",
               eventId,
               eventType,
               subscriptionId: subscription.providerSubscriptionId,

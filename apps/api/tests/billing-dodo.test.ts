@@ -345,21 +345,56 @@ describe("Dodo Payments subscriptions", () => {
     ]);
   });
 
-  it("revokes a disputed subscription locally without cancelling it at Dodo", async () => {
+  it("leaves access and the subscription alone when a dispute is opened or won", async () => {
     const { env } = environment();
     const fetchMock = stubDodo();
     await openDodoCheckout(env);
     await reconcileBillingCheckout(billingRepository, env, TENANT_ID);
+    vi.spyOn(console, "log").mockImplementation(() => {});
 
-    const response = await deliver(env, "msg_dispute", {
-      type: "dispute.opened",
-      data: { payload_type: "Dispute", payment_id: PAYMENT_ID },
+    for (const [id, type] of [
+      ["msg_dispute", "dispute.opened"],
+      ["msg_dispute_won", "dispute.won"],
+    ] as const) {
+      const response = await deliver(env, id, {
+        type,
+        data: { payload_type: "Dispute", payment_id: PAYMENT_ID, dispute_id: "dsp_1" },
+      });
+      expect(response.status).toBe(200);
+    }
+
+    // The seller can still win an open dispute, and a won one leaves the payment in place.
+    expect(await billingRepository.getSummary(env, TENANT_ID)).toMatchObject({
+      plan: "zoption_pro",
+    });
+    expect(cancelCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it.each([
+    ["dispute.lost", "dispute_lost"],
+    ["dispute.accepted", "dispute_accepted"],
+  ])("revokes and cancels at Dodo on %s", async (type, providerStatus) => {
+    const { env, database } = environment();
+    const fetchMock = stubDodo();
+    await openDodoCheckout(env);
+    await reconcileBillingCheckout(billingRepository, env, TENANT_ID);
+
+    const response = await deliver(env, "msg_dispute_closed", {
+      type,
+      data: { payload_type: "Dispute", payment_id: PAYMENT_ID, dispute_id: "dsp_1" },
     });
 
     expect(response.status).toBe(200);
     expect(await billingRepository.getSummary(env, TENANT_ID)).toMatchObject({ plan: "free" });
-    // The seller can still win a dispute, so Dodo keeps billing until it is decided.
-    expect(cancelCalls(fetchMock)).toHaveLength(0);
+    expect(database.prepare("SELECT provider_status FROM billing_subscriptions").get()).toEqual({
+      provider_status: providerStatus,
+    });
+    expect(cancelCalls(fetchMock)).toEqual([
+      [
+        expect.stringMatching(new RegExp(`/subscriptions/${SUBSCRIPTION_ID}$`)),
+        expect.objectContaining({ body: JSON.stringify({ status: "cancelled" }) }),
+      ],
+    ]);
   });
 
   it("keeps a refund revoked and asks Dodo to retry when the cancel fails", async () => {
@@ -414,12 +449,12 @@ describe("Dodo Payments subscriptions", () => {
       });
       expect(response.status).toBe(200);
     }
-    // A second refund or dispute for the same subscription leaves the first marker in place.
+    // A second refund or lost dispute for the same subscription leaves the first marker.
     const { revokedAt } = database
       .prepare("SELECT revoked_at AS revokedAt FROM billing_subscriptions")
       .get() as { revokedAt: string | null };
     expect(revokedAt).not.toBeNull();
-    expect((await deliver(env, "msg_dispute", { ...refund, type: "dispute.opened" })).status).toBe(
+    expect((await deliver(env, "msg_dispute", { ...refund, type: "dispute.lost" })).status).toBe(
       200,
     );
 

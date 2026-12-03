@@ -489,12 +489,8 @@ export async function revisePayPalSubscription(
   return { approvalUrl: approvalUrl(env, payload) };
 }
 
-export async function cancelPayPalSubscription(
-  env: Bindings,
-  subscriptionId: string,
-  reason = "Canceled by the subscriber in Zoption.",
-): Promise<void> {
-  const response = await authenticatedProviderFetch(
+function postPayPalCancel(env: Bindings, subscriptionId: string, reason: string) {
+  return authenticatedProviderFetch(
     env,
     `${apiBaseUrl(env)}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
     {
@@ -503,13 +499,25 @@ export async function cancelPayPalSubscription(
       body: JSON.stringify({ reason }),
     },
   );
+}
+
+export async function cancelPayPalSubscription(
+  env: Bindings,
+  subscriptionId: string,
+): Promise<void> {
+  const response = await postPayPalCancel(
+    env,
+    subscriptionId,
+    "Canceled by the subscriber in Zoption.",
+  );
   if (!response.ok && response.status !== 204) throw providerError();
 }
 
 /**
  * Cancels an agreement whose payment was refunded or reversed, so PayPal bills it no more.
  * PayPal answers 422 to cancelling an agreement twice, so one already cancelled or expired is
- * left alone and a retried webhook still succeeds.
+ * left alone, and a 422 from a cancel that raced another one counts as already ended, so a
+ * retried webhook or the daily retry still succeeds.
  */
 export async function cancelRefundedPayPalSubscription(
   env: Bindings,
@@ -519,8 +527,33 @@ export async function cancelRefundedPayPalSubscription(
   if (normalizePayPalSubscriptionStatus(subscription.status) === "canceled") {
     return "already_ended";
   }
-  await cancelPayPalSubscription(env, subscriptionId, "Payment refunded or reversed.");
+  const response = await postPayPalCancel(env, subscriptionId, "Payment refunded or reversed.");
+  if (response.status === 422) return "already_ended";
+  if (!response.ok && response.status !== 204) throw providerError();
   return "cancelled";
+}
+
+export interface PayPalSale {
+  id: string;
+  /** `completed`, `partially_refunded`, `refunded`, `pending`, or `denied`. */
+  state: string;
+  billingAgreementId: string | null;
+}
+
+/**
+ * A subscription payment as PayPal holds it now. A refund webhook names only the refunded
+ * amount, so the sale's own state tells a full refund (`refunded`) from a partial one.
+ */
+export async function getPayPalSale(env: Bindings, saleId: string): Promise<PayPalSale> {
+  const response = await authenticatedProviderFetch(
+    env,
+    `${apiBaseUrl(env)}/v1/payments/sale/${encodeURIComponent(saleId)}`,
+  );
+  if (!response.ok) throw providerError();
+  const payload = asRecord(await response.json().catch(() => null));
+  const state = stringAt(payload, "state");
+  if (stringAt(payload, "id") !== saleId || !state) throw providerError();
+  return { id: saleId, state, billingAgreementId: stringAt(payload, "billing_agreement_id") };
 }
 
 /**
