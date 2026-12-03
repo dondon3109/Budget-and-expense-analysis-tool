@@ -51,6 +51,7 @@ pnpm verify:site                       # typecheck, lint, format, and the site V
 
 - Customer reviews render at build time. A newly approved review appears with the next deploy, and a production Pages build fails if `GET /api/reviews` fails.
 - Astro passes named slots as props its type check cannot see, so slot props on page components are optional.
+- The `@emnapi/runtime` dev dependency pins the peer that `@astrojs/check`'s WASM binding (`@astrojs/astro2tsx`) loads. Without it pnpm can resolve that peer to rolldown's `@emnapi/runtime@2` beta while the binding ships `@emnapi/core@1`, and `astro check` crashes with `this.bridge.setLastError is not a function`. Keep it on the `@emnapi/core` major that `@astrojs/astro2tsx` depends on.
 - `wrangler pages deploy` compiles `functions/` relative to its working directory, so deploy from `apps/site`.
 
 ## Related specs
