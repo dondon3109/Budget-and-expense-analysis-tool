@@ -114,6 +114,7 @@ All notable product changes are documented here.
 ### Fixed
 
 - Web: opening a shared budget link with Analytics allowed no longer sends the link's contents (envelope names and amounts, title, owner name, notes) to PostHog inside the page address. The Privacy Policy explains what was sent from October 17, 2026 until this fix.
+- A fully refunded or reversed plan payment, or a lost dispute, through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. A partial refund leaves your plan as it is, and an opened dispute no longer ends access while it is still undecided.
 - On Android, editing an income entry no longer fails with an "Unrecognized key: debtId" error.
 - Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
 - Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.
