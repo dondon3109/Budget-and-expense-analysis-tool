@@ -259,6 +259,24 @@ export async function cancelDodoSubscription(env: Bindings, subscriptionId: stri
   });
 }
 
+/**
+ * Ends a subscription whose payment was refunded at once, so Dodo bills it no more. The
+ * customer path above keeps the paid period; a refund has already returned it. A
+ * subscription that already ended is left alone, so a retried webhook still succeeds.
+ */
+export async function cancelRefundedDodoSubscription(
+  env: Bindings,
+  subscriptionId: string,
+): Promise<"cancelled" | "already_ended"> {
+  const subscription = await getDodoSubscription(env, subscriptionId);
+  if (normalizeDodoSubscriptionStatus(subscription.status) === "canceled") return "already_ended";
+  await dodoFetch(env, `/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: "cancelled" }),
+  });
+  return "cancelled";
+}
+
 function base64ToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   try {
     return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
