@@ -10,20 +10,20 @@
     "still": "remotion still src/index.ts ZoptionPromo out/still.png --frame=300"
   },
   "dependencies": {
-    "@react-three/fiber": "^9.8.1",
-    "@remotion/cli": "^4.0.543",
-    "@remotion/three": "^4.0.543",
-    "@remotion/transitions": "^4.0.543",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "^4.0.547",
+    "@remotion/three": "^4.0.547",
+    "@remotion/transitions": "^4.0.547",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "remotion": "^4.0.543",
-    "three": "^0.170.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@remotion/bundler": "^4.0.543",
     "@remotion/renderer": "^4.0.543",
-    "@types/react": "^19.3.0",
-    "@types/three": "^0.170.0",
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
     "typescript": "^5.9.3"
   },
   "overrides": {
