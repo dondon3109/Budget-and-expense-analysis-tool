@@ -158,6 +158,8 @@ const BABY = {
   // `z`) inside the neck, `r` thick there, to the cup, so the outline runs from under the cheek
   // over the shoulder in one curve (`r` 0: the cup alone).
   yoke: [0, 0, 0, 0] as readonly [number, number, number, number],
+  // How thick that slope ends at the shoulder, as a share of the arm's ball.
+  yokeEnd: 1.03,
   // How wide the head melts into the body round the back of the neck (0: the chin's 0.07 all round).
   neckBack: 0,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
@@ -283,24 +285,24 @@ const ADULT: PigShape = {
   // A pear: the torso narrows to sloping shoulders under the head and swells at the belly and
   // hips, so the arms splay out round it and the figure reads soft and round, not as a block.
   bodyY: 1.74,
-  bodyRx: 1.22,
+  bodyRx: 1.28,
   bodyRy: 1.2,
   bodyRz: 1.06,
-  bodyTaper: 0.4,
+  bodyTaper: 0.5,
   tummyY: 1.57,
   tummyZ: 0.52,
   tummyRx: 0.78,
   tummyRy: 0.76,
   tummyRz: 0.67,
-  shoulderX: 0.95,
+  shoulderX: 0.9,
   shoulderZ: 0.31,
-  yoke: [0.45, 0.31, 0.22, 0.13],
-  shoulderY: 1.88,
+  yoke: [0.45, 0.55, 0.22, 0.15],
+  shoulderY: 1.72,
   elbowX: 1.2,
   elbowY: 1.55,
   elbowZ: 0.47,
   wristX: 1.36,
-  wristY: 1.12,
+  wristY: 0.98,
   wristZ: 0.5,
   armR: 0.27,
   handR: 0.2,
@@ -315,7 +317,7 @@ const ADULT: PigShape = {
   footR: 0.38,
   trotter: 0.18,
   ballBlend: 0.3,
-  shoulderBlend: 0.42,
+  shoulderBlend: 0.3,
   top: 4.23,
   box: [1.75, 1.3, 1.55],
   view: 1.24,
@@ -323,10 +325,11 @@ const ADULT: PigShape = {
   // Its arm waves up nearer upright, the forearm curling in, so it waves in a soft curve.
   waveLean: 0.85,
   waveCurl: 0.4,
+  yokeEnd: 0.92,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
-const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.2 };
+const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.32 };
 
 const SHAPES: Record<PigStage, PigShape> = {
   baby: BABY,
@@ -611,9 +614,10 @@ function buildModel(S: PigShape): PigModel {
     const [yx, up, yz, yr] = S.yoke;
     if (!yr)
       return (x, y, z) => Math.hypot(x - shoulder[0], y - shoulder[1], z - shoulder[2]) - cupR;
-    // The slope ends just over the ball, so the outline runs from the neck down over the shoulder
-    // into the arm with no notch where the arm's own ball would stand proud of the body.
-    const overBall = S.armR * S.ballR * 1.03;
+    // The slope ends `yokeEnd` of the ball: just over it, so the outline runs from the neck down
+    // over the shoulder into the arm with no notch where the ball would stand proud of the body;
+    // or, on a grown pig, inside it, so the shoulder a raised arm leaves behind still slopes.
+    const overBall = S.armR * S.ballR * S.yokeEnd;
     return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, overBall);
   });
   /** The torso with its shoulders, which the sash is laid on. */

@@ -67,7 +67,7 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 }
 
 /**
- * The top hat, on the skull's crown between the ears, tipped a little back and to the viewer's
+ * The top hat, on the skull's crown between the ears, tipped a touch back and to the viewer's
  * right. A lathed profile: a brim curling up at its edge, a crown flaring a little toward its
  * rounded top, and a gold band round its foot.
  */
@@ -99,8 +99,10 @@ function topHat(model: PigModel, environment: THREE.Texture | null) {
   );
   band.position.y = 0.13 * s;
   hat.add(band);
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.19 * s, 0));
-  hat.rotation.set(-0.2, 0, -0.12);
+  // Seated just into the crown and tipped only a little, so the brim rests on the head all round
+  // and its back edge never sinks into the skull, which left it a sliver floating off the crown.
+  hat.position.copy(crown).add(new THREE.Vector3(0, -0.1 * s, 0));
+  hat.rotation.set(-0.07, 0, -0.12);
   hat.traverse((o) => (o.castShadow = true));
   return hat;
 }
@@ -114,7 +116,9 @@ function topHat(model: PigModel, environment: THREE.Texture | null) {
 function sash(model: PigModel, environment: THREE.Texture | null) {
   const left = model.bones[6]!.at;
   const right = model.bones[9]!.at;
-  const from = new THREE.Vector3(left[0] * 0.6, left[1] + 0.12, 0);
+  // It starts high on the shoulder's slope, above the arm's root, so it reads as worn over the
+  // shoulder rather than as a belt.
+  const from = new THREE.Vector3(left[0] * 0.6, left[1] + 0.35, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();
@@ -223,7 +227,8 @@ export function dressPig(
   hang(sash(model, environment), bones.body, model.bones[1]!.at);
   const { wrist } = model.hands[1]!;
   const coin = medallion(0.25, environment);
-  coin.position.set(wrist[0] + 0.02, wrist[1] - 0.05, wrist[2] + 0.21);
+  // Far enough in front that the trotter's toes stay behind it, not through its face.
+  coin.position.set(wrist[0] + 0.02, wrist[1] - 0.05, wrist[2] + 0.3);
   coin.rotation.set(0.05, -0.35, 0);
   hang(coin, bones.forearm, model.bones[11]!.at);
 }
