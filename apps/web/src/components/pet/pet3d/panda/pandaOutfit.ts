@@ -73,15 +73,15 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 }
 
 /**
- * The straw hat: a wide, shallow cone sitting down on the crown between the ears, tipped a touch
- * forward, so the front brim rests on the head, and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
+ * The straw hat: a wide, shallow cone about as wide as the head, sitting on the crown with its
+ * brim just over the ears, tipped a touch forward and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
  * the brim, and a rolled edge, plus a darker woven band round the crown.
  */
 function strawHat(model: PandaModel) {
   const s = model.face.scale;
   const crown = exit(model.skull, [0, model.bones[2]!.at[1], -0.05], [0, 1, 0]);
-  // Wide enough to read as a straw hat, small enough that the ears stand clear of its brim.
-  const brim = 0.78 * s;
+  // About as wide as the head, so it reads as a straw hat, its brim resting just over the ears.
+  const brim = 1.02 * s;
   const tall = 0.42 * s;
   const profile: [number, number][] = [[0, tall + 0.012 * s]];
   for (let i = 1; i <= 10; i += 1) {
@@ -117,9 +117,9 @@ function strawHat(model: PandaModel) {
     cloth(STRAW_BAND, "#d9a95a"),
   );
   band.rotation.x = Math.PI / 2;
-  band.position.y = tall * (1 - bandAt) - 0.05 * s * Math.sin(Math.PI * bandAt) ** 2 + 0.01 * s;
+  band.position.y = tall * (1 - bandAt) - 0.05 * s * Math.sin(Math.PI * bandAt) ** 2 - 0.004 * s;
   hat.add(band);
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.12 * s, 0));
+  hat.position.copy(crown).add(new THREE.Vector3(0, -0.09 * s, 0));
   hat.rotation.set(0.05, 0, -0.1);
   hat.traverse((o) => (o.castShadow = true));
   return hat;
