@@ -790,9 +790,14 @@ function buildModel(S: PandaShape): PandaModel {
       }
       // A grown panda's black stops a little below its head on a line drawn from the head's own
       // smooth surface, not where the mesh's vertices change from head to body, which zigzags. The
-      // white reaches further down under the chin than at the sides, so the line curves like fur.
+      // white reaches further down under the chin than at the sides, so the line curves like fur;
+      // `collarDip` drops it further down the middle of the chest, so from the front the black's
+      // top dips in a soft U under the chin instead of running straight across.
       if (S.collarGap) {
-        const gap = S.collarGap * (1.5 - sideways * sideways);
+        const chest = Math.max(z / (Math.hypot(x, z) || 1), 0) ** 2;
+        const gap =
+          S.collarGap * (1.5 - sideways * sideways) +
+          S.collarDip * chest * (1 - sideways * sideways) ** 2;
         band *= smooth(gap * 0.3, gap, d[HEAD]!);
       }
       black = Math.max(black, band);
