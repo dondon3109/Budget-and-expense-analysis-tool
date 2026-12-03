@@ -283,12 +283,13 @@ const ADULT: PigShape = {
   headY: 3.23,
   headScale: 0.86,
   // A pear: the torso narrows to sloping shoulders under the head and swells at the belly and
-  // hips, so the arms splay out round it and the figure reads soft and round, not as a block.
+  // hips, and the arms hang close down its sides with the hooves by the hips, so from the front
+  // its outline swells to the belly and never flares out toward the hooves.
   bodyY: 1.74,
-  bodyRx: 1.28,
+  bodyRx: 1.36,
   bodyRy: 1.2,
   bodyRz: 1.06,
-  bodyTaper: 0.5,
+  bodyTaper: 0.35,
   tummyY: 1.57,
   tummyZ: 0.52,
   tummyRx: 0.78,
@@ -297,14 +298,14 @@ const ADULT: PigShape = {
   shoulderX: 0.9,
   shoulderZ: 0.31,
   yoke: [0.45, 0.55, 0.22, 0.15],
-  shoulderY: 1.72,
-  elbowX: 1.2,
-  elbowY: 1.55,
+  shoulderY: 1.92,
+  elbowX: 1.1,
+  elbowY: 1.45,
   elbowZ: 0.47,
-  wristX: 1.36,
-  wristY: 0.98,
+  wristX: 1.05,
+  wristY: 1.15,
   wristZ: 0.5,
-  armR: 0.27,
+  armR: 0.3,
   handR: 0.2,
   pawR: 0.245,
   hipX: 0.55,
@@ -326,6 +327,9 @@ const ADULT: PigShape = {
   waveLean: 0.85,
   waveCurl: 0.4,
   yokeEnd: 0.92,
+  // The arms rest close against the belly, and push off it mostly forward, not out sideways.
+  armRest: 0.3,
+  restOut: 0.5,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
