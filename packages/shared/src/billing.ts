@@ -2,7 +2,13 @@
 // what a workspace's plan looks like to the web app and the phone. Plan prices and limits live in
 // `plans.ts`.
 
-import type { BillingPlanKey, BillingTier, FamilyBillingPlan, PersonalBillingPlan } from "./plans";
+import {
+  isPlanIntervalOffered,
+  type BillingPlanKey,
+  type BillingTier,
+  type FamilyBillingPlan,
+  type PersonalBillingPlan,
+} from "./plans";
 
 /** Shortest first. Only Zoption Budget sells a weekly plan (`PLAN_INTERVALS`). */
 export const billingIntervals = ["week", "month", "year"] as const;
@@ -133,7 +139,8 @@ export interface BillingCheckoutReconciliation {
 }
 
 /**
- * Google Play sells each plan as one subscription product with a monthly and a yearly base plan.
+ * Google Play sells each plan as one subscription product with a base plan per interval it is sold
+ * at (`PLAN_INTERVALS`): monthly and yearly, plus weekly for Zoption Budget.
  * These ids are created once in Play Console (Monetize > Subscriptions) and can never be reused,
  * so they are fixed here rather than configured. The app buys with them; the API maps a verified
  * purchase back to a plan with `googlePlayPlan`.
@@ -151,7 +158,10 @@ export const GOOGLE_PLAY_BASE_PLAN_IDS = {
   year: "yearly",
 } as const satisfies Record<BillingInterval, string>;
 
-/** The plan and interval a Play product and base plan sell, or null when they are not ours. */
+/**
+ * The plan and interval a Play product and base plan sell, or null when they are not ours or the
+ * plan is not sold at that interval.
+ */
 export function googlePlayPlan(
   productId: string,
   basePlanId: string,
@@ -160,5 +170,5 @@ export function googlePlayPlan(
     (key) => GOOGLE_PLAY_PRODUCT_IDS[key] === productId,
   );
   const interval = billingIntervals.find((key) => GOOGLE_PLAY_BASE_PLAN_IDS[key] === basePlanId);
-  return plan && interval ? { plan, interval } : null;
+  return plan && interval && isPlanIntervalOffered(plan, interval) ? { plan, interval } : null;
 }
