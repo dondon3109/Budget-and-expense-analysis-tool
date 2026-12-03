@@ -4,7 +4,8 @@
 
 import type { BillingPlanKey, BillingTier, FamilyBillingPlan, PersonalBillingPlan } from "./plans";
 
-export const billingIntervals = ["month", "year"] as const;
+/** Shortest first. Only Zoption Budget sells a weekly plan (`PLAN_INTERVALS`). */
+export const billingIntervals = ["week", "month", "year"] as const;
 export type BillingInterval = (typeof billingIntervals)[number];
 
 /** Where a subscription is paid. `google_play` is bought only inside the Play build of the app. */
@@ -145,6 +146,7 @@ export const GOOGLE_PLAY_PRODUCT_IDS = {
 } as const satisfies Record<BillingPlanKey, string>;
 
 export const GOOGLE_PLAY_BASE_PLAN_IDS = {
+  week: "weekly",
   month: "monthly",
   year: "yearly",
 } as const satisfies Record<BillingInterval, string>;
