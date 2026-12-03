@@ -120,7 +120,7 @@ function setup(old: OldSubscription, family = false) {
          FROM billing_subscriptions WHERE provider_subscription_id = ?`,
       )
       .get(id) as Record<string, unknown> | undefined;
-  return { env, snapshot, link, subscription };
+  return { env, database, snapshot, link, subscription };
 }
 
 const ENDED = { status: "canceled", periodEndsAt: "2026-10-01T00:00:00.000Z" };
@@ -228,5 +228,117 @@ describe("buying again with a different payer", () => {
     expect(link()?.id).toBe("payer-new");
     expect(subscription(OLD_SUBSCRIPTION)?.revokedAt).toBe("2026-12-01T00:00:00.000Z");
     expect(subscription(NEW_SUBSCRIPTION)).toMatchObject({ status: "active", revokedAt: null });
+  });
+});
+
+const OTHER_TENANT_ID = "tenant-a";
+const OTHER_SUBSCRIPTION = "sub-other";
+
+/** Links `payer-shared` to another tenant that has a live subscription with that payer. */
+function linkPayerToOtherTenant(database: DatabaseSync, provider: "paypal" | "dodo") {
+  database
+    .prepare("INSERT INTO tenants (id, kind, name) VALUES (?, 'user', 'Other')")
+    .run(OTHER_TENANT_ID);
+  database
+    .prepare(
+      `INSERT INTO billing_customers (tenant_id, provider, provider_customer_id)
+       VALUES (?, ?, 'payer-shared')`,
+    )
+    .run(OTHER_TENANT_ID, provider);
+  database
+    .prepare(
+      `INSERT INTO billing_subscriptions (
+         provider, provider_subscription_id, tenant_id, provider_customer_id, provider_plan_id,
+         plan, provider_status, status, interval, current_period_ends_at, cancel_at_period_end,
+         last_provider_occurred_at, last_provider_event_id
+       ) VALUES (?, ?, ?, 'payer-shared', ?, 'pro', 'active', 'active', 'month',
+                 '2099-01-01T00:00:00.000Z', 0, '2026-08-01T00:00:00.000Z', 'event-1')`,
+    )
+    .run(
+      provider,
+      OTHER_SUBSCRIPTION,
+      OTHER_TENANT_ID,
+      provider === "paypal" ? "P-pro-month" : "pdt_pro_month",
+    );
+  return () =>
+    database
+      .prepare(
+        "SELECT provider_customer_id AS id FROM billing_customers WHERE tenant_id = ? AND provider = ?",
+      )
+      .get(OTHER_TENANT_ID, provider) as { id: string } | undefined;
+}
+
+describe("a payer shared by two accounts", () => {
+  it.each(["paypal", "dodo"] as const)(
+    "applies a %s purchase for a second account and keeps the first account's link",
+    async (provider) => {
+      const { env, database, snapshot, link, subscription } = setup({ provider, ...ENDED });
+      const otherLink = linkPayerToOtherTenant(database, provider);
+
+      await expect(
+        billingRepository.applySubscriptionSnapshot(
+          env,
+          snapshot({ providerCustomerId: "payer-shared" }),
+        ),
+      ).resolves.toBe("applied");
+      expect(link()?.id).toBe("payer-shared");
+      expect(subscription(NEW_SUBSCRIPTION)).toMatchObject({
+        tenantId: TENANT_ID,
+        customerId: "payer-shared",
+        status: "active",
+      });
+      expect(otherLink()?.id).toBe("payer-shared");
+      expect(subscription(OTHER_SUBSCRIPTION)).toMatchObject({
+        tenantId: OTHER_TENANT_ID,
+        customerId: "payer-shared",
+        status: "active",
+      });
+    },
+  );
+
+  it("links a shared payer to an account buying for the first time", async () => {
+    const { env, database, snapshot, link, subscription } = setup({
+      provider: "paypal",
+      ...ENDED,
+    });
+    database.prepare("DELETE FROM billing_customers WHERE tenant_id = ?").run(TENANT_ID);
+    const otherLink = linkPayerToOtherTenant(database, "paypal");
+
+    await expect(
+      billingRepository.applySubscriptionSnapshot(
+        env,
+        snapshot({ providerCustomerId: "payer-shared" }),
+      ),
+    ).resolves.toBe("applied");
+    expect(link()?.id).toBe("payer-shared");
+    expect(subscription(NEW_SUBSCRIPTION)).toMatchObject({ tenantId: TENANT_ID });
+    expect(otherLink()?.id).toBe("payer-shared");
+  });
+
+  it("keeps later events for the first account's subscription on that account", async () => {
+    const { env, database, snapshot, subscription } = setup({ provider: "paypal", ...ENDED });
+    linkPayerToOtherTenant(database, "paypal");
+    await billingRepository.applySubscriptionSnapshot(
+      env,
+      snapshot({ providerCustomerId: "payer-shared" }),
+    );
+
+    await expect(
+      billingRepository.applySubscriptionSnapshot(
+        env,
+        snapshot({
+          providerSubscriptionId: OTHER_SUBSCRIPTION,
+          providerCustomerId: "payer-shared",
+          providerPlanId: "P-pro-month",
+          providerUpdateId: "renewal-other",
+          checkoutReference: null,
+        }),
+      ),
+    ).resolves.toBe("applied");
+    expect(subscription(OTHER_SUBSCRIPTION)).toMatchObject({
+      tenantId: OTHER_TENANT_ID,
+      status: "active",
+    });
+    expect(subscription(NEW_SUBSCRIPTION)).toMatchObject({ tenantId: TENANT_ID });
   });
 });
