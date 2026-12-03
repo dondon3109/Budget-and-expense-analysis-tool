@@ -1,7 +1,10 @@
 import { createAccountDeletionService } from "./account-deletion";
 import { createApp } from "./app";
 import { recheckGooglePlaySubscriptions } from "./billing/google-play-purchases";
-import { reconcileDueBillingCheckouts } from "./billing/scheduled-reconciliation";
+import {
+  reconcileDueBillingCheckouts,
+  retryRevokedSubscriptionCancels,
+} from "./billing/scheduled-reconciliation";
 import { trialEmailService } from "./billing/trial-emails";
 import { assistantRepository } from "./db/assistant";
 import { billingRepository } from "./db/billing";
@@ -175,6 +178,12 @@ export default {
         if (deleted > 0)
           console.log(JSON.stringify({ message: "Expired assistant chats deleted", deleted }));
         if (deleted < 100) break;
+      }
+    });
+    await runJob("revoked-subscription-cancels", async () => {
+      const result = await retryRevokedSubscriptionCancels(billingRepository, env, 25);
+      if (result.checked > 0) {
+        console.log(JSON.stringify({ message: "Revoked subscription cancels retried", ...result }));
       }
     });
     await runJob("account-deletions", async () => {

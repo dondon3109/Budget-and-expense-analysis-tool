@@ -150,6 +150,12 @@ export interface BillingDueCheckout extends BillingCheckoutReference {
   tenantId: string;
 }
 
+/** A revoked PayPal or Dodo subscription not yet seen ended at the provider. */
+export interface BillingRevokedSubscription {
+  provider: "paypal" | "dodo";
+  providerSubscriptionId: string;
+}
+
 export type BillingSubscriptionApplyOutcome =
   "applied" | "duplicate_or_stale" | "unmatched" | "rejected_plan";
 
@@ -217,6 +223,17 @@ export interface BillingRepository {
   ): Promise<BillingProviderSubscription[]>;
   getPendingCheckout(env: Bindings, tenantId: string): Promise<BillingCheckoutReference | null>;
   listDuePendingCheckouts(env: Bindings, limit: number): Promise<BillingDueCheckout[]>;
+  /** Revoked by money taken back, provider cancel unconfirmed; least recently checked first. */
+  listRevokedUncancelledSubscriptions(
+    env: Bindings,
+    limit: number,
+  ): Promise<BillingRevokedSubscription[]>;
+  /** Records a provider cancel check; `confirmed` once the provider subscription has ended. */
+  recordProviderCancelCheck(
+    env: Bindings,
+    subscription: BillingRevokedSubscription,
+    confirmed: boolean,
+  ): Promise<void>;
   recordCheckoutReconciliation(
     env: Bindings,
     tenantId: string,
@@ -763,6 +780,36 @@ export const billingRepository: BillingRepository = {
       .bind(boundedLimit)
       .all<BillingDueCheckout>();
     return rows.results;
+  },
+
+  async listRevokedUncancelledSubscriptions(env, limit) {
+    const boundedLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+    // Only revocations that take money back owe a cancel. A row revoked by an opened dispute
+    // (`DISPUTED`/`disputed`, written before disputes stopped revoking) does not.
+    const rows = await env.DB.prepare(
+      `SELECT provider, provider_subscription_id AS providerSubscriptionId
+       FROM billing_subscriptions
+       WHERE revoked_at IS NOT NULL AND provider_cancel_confirmed_at IS NULL
+         AND ((provider = 'paypal' AND provider_status IN ('REFUNDED', 'REVERSED'))
+           OR (provider = 'dodo'
+             AND provider_status IN ('refunded', 'dispute_lost', 'dispute_accepted')))
+       ORDER BY updated_at, revoked_at
+       LIMIT ?`,
+    )
+      .bind(boundedLimit)
+      .all<BillingRevokedSubscription>();
+    return rows.results;
+  },
+
+  async recordProviderCancelCheck(env, subscription, confirmed) {
+    await env.DB.prepare(
+      `UPDATE billing_subscriptions
+       SET provider_cancel_confirmed_at = CASE WHEN ? THEN datetime('now') ELSE NULL END,
+           updated_at = datetime('now')
+       WHERE provider = ? AND provider_subscription_id = ? AND revoked_at IS NOT NULL`,
+    )
+      .bind(confirmed ? 1 : 0, subscription.provider, subscription.providerSubscriptionId)
+      .run();
   },
 
   async recordCheckoutReconciliation(env, tenantId, reference, providerStatus, errorCode) {
