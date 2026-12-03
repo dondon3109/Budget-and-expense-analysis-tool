@@ -3,7 +3,11 @@ import { isFamilyPlan } from "@zoption/shared";
 import { configuredPlan } from "../billing/plan-ids";
 import { HttpError } from "../errors";
 import type { Bindings } from "../types";
-import type { BillingSubscriptionApplyOutcome, BillingSubscriptionSnapshot } from "./billing";
+import {
+  type BillingSubscriptionApplyOutcome,
+  type BillingSubscriptionSnapshot,
+  CHECKOUT_BLOCKING_SUBSCRIPTION_CONDITION,
+} from "./billing";
 import { databaseMessage } from "./billing-usage";
 
 function isWebhookDuplicateError(error: unknown): boolean {
@@ -26,6 +30,12 @@ export interface SubscriptionOwner {
  * new subscription is matched to the checkout that sold it and inherits its family, or, for a
  * Google Play purchase, to the `owner` it was verified for; an update older than the stored one
  * is ignored. A stored subscription never moves to another owner.
+ *
+ * A tenant keeps one linked payer (PayPal) or customer (Dodo) per provider. An event for a stored
+ * subscription must come from the payer recorded on that subscription. A new subscription from a
+ * different payer re-links the tenant only while none of its subscriptions with that provider is
+ * live (unrevoked and renewing or inside a paid period), so buying again with another PayPal
+ * account or card after a cancellation or refund works, but a live plan is never taken over.
  *
  * A revocation (refund, reversal, dispute) applies whatever its timestamp and marks the row
  * `revoked_at`. Nothing is written over a revoked row afterwards: the provider may still report
@@ -151,17 +161,27 @@ export async function applySubscriptionUpdate(
     return "rejected_plan";
   }
 
-  if (update.providerCustomerId) {
+  // The tenant's linked payer still guards a subscription with no payer of its own on record; a
+  // stored payer was matched above, and stays valid after the tenant re-links to a new one.
+  const liveSubscriptionCondition = `revoked_at IS NULL AND ${CHECKOUT_BLOCKING_SUBSCRIPTION_CONDITION}`;
+  if (update.providerCustomerId && !existingSubscription?.providerCustomerId) {
     const customerLink = await env.DB.prepare(
-      `SELECT provider_customer_id AS providerCustomerId
+      `SELECT provider_customer_id AS providerCustomerId,
+              EXISTS (
+                SELECT 1 FROM billing_subscriptions
+                WHERE provider = billing_customers.provider
+                  AND tenant_id = billing_customers.tenant_id
+                  AND ${liveSubscriptionCondition}
+              ) AS hasLiveSubscription
        FROM billing_customers
        WHERE provider = ? AND tenant_id = ?`,
     )
       .bind(update.provider, tenantId)
-      .first<{ providerCustomerId: string | null }>();
+      .first<{ providerCustomerId: string | null; hasLiveSubscription: number }>();
     if (
       customerLink?.providerCustomerId &&
-      customerLink.providerCustomerId !== update.providerCustomerId
+      customerLink.providerCustomerId !== update.providerCustomerId &&
+      (existingSubscription || customerLink.hasLiveSubscription)
     ) {
       throw new HttpError(409, "invalid_webhook_ownership", "Invalid billing ownership.");
     }
@@ -186,8 +206,17 @@ export async function applySubscriptionUpdate(
            provider_customer_id = excluded.provider_customer_id,
            updated_at = datetime('now')
          WHERE billing_customers.provider_customer_id IS NULL
-            OR billing_customers.provider_customer_id = excluded.provider_customer_id`,
-      ).bind(tenantId, update.provider, update.providerCustomerId),
+            OR billing_customers.provider_customer_id = excluded.provider_customer_id
+            OR (
+              ? = 1
+              AND NOT EXISTS (
+                SELECT 1 FROM billing_subscriptions
+                WHERE provider = excluded.provider
+                  AND tenant_id = excluded.tenant_id
+                  AND ${liveSubscriptionCondition}
+              )
+            )`,
+      ).bind(tenantId, update.provider, update.providerCustomerId, existingSubscription ? 0 : 1),
     );
   }
   statements.push(
