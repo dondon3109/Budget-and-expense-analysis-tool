@@ -160,7 +160,9 @@ const BABY = {
   yoke: [0, 0, 0, 0] as readonly [number, number, number, number],
   // How thick that slope ends at the shoulder, as a share of the arm's ball.
   yokeEnd: 1.03,
-  // How wide the head melts into the body round the back of the neck (0: the chin's 0.07 all round).
+  // How wide the chin melts into the body: 0.07 is a narrow crease, more a soft fold.
+  chinBlend: 0.07,
+  // How wide the head melts into the body round the back of the neck (0: the chin's all round).
   neckBack: 0,
   // Each leg runs from its hip to its foot, `legR` thick at the hip and `footR` at the foot. A
   // sitting pig's legs stretch forward and end in a flat round sole facing front; a standing pig's
@@ -280,16 +282,17 @@ const JUVENILE: PigShape = {
  */
 const ADULT: PigShape = {
   ...JUVENILE,
-  headY: 3.23,
-  headScale: 0.86,
+  // A small head on a big body, like the reference: the head is about a third of its height.
+  headY: 2.95,
+  headScale: 0.72,
   // A pear: the torso narrows to sloping shoulders under the head and swells at the belly and
   // hips, and the arms hang close down its sides with the hooves by the hips, so from the front
   // its outline swells to the belly and never flares out toward the hooves.
-  bodyY: 1.74,
-  bodyRx: 1.36,
-  bodyRy: 1.2,
+  bodyY: 1.63,
+  bodyRx: 1.3,
+  bodyRy: 1.26,
   bodyRz: 1.06,
-  bodyTaper: 0.35,
+  bodyTaper: 0.5,
   tummyY: 1.57,
   tummyZ: 0.52,
   tummyRx: 0.78,
@@ -297,21 +300,22 @@ const ADULT: PigShape = {
   tummyRz: 0.67,
   shoulderX: 0.9,
   shoulderZ: 0.31,
-  yoke: [0.45, 0.55, 0.22, 0.15],
-  shoulderY: 1.92,
-  elbowX: 1.1,
-  elbowY: 1.45,
+  yoke: [0.5, 0.5, 0.22, 0.3],
+  shoulderY: 1.62,
+  elbowX: 1.25,
+  elbowY: 1.25,
   elbowZ: 0.47,
-  wristX: 1.05,
-  wristY: 1.15,
-  wristZ: 0.5,
+  // The hooves hang down in front of the belly, inside its outline, not out past its sides.
+  wristX: 0.95,
+  wristY: 0.97,
+  wristZ: 0.8,
   armR: 0.3,
   handR: 0.2,
-  pawR: 0.245,
-  hipX: 0.55,
+  pawR: 0.21,
+  hipX: 0.52,
   hipY: 0.87,
   hipZ: 0.09,
-  footX: 0.6,
+  footX: 0.54,
   footY: 0.34,
   footZ: 0.27,
   legR: 0.43,
@@ -319,21 +323,23 @@ const ADULT: PigShape = {
   trotter: 0.18,
   ballBlend: 0.3,
   shoulderBlend: 0.3,
-  top: 4.23,
+  top: 3.8,
   box: [1.75, 1.3, 1.55],
-  view: 1.24,
+  view: 1.11,
   shadow: [3.1, 1.7, 0.17],
   // Its arm waves up nearer upright, the forearm curling in, so it waves in a soft curve.
   waveLean: 0.85,
   waveCurl: 0.4,
   yokeEnd: 0.92,
-  // The arms rest close against the belly, and push off it mostly forward, not out sideways.
-  armRest: 0.3,
-  restOut: 0.5,
+  // The arms lie flush along the belly, just clear of it.
+  armRest: 0.2,
+  restOut: 1,
+  // The chin melts into the chest in a soft fold, not a crease under the jaw.
+  chinBlend: 0.25,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
-const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.32 };
+const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.2 };
 
 const SHAPES: Record<PigStage, PigShape> = {
   baby: BABY,
@@ -655,9 +661,12 @@ function buildModel(S: PigShape): PigModel {
    * waving pig's arms are pieces of their own (`waves`), meshed apart and left out `withArms` false.
    */
   function pigDistance(x: number, y: number, z: number, withArms = true) {
-    // The chin sits on the body in a narrow crease; round the sides and back of a standing pig's
-    // neck it melts in over `neckBack`, so the nape and the slope down to the shoulders are one curve.
-    const neck = S.neckBack ? 0.07 + (S.neckBack - 0.07) * smooth(0.35, -0.2, z) : 0.07;
+    // The chin sits on the body in a crease `chinBlend` wide; round the sides and back of a standing
+    // pig's neck it melts in over `neckBack`, so the nape and the slope down to the shoulders are one
+    // curve.
+    const neck = S.neckBack
+      ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
+      : S.chinBlend;
     let d = smin(torso(x, y, z), head(x, y, z), neck);
     for (let side = 0; side < 2; side += 1) {
       if (S.waves) d = smin(d, cups[side]!(x, y, z), S.shoulderBlend);
