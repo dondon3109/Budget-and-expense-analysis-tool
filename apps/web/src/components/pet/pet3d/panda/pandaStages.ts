@@ -145,6 +145,9 @@ const BABY = {
   shoulderMelt: 0.22,
   // How much of each mittened arm's ball the body keeps as its own shoulder (1: all of it).
   socket: 1,
+  // How far up the neck's slope each mittened arm carries its shoulder (see `arm` in
+  // pandaShape.ts; 0: the ball alone).
+  deltoid: 0,
   neckBlend: 0.07,
   // A grown panda's shoulders fill up toward its neck in a soft hump across its back and chest,
   // `yoke` thick (0 for none), so its outline runs from the head out over the shoulders in one
@@ -288,6 +291,9 @@ const ADULT: PandaShape = {
   // Its shoulders sit low, under the slope from the neck, and keep only part of each arm's ball,
   // so a raised arm leaves a sloping shoulder behind rather than a ledge.
   socket: 0.7,
+  // Each arm carries its shoulder most of the way up the neck's slope, so from the front the
+  // outline runs from the neck to the elbow in one curve, with no notch where the arm starts.
+  deltoid: 0.8,
   neckBlend: 0.38,
   yoke: 0,
   neckSlope: [0.4, 2.85, 0.42],

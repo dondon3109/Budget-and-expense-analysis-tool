@@ -283,6 +283,22 @@ function buildModel(S: PandaShape): PandaModel {
     const ballR = radius(root / steps) * S.shoulderBall;
     const ball = (x: number, y: number, z: number) =>
       Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ballR;
+    // A grown panda's arm carries the top of its shoulder with it: a short cone from its ball up
+    // the neck's slope, sinking just under the body's own slope at its top, so from the front the
+    // black runs from the neck over the shoulder into the arm in one curve, with no notch where the
+    // arm's ball meets the body. Raised, it swings down into the body, which keeps a sloping
+    // shoulder of its own (`socket`).
+    const [neckX, neckY, neckR] = S.neckSlope;
+    const toNeck = sub([side * neckX, neckY, pivot[2] * 0.5], pivot);
+    const span = Math.hypot(...toNeck) || 1;
+    const reach = Math.min(S.deltoid, span);
+    const capTop: Vec3 = [
+      pivot[0] + (toNeck[0] * reach) / span,
+      pivot[1] + (toNeck[1] * reach) / span,
+      pivot[2] + (toNeck[2] * reach) / span,
+    ];
+    const capR = ballR * S.socket + (neckR - ballR * S.socket) * (reach / span) - 0.015;
+    const cap = S.deltoid ? roundCone(pivot, capTop, ballR, capR) : () => Infinity;
     const segments = points
       .slice(1)
       .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
@@ -340,16 +356,17 @@ function buildModel(S: PandaShape): PandaModel {
         return at;
       },
       bound: bound(
-        [...points, tip, pivot, ...(hand ? [hand.palmAt, ...hand.tips] : [])],
+        [...points, tip, pivot, capTop, ...(hand ? [hand.palmAt, ...hand.tips] : [])],
         [
           ...points.map((_, i) => radius(i / steps)),
           hoofR,
+          ballR,
           ballR,
           ...(hand ? [hand.palmR, ...hand.tips.map(() => hand.fingerR)] : []),
         ],
       ),
       distance(x: number, y: number, z: number) {
-        let d = S.mitten ? ball(x, y, z) : Infinity;
+        let d = S.mitten ? smin(ball(x, y, z), cap(x, y, z), 0.15) : Infinity;
         for (const segment of segments) d = Math.min(d, segment(x, y, z));
         return smin(d, hoof(x, y, z), pawBlend);
       },
@@ -361,7 +378,8 @@ function buildModel(S: PandaShape): PandaModel {
       piece(x: number, y: number, z: number) {
         let d = Infinity;
         for (let i = root; i < steps; i += 1) d = Math.min(d, segments[i]!(x, y, z));
-        return smin(smin(ball(x, y, z), d, 0.2), hoof(x, y, z), pawBlend);
+        const top = smin(ball(x, y, z), cap(x, y, z), 0.15);
+        return smin(smin(top, d, 0.2), hoof(x, y, z), pawBlend);
       },
       /**
        * The arm joined to `rest` (the distance to the rest of the figure). Only the top of the
