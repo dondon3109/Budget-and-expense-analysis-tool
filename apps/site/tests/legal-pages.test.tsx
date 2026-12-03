@@ -87,7 +87,21 @@ describe("legal pages", () => {
       screen.getByText(/deleted with your account, and your goals and optional/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/full link address was included in analytics events sent to PostHog/i),
+      screen.getByText(/full link address was included in analytics data sent to PostHog/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/the totals across them/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/saved on their analytics profile as the first page/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/a link made with No expiration keeps opening/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/We are deleting PostHog data that contains these links/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, the events carry no financial detail/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, no financial records/i),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(7);
   });
