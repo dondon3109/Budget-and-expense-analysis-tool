@@ -492,6 +492,7 @@ export async function revisePayPalSubscription(
 export async function cancelPayPalSubscription(
   env: Bindings,
   subscriptionId: string,
+  reason = "Canceled by the subscriber in Zoption.",
 ): Promise<void> {
   const response = await authenticatedProviderFetch(
     env,
@@ -499,10 +500,27 @@ export async function cancelPayPalSubscription(
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "Canceled by the subscriber in Zoption." }),
+      body: JSON.stringify({ reason }),
     },
   );
   if (!response.ok && response.status !== 204) throw providerError();
+}
+
+/**
+ * Cancels an agreement whose payment was refunded or reversed, so PayPal bills it no more.
+ * PayPal answers 422 to cancelling an agreement twice, so one already cancelled or expired is
+ * left alone and a retried webhook still succeeds.
+ */
+export async function cancelRefundedPayPalSubscription(
+  env: Bindings,
+  subscriptionId: string,
+): Promise<"cancelled" | "already_ended"> {
+  const subscription = await getPayPalSubscription(env, subscriptionId);
+  if (normalizePayPalSubscriptionStatus(subscription.status) === "canceled") {
+    return "already_ended";
+  }
+  await cancelPayPalSubscription(env, subscriptionId, "Payment refunded or reversed.");
+  return "cancelled";
 }
 
 /**

@@ -2,6 +2,7 @@ import type { BillingInterval } from "@zoption/shared";
 import { Hono } from "hono";
 
 import {
+  cancelRefundedDodoSubscription,
   getDodoPayment,
   getDodoSubscription,
   isValidDodoWebhookHeaders,
@@ -35,6 +36,13 @@ const REVOCATION_EVENT_TYPES = new Map<string, string>([
   ["refund.succeeded", "refunded"],
   ["dispute.opened", "disputed"],
 ]);
+
+/**
+ * A full refund also cancels the subscription at Dodo, or it would bill the next period for a
+ * plan the customer no longer has. An opened dispute does not: the seller can still win it, so
+ * it only revokes access locally.
+ */
+const PROVIDER_CANCEL_EVENT_TYPES = new Set(["refund.succeeded"]);
 
 interface LocalSubscription {
   providerSubscriptionId: string;
@@ -146,6 +154,34 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
         checkoutReference: null,
         revocation: true,
       });
+      // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
+      // again, so a cancel that failed the first time is retried with the webhook.
+      const revoked = applyOutcome === "applied" || applyOutcome === "duplicate_or_stale";
+      let providerCancel: "cancelled" | "already_ended" | "skipped" = "skipped";
+      if (revoked && PROVIDER_CANCEL_EVENT_TYPES.has(eventType)) {
+        try {
+          providerCancel = await cancelRefundedDodoSubscription(
+            context.env,
+            subscription.providerSubscriptionId,
+          );
+        } catch (error) {
+          // Access stays revoked; answering 5xx makes Dodo redeliver until the cancel lands.
+          console.error(
+            JSON.stringify({
+              message: "Dodo subscription could not be cancelled after a refund",
+              eventId,
+              eventType,
+              subscriptionId: subscription.providerSubscriptionId,
+              errorCode: error instanceof HttpError ? error.code : "unknown",
+            }),
+          );
+          throw new HttpError(
+            502,
+            "billing_provider_error",
+            "The billing provider could not cancel the subscription.",
+          );
+        }
+      }
       console.log(
         JSON.stringify({
           message: "Dodo revocation processed",
@@ -153,6 +189,7 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
           eventType,
           subscriptionId: subscription.providerSubscriptionId,
           applyOutcome,
+          providerCancel,
         }),
       );
       return context.json({ received: true });

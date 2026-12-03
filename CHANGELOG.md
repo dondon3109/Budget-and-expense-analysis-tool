@@ -113,6 +113,7 @@ All notable product changes are documented here.
 
 ### Fixed
 
+- A refunded or reversed plan payment through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. An opened dispute still ends access but does not cancel the subscription, since the dispute can still go either way.
 - On Android, editing an income entry no longer fails with an "Unrecognized key: debtId" error.
 - Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
 - Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.

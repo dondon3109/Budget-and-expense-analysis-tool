@@ -21,6 +21,15 @@ function verifiedResponse() {
   return new Response(JSON.stringify({ verification_status: "SUCCESS" }), { status: 200 });
 }
 
+/** PayPal's read of the agreement, before the route cancels it. */
+function agreementResponse(status = "ACTIVE") {
+  return Response.json({ id: SUBSCRIPTION_ID, status, plan_id: PLAN_ID });
+}
+
+function cancelledResponse() {
+  return new Response(null, { status: 204 });
+}
+
 function headers() {
   return {
     "Content-Type": "application/json",
@@ -112,11 +121,13 @@ afterEach(() => {
 });
 
 describe("PayPal revocation webhooks", () => {
-  it("revokes Pro locally when a subscription payment is refunded", async () => {
+  it("revokes Pro and cancels the agreement when a subscription payment is refunded", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(tokenResponse())
-      .mockResolvedValueOnce(verifiedResponse());
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse())
+      .mockResolvedValueOnce(cancelledResponse());
     vi.stubGlobal("fetch", fetchMock);
     const { env, subscription } = environment();
 
@@ -136,8 +147,122 @@ describe("PayPal revocation webhooks", () => {
       currentPeriodEndsAt: "2026-08-02T00:00:00.000Z",
       cancelAtPeriodEnd: 0,
     });
-    // The revocation is local: PayPal is never asked about the still-active agreement.
+    // PayPal still reports the agreement active, so it is cancelled to stop the next charge.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toMatch(
+      new RegExp(`/v1/billing/subscriptions/${SUBSCRIPTION_ID}$`),
+    );
+    expect(String(fetchMock.mock.calls[3]?.[0])).toMatch(
+      new RegExp(`/v1/billing/subscriptions/${SUBSCRIPTION_ID}/cancel$`),
+    );
+    expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({ method: "POST" });
+  });
+
+  it("revokes and cancels when PayPal reverses a subscription sale", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse())
+      .mockResolvedValueOnce(cancelledResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const { env, subscription, entitlement } = environment();
+
+    const response = await post(env, {
+      id: "WH-sale-reversal",
+      event_type: "PAYMENT.SALE.REVERSED",
+      create_time: "2026-08-02T00:00:00.000Z",
+      resource_type: "sale",
+      resource: { id: "sale-1", billing_agreement_id: SUBSCRIPTION_ID },
+    });
+
+    expect(response.status).toBe(200);
+    expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "REVERSED" });
+    expect(entitlement()).toBe(0);
+    expect(String(fetchMock.mock.calls[3]?.[0])).toMatch(/\/cancel$/);
+  });
+
+  it("revokes a disputed subscription locally without cancelling it at PayPal", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(verifiedResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const { env, subscription } = environment();
+
+    const response = await post(env, {
+      id: "WH-matched-dispute",
+      event_type: "CUSTOMER.DISPUTE.CREATED",
+      create_time: "2026-08-04T00:00:00.000Z",
+      resource_type: "dispute",
+      resource: { id: "PP-D-2", custom_id: "checkout-ref" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "DISPUTED" });
+    // The seller can still win a dispute, so PayPal is never asked to cancel.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps access revoked and asks PayPal to retry when the cancel fails", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse())
+      .mockResolvedValueOnce(new Response("unavailable", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { env, subscription, entitlement } = environment();
+    const refund = {
+      id: "WH-refund-retry",
+      event_type: "PAYMENT.SALE.REFUNDED",
+      create_time: "2026-08-02T00:00:00.000Z",
+      resource_type: "refund",
+      resource: { id: "refund-retry", billing_agreement_id: SUBSCRIPTION_ID },
+    };
+
+    const failed = await post(env, refund);
+    expect(failed.status).toBe(502);
+    expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "REFUNDED" });
+    expect(entitlement()).toBe(0);
+    expect(JSON.stringify(errorSpy.mock.calls)).toContain("could not be cancelled");
+
+    // The redelivery is a duplicate locally but still cancels the agreement.
+    fetchMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse())
+      .mockResolvedValueOnce(cancelledResponse());
+    const retried = await post(env, refund);
+    expect(retried.status).toBe(200);
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toMatch(/\/cancel$/);
+    expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "REFUNDED" });
+  });
+
+  it("acknowledges a redelivered refund once PayPal already cancelled the agreement", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse())
+      .mockResolvedValueOnce(cancelledResponse())
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(agreementResponse("CANCELLED"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { env } = environment();
+    const refund = {
+      id: "WH-refund-twice",
+      event_type: "PAYMENT.SALE.REFUNDED",
+      create_time: "2026-08-02T00:00:00.000Z",
+      resource_type: "refund",
+      resource: { id: "refund-twice", billing_agreement_id: SUBSCRIPTION_ID },
+    };
+
+    expect((await post(env, refund)).status).toBe(200);
+    expect((await post(env, refund)).status).toBe(200);
+    // The second delivery reads the agreement and does not cancel it twice.
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(String(fetchMock.mock.calls[5]?.[0])).not.toMatch(/\/cancel$/);
   });
 
   it("keeps a refunded subscription revoked through a newer provider update", async () => {
@@ -317,6 +442,7 @@ describe("PayPal revocation webhooks", () => {
       .fn()
       .mockResolvedValueOnce(tokenResponse())
       .mockResolvedValueOnce(verifiedResponse());
+    fetchMock.mockResolvedValueOnce(agreementResponse()).mockResolvedValueOnce(cancelledResponse());
     vi.stubGlobal("fetch", fetchMock);
     const { env, subscription } = environment();
 
@@ -330,7 +456,7 @@ describe("PayPal revocation webhooks", () => {
 
     expect(response.status).toBe(200);
     expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "REVERSED" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("acknowledges a dispute that names no subscription without revoking anything", async () => {
@@ -400,6 +526,7 @@ describe("PayPal revocation webhooks", () => {
       .fn()
       .mockResolvedValueOnce(tokenResponse())
       .mockResolvedValueOnce(verifiedResponse());
+    fetchMock.mockResolvedValueOnce(agreementResponse()).mockResolvedValueOnce(cancelledResponse());
     vi.stubGlobal("fetch", fetchMock);
     const { env, subscription, entitlement } = environment("P-retired");
     expect(entitlement()).toBe(1);

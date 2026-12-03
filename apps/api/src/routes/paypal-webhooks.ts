@@ -2,6 +2,7 @@ import type { BillingInterval } from "@zoption/shared";
 import { Hono } from "hono";
 
 import {
+  cancelRefundedPayPalSubscription,
   getPayPalSubscription,
   isPayPalCheckoutPending,
   isValidPayPalWebhookHeaders,
@@ -21,19 +22,32 @@ const SUBSCRIPTION_EVENT_TYPES = new Set([
   "BILLING.SUBSCRIPTION.PAYMENT.FAILED",
   "PAYMENT.SALE.COMPLETED",
   "PAYMENT.SALE.REFUNDED",
+  "PAYMENT.SALE.REVERSED",
   "PAYMENT.CAPTURE.REVERSED",
   "CUSTOMER.DISPUTE.CREATED",
 ]);
 
 /**
- * A refunded payment, a reversed capture, or a dispute means the money did not settle. These
- * events terminate the subscription locally with the provider status recorded here, because
- * PayPal keeps reporting the agreement itself as ACTIVE.
+ * A refunded payment, a reversed sale or capture, or a dispute means the money did not settle.
+ * These events terminate the subscription locally with the provider status recorded here,
+ * because PayPal keeps reporting the agreement itself as ACTIVE.
  */
 const REVOCATION_EVENT_TYPES = new Map<string, string>([
   ["PAYMENT.SALE.REFUNDED", "REFUNDED"],
+  ["PAYMENT.SALE.REVERSED", "REVERSED"],
   ["PAYMENT.CAPTURE.REVERSED", "REVERSED"],
   ["CUSTOMER.DISPUTE.CREATED", "DISPUTED"],
+]);
+
+/**
+ * Money actually taken back also cancels the agreement at PayPal, or it would bill the next
+ * cycle for a plan the payer no longer has. An opened dispute does not: the seller can still
+ * win it, so it only revokes access locally.
+ */
+const PROVIDER_CANCEL_EVENT_TYPES = new Set([
+  "PAYMENT.SALE.REFUNDED",
+  "PAYMENT.SALE.REVERSED",
+  "PAYMENT.CAPTURE.REVERSED",
 ]);
 
 interface LocalSubscription {
@@ -177,6 +191,34 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
         checkoutReference: null,
         revocation: true,
       });
+      // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
+      // again, so a cancel that failed the first time is retried with the webhook.
+      const revoked = applyOutcome === "applied" || applyOutcome === "duplicate_or_stale";
+      let providerCancel: "cancelled" | "already_ended" | "skipped" = "skipped";
+      if (revoked && PROVIDER_CANCEL_EVENT_TYPES.has(eventType)) {
+        try {
+          providerCancel = await cancelRefundedPayPalSubscription(
+            context.env,
+            subscription.providerSubscriptionId,
+          );
+        } catch (error) {
+          // Access stays revoked; answering 5xx makes PayPal redeliver until the cancel lands.
+          console.error(
+            JSON.stringify({
+              message: "PayPal agreement could not be cancelled after a revocation",
+              eventId,
+              eventType,
+              subscriptionId: subscription.providerSubscriptionId,
+              errorCode: error instanceof HttpError ? error.code : "unknown",
+            }),
+          );
+          throw new HttpError(
+            502,
+            "billing_provider_error",
+            "The billing provider could not cancel the subscription.",
+          );
+        }
+      }
       console.log(
         JSON.stringify({
           message: "PayPal revocation processed",
@@ -184,6 +226,7 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
           eventType,
           subscriptionId: subscription.providerSubscriptionId,
           applyOutcome,
+          providerCancel,
         }),
       );
       return context.json({ received: true });
