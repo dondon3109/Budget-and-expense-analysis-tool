@@ -798,7 +798,7 @@ function buildModel(S: PandaShape): PandaModel {
         const gap =
           S.collarGap * (1.5 - sideways * sideways) +
           S.collarDip * chest * (1 - sideways * sideways) ** 2;
-        band *= smooth(gap * 0.3, gap, d[HEAD]!);
+        band *= smooth(gap * 0.6, gap, d[HEAD]!);
       }
       black = Math.max(black, band);
       // Each mittened arm's round shoulder is black all over, so the arm turning in it never

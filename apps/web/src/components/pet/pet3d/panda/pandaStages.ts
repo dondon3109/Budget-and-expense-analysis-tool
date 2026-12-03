@@ -235,15 +235,18 @@ const JUVENILE: PandaShape = {
  */
 const ADULT: PandaShape = {
   ...JUVENILE,
-  headY: 3.51,
-  headScale: 0.96,
+  // A small head on a big body, like the reference: the head is about a third of its height and
+  // narrows a little to the jaw, where the body pinches in under it before the shoulders start.
+  headY: 3.25,
+  headScale: 0.75,
+  headTaper: 0,
   // A pear: the torso narrows to sloping shoulders under the head and swells out at the belly and
   // hips, and the arms hang close down its sides with the paws by the hips, so from the front its
   // outline matches the reference's (widest at the belly, never flaring out toward the paws).
-  bodyY: 1.86,
-  bodyRx: 1.2,
-  bodyRy: 1.3,
-  bodyRz: 1.15,
+  bodyY: 1.75,
+  bodyRx: 0.98,
+  bodyRy: 1.15,
+  bodyRz: 1.0,
   bodyTaper: 0.42,
   tummyBlend: 0.34,
   tummyY: 1.4,
@@ -252,65 +255,68 @@ const ADULT: PandaShape = {
   tummyRy: 0.85,
   tummyRz: 0.74,
   shoulderX: 0.72,
-  shoulderY: 1.63,
+  shoulderY: 1.62,
   shoulderZ: 0.22,
-  elbowX: 1.24,
-  elbowY: 1.4,
+  elbowX: 1.2,
+  elbowY: 1.33,
   elbowZ: 0.52,
-  wristX: 1.3,
-  wristY: 1.28,
+  wristX: 1.1,
+  wristY: 1.12,
   wristZ: 0.6,
-  armR: 0.27,
+  armR: 0.25,
   wristR: 0.78,
   // A slim arm that slopes off a low shoulder and rests against the belly, like a real panda's.
   pawSize: 0.27,
   handR: 0.22,
   hoofR: 0.22,
-  hipX: 0.5,
+  hipX: 0.46,
   hipY: 0.96,
   hipZ: 0.09,
-  footX: 0.5,
+  footX: 0.45,
   footY: 0.37,
   footZ: 0.29,
   legR: 0.49,
   footR: 0.45,
-  top: 4.67,
+  top: 4.2,
   box: [1.85, 1.35, 1.6],
-  view: 1.27,
+  view: 1.14,
   frameUp: 0.2,
   shadow: [3.45, 1.9, 0.2],
   snoutOut: 0.24,
-  snoutLong: 0.24,
+  // A short, blunt muzzle, not a spike from the side.
+  snoutLong: 0.17,
   snoutWide: 0.27,
-  snoutTall: 0.2,
+  snoutTall: 0.22,
   noseSize: 1.25,
   // The black is one round shawl: high under the chin, low under the arms, part way down the
   // back, so it reads round from the front, the side, and the back alike.
   shawl: [0.47, -0.32, 0.32],
   // The arms rest close against the belly, not held out from it.
-  armRest: 0.4,
+  armRest: 0.25,
   restOut: 1,
-  shoulderBall: 1.12,
+  shoulderBall: 0.92,
   shoulderMelt: 0.3,
-  // Its shoulders sit low, under the slope from the neck, and keep only part of each arm's ball,
-  // so a raised arm leaves a sloping shoulder behind rather than a ledge.
-  socket: 0.7,
-  // Each arm carries its shoulder up the neck's slope, so from the front the
-  // outline runs from the neck to the elbow in one curve, with no notch where the arm starts.
-  deltoid: 1.0,
+  // Its shoulders keep most of each arm's ball, so a raised arm leaves a sloping shoulder behind
+  // rather than a ledge.
+  socket: 0.9,
+  // Each arm carries a short cap of its shoulder; a longer one swings out across the belly when
+  // the arm rises, since the neck's slope is so thick.
+  deltoid: 0.3,
   neckBlend: 0.38,
   yoke: 0,
-  neckSlope: [0.5, 2.85, 0.5],
+  // The slope from the neck is one thick, low cone, so the shoulders round over in a dome from
+  // under the jaw down into the arms, from the front and the back alike, with no corners.
+  neckSlope: [0.35, 2.0, 0.7],
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its arms wave up and out in a soft V, the forearm curling up only a little.
-  waveLift: 0.6,
-  waveCurl: 0.2,
+  // Its arms wave up and out in a V from the sloping shoulders, bending at the elbow.
+  waveLift: 0.65,
+  waveCurl: 0.45,
 };
 
 /** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
-const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.27, frameUp: 0.3 };
+const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.16, frameUp: 0.3 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
   baby: BABY,
