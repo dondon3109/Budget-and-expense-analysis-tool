@@ -143,6 +143,8 @@ const BABY = {
   shoulderBall: 1,
   // How wide a blend melts each mittened shoulder's ball into the body.
   shoulderMelt: 0.22,
+  // How much of each mittened arm's ball the body keeps as its own shoulder (1: all of it).
+  socket: 1,
   neckBlend: 0.07,
   // A grown panda's shoulders fill up toward its neck in a soft hump across its back and chest,
   // `yoke` thick (0 for none), so its outline runs from the head out over the shoulders in one
@@ -151,6 +153,9 @@ const BABY = {
   // A grown panda's neck slope (see `trunk` in pandaShape.ts): a cone from (x, y) under the head,
   // `r` thick, to each shoulder (r 0: none). The black stops `collarGap` below the head (0: at it).
   neckSlope: [0, 0, 0] as readonly [number, number, number],
+  // A grown panda's black shawl (see `mesh` in pandaShape.ts): its lower edge's height above the
+  // shoulder at the chest, under the arms, and down the back (all 0: the band and yoke instead).
+  shawl: [0, 0, 0] as readonly [number, number, number],
   collarGap: 0,
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
@@ -241,13 +246,13 @@ const ADULT: PandaShape = {
   tummyRy: 0.85,
   tummyRz: 0.74,
   shoulderX: 0.92,
-  shoulderY: 1.95,
+  shoulderY: 1.72,
   shoulderZ: 0.22,
   elbowX: 1.32,
-  elbowY: 1.62,
+  elbowY: 1.42,
   elbowZ: 0.52,
   wristX: 1.62,
-  wristY: 1.22,
+  wristY: 1.04,
   wristZ: 0.6,
   armR: 0.3,
   wristR: 0.78,
@@ -273,16 +278,16 @@ const ADULT: PandaShape = {
   snoutWide: 0.27,
   snoutTall: 0.2,
   noseSize: 1.25,
-  // The black yoke stops high under the chin and sweeps down at the sides into the arms, and the
-  // saddle curves down over the back, so the black reads as a round shawl rather than a slab.
-  yokeTop: 0.24,
-  yokeDrop: 0.95,
-  yokeRise: 0.34,
-  saddleDrop: 0.4,
+  // The black is one round shawl: high under the chin, low under the arms, part way down the
+  // back, so it reads round from the front, the side, and the back alike.
+  shawl: [0.47, -0.32, 0.32],
   armRest: 1.5,
   restOut: 1,
-  shoulderBall: 1.3,
-  shoulderMelt: 0.52,
+  shoulderBall: 1.0,
+  shoulderMelt: 0.3,
+  // Its shoulders sit low, under the slope from the neck, and keep only part of each arm's ball,
+  // so a raised arm leaves a sloping shoulder behind rather than a ledge.
+  socket: 0.7,
   neckBlend: 0.38,
   yoke: 0,
   neckSlope: [0.4, 2.85, 0.42],

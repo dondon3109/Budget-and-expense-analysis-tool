@@ -73,8 +73,8 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 }
 
 /**
- * The straw hat: a wide, shallow cone perched on the crown above the ears, tipped a little back
- * and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
+ * The straw hat: a wide, shallow cone sitting down on the crown between the ears, tipped a touch
+ * back and to the viewer's right. A lathed profile with a rounded tip, sides that sag a little toward
  * the brim, and a rolled edge, plus a darker woven band round the crown.
  */
 function strawHat(model: PandaModel) {
@@ -119,8 +119,8 @@ function strawHat(model: PandaModel) {
   band.rotation.x = Math.PI / 2;
   band.position.y = tall * (1 - bandAt) - 0.05 * s * Math.sin(Math.PI * bandAt) ** 2 + 0.01 * s;
   hat.add(band);
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.07 * s, 0));
-  hat.rotation.set(-0.14, 0, -0.1);
+  hat.position.copy(crown).add(new THREE.Vector3(0, -0.12 * s, 0));
+  hat.rotation.set(-0.06, 0, -0.1);
   hat.traverse((o) => (o.castShadow = true));
   return hat;
 }
@@ -134,7 +134,9 @@ function strawHat(model: PandaModel) {
 function sash(model: PandaModel, environment: THREE.Texture | null) {
   const left = model.shoulders[0]!;
   const right = model.bones[9]!.at;
-  const from = new THREE.Vector3(left[0] * 0.9, left[1] + 0.08, 0);
+  // It starts high on the shoulder's slope, above the arm's root, so it reads as worn over the
+  // shoulder rather than as a belt.
+  const from = new THREE.Vector3(left[0] * 0.9, left[1] + 0.33, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();

@@ -546,7 +546,12 @@ function buildModel(S: PandaShape): PandaModel {
   const [slopeX, slopeY, slopeR] = S.neckSlope;
   const neckSlopes = slopeR
     ? arms.map(({ pivot, ballR }) =>
-        roundCone([Math.sign(pivot[0]) * slopeX, slopeY, pivot[2] * 0.5], pivot, slopeR, ballR),
+        roundCone(
+          [Math.sign(pivot[0]) * slopeX, slopeY, pivot[2] * 0.5],
+          pivot,
+          slopeR,
+          ballR * S.socket,
+        ),
       )
     : [];
 
@@ -554,8 +559,12 @@ function buildModel(S: PandaShape): PandaModel {
     const t = torso(x, y, z);
     if (!S.mitten) return t;
     let s = Infinity;
-    for (const arm of arms) s = Math.min(s, arm.ball(x, y, z));
-    for (const slope of neckSlopes) s = Math.min(s, slope(x, y, z));
+    // The body's own shoulder is `socket` of the arm's ball, so the arm's ball covers it at rest
+    // and, with the arm raised, the shoulder left behind still slopes instead of standing as a ledge.
+    for (const arm of arms) s = Math.min(s, arm.ball(x, y, z) + arm.ballR * (1 - S.socket));
+    // The two slopes meet under the chin, and a plain min would crease the fur down the middle.
+    if (neckSlopes.length)
+      s = Math.min(s, smin(neckSlopes[0]!(x, y, z), neckSlopes[1]!(x, y, z), 0.3));
     if (!S.yoke) return smin(t, s, S.shoulderMelt);
     const yoke = ellipsoid(
       x,
@@ -746,6 +755,20 @@ function buildModel(S: PandaShape): PandaModel {
         // the band narrows over the shoulders and its edge curves down into each arm, not a step.
         const back = edge + S.yokeRise * smooth(0.1, -0.7, z) * (1 - sideways * sideways);
         band = Math.max(band, onBody * smooth(-0.03, 0.03, y - back));
+      }
+      // A grown panda's black is one round shawl instead: its lower edge is a smooth curve by the
+      // angle round the body, high under the chin, low under each arm, and part way down the back,
+      // so it reads round from every side rather than as a band cut by straight planes.
+      if (S.shawl[0]) {
+        const r = Math.hypot(x, z - 0.02) || 1;
+        const facing = (z - 0.02) / r;
+        const [chest, side, back] = S.shawl;
+        const edge =
+          S.shoulderY +
+          side +
+          (chest - side) * Math.max(facing, 0) ** 1.4 +
+          (back - side) * Math.max(-facing, 0) ** 2.2;
+        band = onBody * smooth(-0.03, 0.03, y - edge);
       }
       // A grown panda's black stops a little below its head on a line drawn from the head's own
       // smooth surface, not where the mesh's vertices change from head to body, which zigzags. The
