@@ -9,6 +9,7 @@ import {
   transactionEntryMethods,
   transactionKinds,
 } from "../types";
+import { TRANSACTION_MAX_MINOR } from "../limits";
 import { isoDateSchema, monthStartSchema, resourceIdSchema } from "./common";
 
 export const dashboardQuerySchema = z
@@ -102,91 +103,115 @@ export type AccountBalanceUpdate = { balanceMinor: number | null; balanceAsOf: s
 
 export const accountTypeSchema = z.enum(accountTypes);
 
-const transactionBaseSchema = z
-  .object({
-    date: isoDateSchema,
-    description: z.string().trim().min(1).max(240),
-    amountMinor: z
-      .number()
-      .int()
-      .safe()
-      .refine((value) => value > 0, "Amount must be greater than zero."),
-    currency: z.enum(currencies),
-    categoryId: resourceIdSchema,
-    notes: z.string().trim().max(500).optional(),
-    // Optional so older clients and system entries (balance adjustments) store none.
-    entryMethod: z.enum(transactionEntryMethods).optional(),
-  })
-  .strict();
+/**
+ * Builds the transaction schemas under an amount ceiling. The REST routes and both clients use
+ * the capped set below. The mobile sync push contract uses the uncapped set, because installed
+ * apps may still queue an over-cap amount: the Worker refuses that one operation instead of the
+ * whole batch (`apps/api/src/db/mobile-sync/push/rules.ts`).
+ */
+function transactionSchemas(maxAmountMinor: number) {
+  const transactionBaseSchema = z
+    .object({
+      date: isoDateSchema,
+      description: z.string().trim().min(1).max(240),
+      amountMinor: z
+        .number()
+        .int()
+        .safe()
+        .refine((value) => value > 0, "Amount must be greater than zero.")
+        .refine((value) => value <= maxAmountMinor, "The amount is too large."),
+      currency: z.enum(currencies),
+      categoryId: resourceIdSchema,
+      notes: z.string().trim().max(500).optional(),
+      // Optional so older clients and system entries (balance adjustments) store none.
+      entryMethod: z.enum(transactionEntryMethods).optional(),
+    })
+    .strict();
 
-export const transferInputSchema = transactionBaseSchema
-  .extend({
-    kind: z.literal("transfer"),
-    description: z.string().trim().max(240).optional(),
-    transferFeeMinor: z.number().int().safe().min(0).optional(),
-    fromAccountId: resourceIdSchema,
-    toAccountId: resourceIdSchema,
-  })
-  .refine((value) => value.fromAccountId !== value.toAccountId, {
-    path: ["toAccountId"],
-    message: "Choose different accounts for a transfer.",
-  })
-  .refine((value) => (value.transferFeeMinor ?? 0) < value.amountMinor, {
-    path: ["transferFeeMinor"],
-    message: "The transfer fee must be less than the amount.",
+  const transferInputSchema = transactionBaseSchema
+    .extend({
+      kind: z.literal("transfer"),
+      description: z.string().trim().max(240).optional(),
+      transferFeeMinor: z.number().int().safe().min(0).optional(),
+      fromAccountId: resourceIdSchema,
+      toAccountId: resourceIdSchema,
+    })
+    .refine((value) => value.fromAccountId !== value.toAccountId, {
+      path: ["toAccountId"],
+      message: "Choose different accounts for a transfer.",
+    })
+    .refine((value) => (value.transferFeeMinor ?? 0) < value.amountMinor, {
+      path: ["transferFeeMinor"],
+      message: "The transfer fee must be less than the amount.",
+    });
+
+  /**
+   * A transfer that may pay down a debt. Only a transfer into a liability account (credit card,
+   * payable) can carry the link; the server checks that against the stored account.
+   */
+  const debtLinkedTransferInputSchema = transferInputSchema.safeExtend({
+    debtId: resourceIdSchema.nullable().optional(),
   });
 
-export type TransferInput = z.infer<typeof transferInputSchema>;
+  const transactionInputSchema = z.discriminatedUnion("kind", [
+    transactionBaseSchema.extend({ kind: z.literal("income"), accountId: resourceIdSchema }),
+    transactionBaseSchema.extend({
+      kind: z.literal("expense"),
+      accountId: resourceIdSchema,
+      // Optional because a native client that predates debt linking still creates a
+      // valid expense row for the debt payment category, just without the link. Null is
+      // an explicit "no debt", which is how an edit drops a link it no longer wants.
+      debtId: resourceIdSchema.nullable().optional(),
+    }),
+    debtLinkedTransferInputSchema,
+  ]);
 
-/**
- * A transfer that may pay down a debt. Only a transfer into a liability account (credit card,
- * payable) can carry the link; the server checks that against the stored account.
- */
-export const debtLinkedTransferInputSchema = transferInputSchema.safeExtend({
-  debtId: resourceIdSchema.nullable().optional(),
-});
+  const transactionUpdateSchema = z
+    .object({
+      date: isoDateSchema.optional(),
+      description: z.string().trim().max(240).optional(),
+      amountMinor: z
+        .number()
+        .int()
+        .safe()
+        .refine((value) => value !== 0, "Amount cannot be zero.")
+        .refine((value) => Math.abs(value) <= maxAmountMinor, "The amount is too large.")
+        .optional(),
+      currency: z.enum(currencies).optional(),
+      kind: z.enum(transactionKinds).optional(),
+      categoryId: resourceIdSchema.optional(),
+      accountId: resourceIdSchema.optional(),
+      fromAccountId: resourceIdSchema.optional(),
+      toAccountId: resourceIdSchema.optional(),
+      transferFeeMinor: z.number().int().safe().min(0).optional(),
+      notes: z.string().trim().max(500).optional(),
+      /** Null clears the link; omitting it leaves the stored debt untouched. */
+      debtId: resourceIdSchema.nullable().optional(),
+    })
+    .strict()
+    .refine((value) => Object.keys(value).length > 0, "Provide at least one change.");
 
-export type DebtLinkedTransferInput = z.infer<typeof debtLinkedTransferInputSchema>;
+  return {
+    transferInputSchema,
+    debtLinkedTransferInputSchema,
+    transactionInputSchema,
+    transactionUpdateSchema,
+  };
+}
 
-export const transactionInputSchema = z.discriminatedUnion("kind", [
-  transactionBaseSchema.extend({ kind: z.literal("income"), accountId: resourceIdSchema }),
-  transactionBaseSchema.extend({
-    kind: z.literal("expense"),
-    accountId: resourceIdSchema,
-    // Optional because a native client that predates debt linking still creates a
-    // valid expense row for the debt payment category, just without the link. Null is
-    // an explicit "no debt", which is how an edit drops a link it no longer wants.
-    debtId: resourceIdSchema.nullable().optional(),
-  }),
+export const {
+  transferInputSchema,
   debtLinkedTransferInputSchema,
-]);
+  transactionInputSchema,
+  transactionUpdateSchema,
+} = transactionSchemas(TRANSACTION_MAX_MINOR);
 
+/** The mobile sync push contract's transaction schemas, with no ceiling below a safe integer. */
+export const mobileSyncTransactionPayloadSchemas = transactionSchemas(Number.MAX_SAFE_INTEGER);
+
+export type TransferInput = z.infer<typeof transferInputSchema>;
+export type DebtLinkedTransferInput = z.infer<typeof debtLinkedTransferInputSchema>;
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
-
-export const transactionUpdateSchema = z
-  .object({
-    date: isoDateSchema.optional(),
-    description: z.string().trim().max(240).optional(),
-    amountMinor: z
-      .number()
-      .int()
-      .safe()
-      .refine((value) => value !== 0, "Amount cannot be zero.")
-      .optional(),
-    currency: z.enum(currencies).optional(),
-    kind: z.enum(transactionKinds).optional(),
-    categoryId: resourceIdSchema.optional(),
-    accountId: resourceIdSchema.optional(),
-    fromAccountId: resourceIdSchema.optional(),
-    toAccountId: resourceIdSchema.optional(),
-    transferFeeMinor: z.number().int().safe().min(0).optional(),
-    notes: z.string().trim().max(500).optional(),
-    /** Null clears the link; omitting it leaves the stored debt untouched. */
-    debtId: resourceIdSchema.nullable().optional(),
-  })
-  .strict()
-  .refine((value) => Object.keys(value).length > 0, "Provide at least one change.");
-
 export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
 
 const transactionFilterShape = {

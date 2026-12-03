@@ -140,6 +140,178 @@ describe("PayPal revocation webhooks", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a refunded subscription revoked through a newer provider update", async () => {
+    const { env, subscription, entitlement } = environment();
+
+    const revoke = (providerEventId: string, occurredAt: string) =>
+      billingRepository.applySubscriptionEvent(env, {
+        provider: "paypal",
+        providerEventId,
+        type: "PAYMENT.SALE.REFUNDED",
+        occurredAt,
+        providerSubscriptionId: SUBSCRIPTION_ID,
+        providerCustomerId: "payer-id",
+        providerProductId: null,
+        providerPlanId: PLAN_ID,
+        providerStatus: "REFUNDED",
+        status: "canceled",
+        interval: "month",
+        currentPeriodEndsAt: occurredAt,
+        scheduledChangeAt: null,
+        cancelAtPeriodEnd: false,
+        checkoutReference: null,
+        revocation: true,
+      });
+    const update = (providerEventId: string, type: string, occurredAt: string) =>
+      billingRepository.applySubscriptionEvent(env, {
+        provider: "paypal",
+        providerEventId,
+        type,
+        occurredAt,
+        providerSubscriptionId: SUBSCRIPTION_ID,
+        providerCustomerId: "payer-id",
+        providerProductId: null,
+        providerPlanId: PLAN_ID,
+        providerStatus: "ACTIVE",
+        status: "active",
+        interval: "month",
+        currentPeriodEndsAt: "2099-02-01T00:00:00.000Z",
+        scheduledChangeAt: null,
+        cancelAtPeriodEnd: false,
+        checkoutReference: null,
+      });
+
+    expect(await revoke("WH-refund", "2026-08-02T00:00:00.000Z")).toBe("applied");
+    expect(
+      await update("WH-updated", "BILLING.SUBSCRIPTION.UPDATED", "2026-08-05T00:00:00.000Z"),
+    ).toBe("duplicate_or_stale");
+    expect(await update("WH-sale", "PAYMENT.SALE.COMPLETED", "2026-09-01T00:00:00.000Z")).toBe(
+      "duplicate_or_stale",
+    );
+
+    expect(subscription()).toMatchObject({
+      status: "canceled",
+      providerStatus: "REFUNDED",
+      currentPeriodEndsAt: "2026-08-02T00:00:00.000Z",
+    });
+    expect(entitlement()).toBe(0);
+  });
+
+  it("applies a refund even when a newer update was already stored", async () => {
+    const { env, subscription, entitlement } = environment();
+
+    const outcome = await billingRepository.applySubscriptionEvent(env, {
+      provider: "paypal",
+      providerEventId: "WH-late-refund",
+      type: "PAYMENT.SALE.REFUNDED",
+      // Older than the stored `last_provider_occurred_at` of 2026-08-01.
+      occurredAt: "2026-07-31T00:00:00.000Z",
+      providerSubscriptionId: SUBSCRIPTION_ID,
+      providerCustomerId: "payer-id",
+      providerProductId: null,
+      providerPlanId: PLAN_ID,
+      providerStatus: "REFUNDED",
+      status: "canceled",
+      interval: "month",
+      currentPeriodEndsAt: "2026-07-31T00:00:00.000Z",
+      scheduledChangeAt: null,
+      cancelAtPeriodEnd: false,
+      checkoutReference: null,
+      revocation: true,
+    });
+
+    expect(outcome).toBe("applied");
+    expect(subscription()).toMatchObject({ status: "canceled", providerStatus: "REFUNDED" });
+    expect(entitlement()).toBe(0);
+  });
+
+  it("never lets a write that skips the update guard make a revoked row entitle again", async () => {
+    const { env, entitlement } = environment();
+    await billingRepository.applySubscriptionEvent(env, {
+      provider: "paypal",
+      providerEventId: "WH-refund",
+      type: "PAYMENT.SALE.REFUNDED",
+      occurredAt: "2026-08-02T00:00:00.000Z",
+      providerSubscriptionId: SUBSCRIPTION_ID,
+      providerCustomerId: "payer-id",
+      providerProductId: null,
+      providerPlanId: PLAN_ID,
+      providerStatus: "REFUNDED",
+      status: "canceled",
+      interval: "month",
+      currentPeriodEndsAt: "2026-08-02T00:00:00.000Z",
+      scheduledChangeAt: null,
+      cancelAtPeriodEnd: false,
+      checkoutReference: null,
+      revocation: true,
+    });
+
+    await env.DB.prepare(
+      `UPDATE billing_subscriptions
+       SET status = 'active', current_period_ends_at = '2099-01-01T00:00:00.000Z'`,
+    ).run();
+
+    expect(entitlement()).toBe(0);
+  });
+
+  it("grants a new subscription bought after a refund", async () => {
+    const { env, entitlement } = environment();
+    const revocation = await billingRepository.applySubscriptionEvent(env, {
+      provider: "paypal",
+      providerEventId: "WH-refund",
+      type: "PAYMENT.SALE.REFUNDED",
+      occurredAt: "2026-08-02T00:00:00.000Z",
+      providerSubscriptionId: SUBSCRIPTION_ID,
+      providerCustomerId: "payer-id",
+      providerProductId: null,
+      providerPlanId: PLAN_ID,
+      providerStatus: "REFUNDED",
+      status: "canceled",
+      interval: "month",
+      currentPeriodEndsAt: "2026-08-02T00:00:00.000Z",
+      scheduledChangeAt: null,
+      cancelAtPeriodEnd: false,
+      checkoutReference: null,
+      revocation: true,
+    });
+    expect(revocation).toBe("applied");
+    expect(entitlement()).toBe(0);
+
+    // PayPal approves every checkout as a new agreement id, so the new purchase is a new row.
+    const checkout = await billingRepository.createCheckoutReference(env, TENANT_ID, {
+      plan: "pro",
+      interval: "month",
+      provider: "paypal",
+      familyTenantId: null,
+    });
+    await billingRepository.linkCheckoutSubscription(
+      env,
+      "paypal",
+      { providerCheckoutId: null, reference: checkout.reference },
+      "I-second",
+    );
+    const outcome = await billingRepository.applySubscriptionEvent(env, {
+      provider: "paypal",
+      providerEventId: "WH-second",
+      type: "BILLING.SUBSCRIPTION.ACTIVATED",
+      occurredAt: new Date().toISOString(),
+      providerSubscriptionId: "I-second",
+      providerCustomerId: "payer-id",
+      providerProductId: null,
+      providerPlanId: PLAN_ID,
+      providerStatus: "ACTIVE",
+      status: "active",
+      interval: "month",
+      currentPeriodEndsAt: "2099-02-01T00:00:00.000Z",
+      scheduledChangeAt: null,
+      cancelAtPeriodEnd: false,
+      checkoutReference: checkout.reference,
+    });
+
+    expect(outcome).toBe("applied");
+    expect(entitlement()).toBe(1);
+  });
+
   it("resolves a reversed capture through the checkout reference it echoes", async () => {
     const fetchMock = vi
       .fn()

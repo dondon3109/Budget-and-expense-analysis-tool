@@ -100,6 +100,8 @@ export const billingSubscriptions = sqliteTable(
     entitledUntil: text("entitled_until"),
     pendingPlan: text("pending_plan", { enum: ["budget", "pro", "family_budget", "family_pro"] }),
     pendingInterval: text("pending_interval", { enum: ["month", "year"] }),
+    // When a refund, reversal, or dispute ended it; a revoked row never entitles again (0095).
+    revokedAt: text("revoked_at"),
     ...timestamps,
   },
   (table) => [

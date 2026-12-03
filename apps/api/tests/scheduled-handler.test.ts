@@ -112,6 +112,26 @@ describe("scheduled worker handler", () => {
     expect(creditDueInterest).not.toHaveBeenCalled();
   });
 
+  it("logs a failing job and still runs the jobs after it", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    reconcileDueBillingCheckouts.mockRejectedValueOnce(new RangeError("integer overflow"));
+    cleanupExpired.mockRejectedValueOnce(new RangeError("integer overflow"));
+
+    await worker.scheduled(controller("*/5 * * * *"), environment);
+    await worker.scheduled(controller("17 3 * * *"), environment);
+
+    expect(retryPendingBugReportNotifications).toHaveBeenCalledWith(environment, 25);
+    expect(sendDueTrialEmails).toHaveBeenCalledWith(environment, 50);
+    expect(reconcileAccountDeletions).toHaveBeenCalledWith(environment, 25);
+    expect(cleanupExpiredBugReports).toHaveBeenCalledWith(environment, 100);
+    const failures = errors.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(failures).toEqual([
+      { message: "Scheduled job failed", job: "billing-checkouts", errorCode: "RangeError" },
+      { message: "Scheduled job failed", job: "assistant-cleanup", errorCode: "RangeError" },
+    ]);
+    errors.mockRestore();
+  });
+
   it("credits interest on the daily interest cron", async () => {
     await worker.scheduled(controller("17 4 * * *"), environment);
 
