@@ -24,7 +24,7 @@
     "@remotion/renderer": "^4.0.543",
     "@types/react": "^19.3.3",
     "@types/three": "^0.187.0",
-    "typescript": "^5.9.3"
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "ws": "8.23.0"
