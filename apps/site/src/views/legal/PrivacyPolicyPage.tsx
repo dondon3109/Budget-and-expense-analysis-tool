@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="October 19, 2026"
+      lastUpdated="December 3, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -124,15 +124,15 @@ export function PrivacyPolicyPage() {
             account: PostHog receives your account&apos;s user ID and your email address and keeps
             them on an analytics profile, so we can see how each account uses Zoption, find where
             people get stuck, and answer support questions. Events sent before you sign in, on the
-            public site, or while using the mobile app without an account stay anonymous. The events
-            carry no financial detail and write nothing to your device: they never include an
-            amount, category, financial-account name, tenant identifier, free text, or page address
-            with parameters. On the web they are sent only after you allow Analytics, and turning
-            Analytics off stops them and clears the link to your account in that browser. The mobile
-            app asks once per account whether to link its events to your account; if you choose Not
-            now they stay anonymous, and you can change the choice any time in More, Usage
-            analytics. Zoption does not send financial workspace data, account credentials, or
-            assistant conversations to the analytics platform.
+            public site, or while using the mobile app without an account stay anonymous. Except as
+            described in section 5, the events carry no financial detail and write nothing to your
+            device: they never include an amount, category, financial-account name, tenant
+            identifier, free text, or page address with parameters. On the web they are sent only
+            after you allow Analytics, and turning Analytics off stops them and clears the link to
+            your account in that browser. The mobile app asks once per account whether to link its
+            events to your account; if you choose Not now they stay anonymous, and you can change
+            the choice any time in More, Usage analytics. Zoption does not send financial workspace
+            data, account credentials, or assistant conversations to the analytics platform.
           </li>
         </ul>
         <div className="legal-callout">
@@ -242,8 +242,8 @@ export function PrivacyPolicyPage() {
             feature-use events are linked to your user ID and email address on a PostHog analytics
             profile; otherwise they are tied only to an identifier that lasts one app launch. AI
             observability events keep person-profile processing disabled ($process_person_profile:
-            false). No financial records, prompts, or conversation contents are ever sent to
-            PostHog.
+            false). Except as described in section 5, no financial records, prompts, or conversation
+            contents are ever sent to PostHog.
           </li>
           <li>
             <strong>Cloudflare Workers AI</strong> for AI entry after separate AI entry consent: it
@@ -321,6 +321,27 @@ export function PrivacyPolicyPage() {
           credentials confidential, use a unique password, protect the devices you use to access
           Zoption, and promptly report suspected unauthorized access to
           <a href="mailto:support@zoption.site">support@zoption.site</a>.
+        </p>
+        <p>
+          <strong>Shared budget links sent to analytics (fixed).</strong> A shared budget link, the
+          read-only snapshot link made with Share envelopes, carries the shared snapshot in the link
+          address itself: the share title, month, and currency, each selected envelope&apos;s name,
+          color, limit, and spent and remaining amounts, the totals across them, and the owner name,
+          notes, and expiry date if they were added. From October 17, 2026 until [RELEASE DATE],
+          when someone opened a shared budget link in the Zoption web app in a browser where
+          Analytics was allowed, the full link address was included in analytics data sent to
+          PostHog: mainly page performance measurements and, if the page hit an error, an error
+          report. If that person was signed in to Zoption, this data was linked to their own user ID
+          and email address, as described in section 2, and the link could also be saved on their
+          analytics profile as the first page they opened. Nothing else from the owner&apos;s
+          workspace was sent: no transactions, financial accounts, or envelopes left out of the
+          link. Opening a link with Analytics off sent nothing. Zoption now replaces everything
+          after /shared/budget/ in the address with &quot;[redacted]&quot; before any analytics
+          event leaves the browser. A shared budget link cannot be revoked, because its contents
+          travel in the link itself; it stops opening after the expiry chosen when it was made, and
+          a link made with No expiration keeps opening. Expiry does not remove copies already sent
+          to PostHog. We are deleting PostHog data that contains these links. To ask about a
+          specific link, contact <a href="mailto:support@zoption.site">support@zoption.site</a>.
         </p>
       </section>
 
