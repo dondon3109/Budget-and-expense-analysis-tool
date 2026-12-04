@@ -344,6 +344,10 @@ export interface PigModel {
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;
+  /** Whether a tap waves only the left arm, the right one resting at its side (or holding a staff). */
+  oneHand?: boolean;
+  /** How much the breath scales the body across, up, and forward (about the floor). */
+  breath?: Vec3;
   /**
    * Whether a waving arm rises straight from the shoulder, its elbow kept at its rest bend (a
    * mittened panda's soft limb), rather than folding its forearm over the other way.

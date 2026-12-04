@@ -314,15 +314,20 @@ function buildModel(S: PandaShape): PandaModel {
     // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
     const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
     const across = unit(cross(dir, front));
-    // A standing panda's paw (pandaHand.ts), its palm turned in toward the belly and forward, so
-    // it faces the body at rest and the viewer once the straight wave has raised the arm. The
+    // A standing panda's paw (pandaHand.ts), its palm turned in from facing forward by `palmIn`,
+    // so it faces the body at rest and the viewer once the straight wave has raised the arm. The
     // Legend's right paw grips its staff instead, palm in.
     const grips = S.outfit && side === 1;
     const pawSize = S.pawSize || armR;
     const hand = S.mitten
       ? grips
         ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), pawSize, STAFF_R)
-        : pandaHand(wrist, forearm, mirror(side, [-0.7, 0, 0.7]), pawSize)
+        : pandaHand(
+            wrist,
+            forearm,
+            mirror(side, [-Math.sin(S.palmIn), 0, Math.cos(S.palmIn)]),
+            pawSize,
+          )
       : null;
     const hoof = hand ? hand.distance : roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint);
     // Narrow enough that the blend fills the wrist without swelling the fingers next to it.
@@ -787,6 +792,21 @@ function buildModel(S: PandaShape): PandaModel {
           (chest - side) * Math.max(facing, 0) ** 1.4 +
           (back - side) * Math.max(-facing, 0) ** 2.2;
         band = onBody * smooth(-0.03, 0.03, y - edge);
+        // Below the belly the hips are black too: the white ends `low` above the floor at the
+        // front and back and `rise` higher at the sides, so it reads as an oval on the belly with
+        // black thighs under it.
+        const [low, rise] = S.hipBlack;
+        if (low) {
+          const hipEdge = low + rise * (1 - facing * facing);
+          band = Math.max(band, onBody * smooth(0.03, -0.03, y - hipEdge));
+        }
+        // From the front the belly's white is an oval (`bellyOval`: its middle's height, half
+        // width, and half height), black round its sides where the arms hang.
+        const [ovalY, ovalX, ovalTall] = S.bellyOval;
+        if (ovalX) {
+          const r = Math.hypot(x / ovalX, (y - ovalY) / ovalTall);
+          band = Math.max(band, onBody * smooth(0, 0.3, facing) * smooth(0.97, 1.03, r));
+        }
       }
       // A grown panda's black stops a little below its head on a line drawn from the head's own
       // smooth surface, not where the mesh's vertices change from head to body, which zigzags. The
@@ -798,7 +818,14 @@ function buildModel(S: PandaShape): PandaModel {
         const gap =
           S.collarGap * (1.5 - sideways * sideways) +
           S.collarDip * chest * (1 - sideways * sideways) ** 2;
-        band *= smooth(gap * 0.6, gap, d[HEAD]!);
+        const collar = smooth(gap * 0.6, gap, d[HEAD]!);
+        // Round the back the black instead rises up the nape onto the head in a soft arch, high
+        // in the middle and lower toward the sides (`nape`), rather than stopping in a level line.
+        const [rise, fall] = S.nape;
+        const behind = rise ? smooth(-0.15, -0.55, z / (Math.hypot(x, z) || 1)) : 0;
+        const nape = smooth(-0.08, 0.08, S.headY - rise - fall * (x / hs) ** 2 - y);
+        band *= Math.max(collar, nape * behind);
+        black = Math.max(black, onHead * behind * nape);
       }
       black = Math.max(black, band);
       // Each mittened arm's round shoulder is black all over, so the arm turning in it never
@@ -878,6 +905,8 @@ function buildModel(S: PandaShape): PandaModel {
     ],
     face,
     waves: S.waves,
+    oneHand: S.oneHand,
+    breath: S.breath,
     shoulders: arms.map(({ shoulder }) => shoulder),
     staff: arms[1]!.hand?.staff ?? null,
     frameUp: S.frameUp,

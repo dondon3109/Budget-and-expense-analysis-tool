@@ -75,6 +75,10 @@ const BABY = {
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
+  // Whether a tap waves only the left arm (the viewer's left), the other resting at its side.
+  oneHand: false,
+  // How much the breath scales the body across, up, and forward (about the floor).
+  breath: [0.012, 0.02, 0.012] as Vec3,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
   // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
@@ -90,6 +94,8 @@ const BABY = {
   wristR: 0.8,
   // The paw's size, as the arm thickness it was drawn for (0: the arm's own `armR`).
   pawSize: 0,
+  // How far the paw's palm turns in toward the body from facing forward (radians).
+  palmIn: Math.PI / 4,
   hoofLen: 0.1,
   hoofDown: 0.05,
   hoofPoint: 0.9,
@@ -162,6 +168,15 @@ const BABY = {
   // shoulder at the chest, under the arms, and down the back (all 0: the band and yoke instead).
   shawl: [0, 0, 0] as readonly [number, number, number],
   collarGap: 0,
+  // A grown panda's black nape (see `mesh` in pandaShape.ts): how far below the head's middle it
+  // reaches up the back of the head, and how much lower it sits toward the sides (0: none).
+  nape: [0, 0] as readonly [number, number],
+  // A grown panda's black hips: the belly's white ends `low` above the floor at the front and
+  // back and `rise` higher at the sides (0: the white runs down to the legs).
+  hipBlack: [0, 0] as readonly [number, number],
+  // A grown panda's white belly seen from the front: an oval's middle height, half width, and
+  // half height, black outside it (all 0: the shawl and hips alone bound it).
+  bellyOval: [0, 0, 0] as readonly [number, number, number],
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
 };
@@ -240,32 +255,32 @@ const ADULT: PandaShape = {
   headY: 3.25,
   headScale: 0.75,
   headTaper: 0,
-  // A pear: the torso narrows to sloping shoulders under the head and swells out at the belly and
-  // hips, and the arms hang close down its sides with the paws by the hips, so from the front its
-  // outline matches the reference's (widest at the belly, never flaring out toward the paws).
-  bodyY: 1.75,
+  // A pear: the torso narrows to sloping shoulders under the head and swells out low at the belly,
+  // which ends above the legs, and the arms hang straight down its sides with the paws by the
+  // hips, so from the front its outline matches the reference's.
+  bodyY: 1.78,
   bodyRx: 0.98,
-  bodyRy: 1.15,
+  bodyRy: 1.03,
   bodyRz: 1.0,
-  bodyTaper: 0.42,
-  tummyBlend: 0.34,
-  tummyY: 1.4,
+  bodyTaper: 0.58,
+  tummyBlend: 0.5,
+  tummyY: 1.32,
   tummyZ: 0.56,
-  tummyRx: 0.95,
-  tummyRy: 0.85,
+  tummyRx: 1.0,
+  tummyRy: 0.62,
   tummyRz: 0.74,
-  shoulderX: 0.72,
-  shoulderY: 1.62,
+  shoulderX: 0.62,
+  shoulderY: 1.85,
   shoulderZ: 0.22,
-  elbowX: 1.2,
-  elbowY: 1.33,
-  elbowZ: 0.52,
-  wristX: 1.1,
-  wristY: 1.12,
-  wristZ: 0.6,
+  elbowX: 1.05,
+  elbowY: 1.38,
+  elbowZ: 0.08,
+  wristX: 1.15,
+  wristY: 1.17,
+  wristZ: 0.02,
   armR: 0.25,
   wristR: 0.78,
-  // A slim arm that slopes off a low shoulder and rests against the belly, like a real panda's.
+  // A slim arm that slopes off the shoulder and hangs down the side, like a real panda's.
   pawSize: 0.27,
   handR: 0.22,
   hoofR: 0.22,
@@ -282,26 +297,26 @@ const ADULT: PandaShape = {
   view: 1.14,
   frameUp: 0.2,
   shadow: [3.45, 1.9, 0.2],
-  snoutOut: 0.24,
+  snoutOut: 0.12,
   // A short, blunt muzzle, not a spike from the side.
-  snoutLong: 0.17,
-  snoutWide: 0.27,
-  snoutTall: 0.22,
+  snoutLong: 0.15,
+  snoutWide: 0.3,
+  snoutTall: 0.24,
   noseSize: 1.25,
   // The black is one round shawl: high under the chin, low under the arms, part way down the
   // back, so it reads round from the front, the side, and the back alike.
-  shawl: [0.47, -0.32, 0.32],
+  shawl: [0.47, -0.25, 0.32],
   // The arms rest close against the belly, not held out from it.
   armRest: 0.25,
   restOut: 1,
-  shoulderBall: 0.92,
+  shoulderBall: 0.8,
   shoulderMelt: 0.3,
-  // Its shoulders keep most of each arm's ball, so a raised arm leaves a sloping shoulder behind
-  // rather than a ledge.
-  socket: 0.9,
-  // Each arm carries a short cap of its shoulder; a longer one swings out across the belly when
-  // the arm rises, since the neck's slope is so thick.
-  deltoid: 0.3,
+  // Its shoulders keep much of each arm's ball, so a raised arm leaves a sloping shoulder behind
+  // rather than a ledge, but not so much that it bulges out under the raised arm.
+  socket: 0.75,
+  // Each arm carries only a stub of its shoulder's cap; a longer one swings down out of the side
+  // as a lump when the arm rises, since the neck's slope is so thick.
+  deltoid: 0.1,
   neckBlend: 0.38,
   yoke: 0,
   // The slope from the neck is one thick, low cone, so the shoulders round over in a dome from
@@ -310,9 +325,26 @@ const ADULT: PandaShape = {
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its arms wave up and out in a V from the sloping shoulders, bending at the elbow.
+  // Its left arm waves up and out from the sloping shoulder, bending at the elbow, while the
+  // other rests at its side.
   waveLift: 0.65,
   waveCurl: 0.45,
+  oneHand: true,
+  // Black thighs show under the belly's white oval, and the black rises up the nape in an arch.
+  hipBlack: [0.72, 0.9],
+  bellyOval: [1.5, 0.92, 0.8],
+  nape: [0.45, 0.3],
+  // Big round ears facing forward, so they read as discs from the front.
+  earR: 0.4,
+  earThick: 0.18,
+  earTurn: 0.25,
+  earX: 0.72,
+  earUp: 0.66,
+  // The paw pads turn in toward the thigh at rest.
+  palmIn: 1.0,
+  // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
+  // away from the head and widen its hips with every breath.
+  breath: [0.005, 0.005, 0.025],
 };
 
 /** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */

@@ -690,9 +690,11 @@ export function mountPigScene(
         scene.environment,
       )
     : null;
-  // The Legend waves only its free hand: the other keeps its staff upright in its fist, which a
-  // raised, turned fist could not hold along its grip.
-  const waveArms = model.waves ? [waveArm(model, 0), outfit ? undefined : waveArm(model, 1)] : [];
+  // A grown panda waves only its left hand: two raised arms read as hands up, and the Legend's
+  // other fist keeps its staff upright, which a raised, turned fist could not hold along its grip.
+  const waveArms = model.waves
+    ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
+    : [];
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
@@ -752,7 +754,8 @@ export function mountPigScene(
     pet.root.rotation.z = tilt;
     const sy = 1 + squash;
     pet.root.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
-    pet.body.scale.set(1 + breath * 0.012, 1 + breath * 0.02, 1 + breath * 0.012);
+    const [bx, by, bz] = model.breath ?? [0.012, 0.02, 0.012];
+    pet.body.scale.set(1 + breath * bx, 1 + breath * by, 1 + breath * bz);
     // The shoulders ride the breath with the body: held still while it swells, they would sink
     // into it and pop back out with every breath.
     pet.arms.forEach((arm, i) => arm.position.copy(armAt[i]!).multiply(pet.body.scale));
