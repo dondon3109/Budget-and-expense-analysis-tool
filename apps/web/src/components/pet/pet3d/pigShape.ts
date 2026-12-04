@@ -76,6 +76,8 @@ const BABY = {
   bodyRz: 1.0,
   bodyTaper: 0.12,
   bodyP: 2,
+  // Where the torso's underside is cut flat (its height) and how round that cut's edge is.
+  seat: [0.03, 0.16] as readonly [number, number],
   // A round tummy swelling out of the belly's front between the arms, melted in over a wide blend.
   tummyY: 0.66,
   tummyZ: 0.58,
@@ -293,31 +295,31 @@ const ADULT: PigShape = {
   headScale: 0.72,
   // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
   // wide at the belly, which ends above the legs, so the body alone makes the outline.
-  bodyY: 1.72,
-  bodyRx: 1.42,
+  bodyY: 1.74,
+  bodyRx: 1.35,
   bodyRy: 1.12,
-  bodyRz: 1.06,
+  bodyRz: 0.95,
   bodyTaper: 0.56,
-  tummyY: 1.18,
+  tummyY: 1.06,
   tummyZ: 0.52,
-  tummyRx: 1.15,
-  tummyRy: 0.66,
+  tummyRx: 1.5,
+  tummyRy: 0.55,
   tummyRz: 0.67,
-  shoulderX: 0.85,
-  shoulderZ: 0.31,
+  shoulderX: 0.98,
+  shoulderZ: 0.25,
   yoke: [0.5, 0.5, 0.22, 0.3],
-  shoulderY: 1.82,
+  shoulderY: 1.76,
   elbowX: 1.25,
   elbowY: 1.25,
   elbowZ: 0.47,
-  // Short, thick arms from the shoulders below the chin rest on the sides of the belly, the hooves
-  // above its lower edge pointing down and a little in.
-  wristX: 1.05,
+  // Short, thick arms from the shoulders below the chin stand clear of the belly's sides, the small
+  // hooves resting on its front above its lower edge, inside its outline.
+  wristX: 0.98,
   wristY: 1.1,
-  wristZ: 0.8,
+  wristZ: 0.7,
   armR: 0.32,
-  handR: 0.24,
-  pawR: 0.25,
+  handR: 0.19,
+  pawR: 0.19,
   hipX: 0.55,
   hipY: 0.87,
   hipZ: 0.09,
@@ -343,19 +345,25 @@ const ADULT: PigShape = {
   waveLean: 0.45,
   waveCurl: 0.35,
   yokeEnd: 0.92,
-  // The arms lie close on the belly, just clear of it.
-  armRest: 0.2,
-  restOut: 1,
+  // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
+  armRest: 0.35,
+  restOut: 0.5,
   // The chin melts into the chest in a soft fold, not a crease under the jaw.
   chinBlend: 0.25,
   // The back of the head runs into the back in one curve, with no step at the nape.
   neckBack: 0.5,
   armBow: 0.08,
   tummyBlend: 0.45,
-  restFrom: 0.25,
+  restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
   waveAhead: -0.4,
+  // A boxier body (`bodyP`) cut flat just above the legs, so the belly stays wide to its lower
+  // edge and turns in sharply there, as in the reference, rather than tapering to a bell.
+  bodyP: 2.5,
+  seat: [0.68, 0.12],
+  // A rounder skull, so the crown arches instead of reading as a flat-topped block.
+  headP: 2.0,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -520,8 +528,8 @@ function buildModel(S: PigShape): PigModel {
         ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
         S.tummyBlend,
       ),
-      0.03 - y,
-      0.16,
+      S.seat[0] - y,
+      S.seat[1],
     );
 
   /** The skull, in head space. */
