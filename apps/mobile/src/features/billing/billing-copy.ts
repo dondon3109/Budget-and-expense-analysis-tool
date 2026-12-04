@@ -1,7 +1,11 @@
 import {
+  BUDGET_WEEKLY_PROMO,
+  PLAN_INTERVALS,
   PLAN_NAMES,
-  PLAN_PRICES_MINOR,
   TIER_NAMES,
+  billingIntervals,
+  isBudgetWeeklyPromoActive,
+  planPriceMinor,
   type BillingInterval,
   type BillingPlanKey,
   type BillingSummary,
@@ -12,6 +16,7 @@ import {
 // for what a user can actually purchase; this copy is display-only.
 
 export const INTERVAL_LABELS: Record<BillingInterval, string> = {
+  week: "Weekly",
   month: "Monthly",
   year: "Yearly",
 };
@@ -22,9 +27,48 @@ const wholePesos = new Intl.NumberFormat("en-PH", {
   maximumFractionDigits: 0,
 });
 
-/** "₱149 / month" or "₱1,490 / year". Plan prices are whole pesos, so the division is exact. */
-export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval): string {
-  return wholePesos.format(PLAN_PRICES_MINOR[plan][interval] / 100) + " / " + interval;
+function pesos(amountMinor: number): string {
+  return wholePesos.format(amountMinor / 100);
+}
+
+/**
+ * What a new checkout pays, as "₱149 / month" or "₱1,490 / year": the weekly Budget promo price
+ * while it runs. Plan prices are whole pesos, so the division is exact.
+ */
+export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
+  return pesos(planPriceMinor(plan, interval, at)) + " / " + interval;
+}
+
+/** The intervals any of these plans is sold at, shortest first. */
+export function offeredIntervals(plans: readonly BillingPlanKey[]): BillingInterval[] {
+  return billingIntervals.filter((interval) =>
+    plans.some((plan) => PLAN_INTERVALS[plan].includes(interval)),
+  );
+}
+
+export interface WeeklyPromoCopy {
+  price: string;
+  regularPrice: string;
+  savePercent: number;
+  /** "December 3, 2027", the Manila day new checkouts stop getting the promo price. */
+  endsOn: string;
+  /** For a screen reader, since the struck-through regular price is only visual. */
+  accessibleLabel: string;
+}
+
+/** The weekly Budget launch promo at `at`, or null outside it. */
+export function weeklyPromoCopy(at: Date = new Date()): WeeklyPromoCopy | null {
+  if (!isBudgetWeeklyPromoActive(at)) return null;
+  const { priceMinor, regularPriceMinor, endsAt } = BUDGET_WEEKLY_PROMO;
+  const price = pesos(priceMinor);
+  const regularPrice = pesos(regularPriceMinor);
+  return {
+    price,
+    regularPrice,
+    savePercent: Math.round(((regularPriceMinor - priceMinor) * 100) / regularPriceMinor),
+    endsOn: manilaDate(endsAt),
+    accessibleLabel: "Was " + regularPrice + ", now " + price + " a week",
+  };
 }
 
 /** What a personal plan adds, in one line under its name. */
