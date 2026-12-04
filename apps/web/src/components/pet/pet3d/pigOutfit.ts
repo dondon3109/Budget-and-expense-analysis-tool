@@ -116,9 +116,9 @@ function topHat(model: PigModel, environment: THREE.Texture | null) {
 function sash(model: PigModel, environment: THREE.Texture | null) {
   const left = model.bones[6]!.at;
   const right = model.bones[9]!.at;
-  // It starts high on the shoulder's slope, above the arm's root, so it reads as worn over the
-  // shoulder rather than as a belt.
-  const from = new THREE.Vector3(left[0] * 0.6, left[1] + 0.35, 0);
+  // It starts on the shoulder beside the arm's root, so it reads as worn over the shoulder rather
+  // than as a belt, and stays clear of the soft neck, which would swallow its end.
+  const from = new THREE.Vector3(left[0] * 0.8, left[1] - 0.05, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();
@@ -211,7 +211,7 @@ function medallion(radius: number, environment: THREE.Texture | null) {
 
 /**
  * Dresses the Legend pig: the hat on its head, the sash on its body, and the coin in its right
- * hand, standing up in front of the hoof and facing the viewer. Each piece is placed at rest in
+ * hand, pinched in the hoof and facing the viewer. Each piece is placed at rest in
  * figure space and then hung on its bone, so it rides that bone from there.
  */
 export function dressPig(
@@ -226,9 +226,10 @@ export function dressPig(
   hang(topHat(model, environment), bones.head, model.bones[2]!.at);
   hang(sash(model, environment), bones.body, model.bones[1]!.at);
   const { wrist } = model.hands[1]!;
-  const coin = medallion(0.25, environment);
-  // Far enough in front that the trotter's toes stay behind it, not through its face.
-  coin.position.set(wrist[0] + 0.02, wrist[1] - 0.05, wrist[2] + 0.3);
-  coin.rotation.set(0.05, -0.35, 0);
+  const coin = medallion(0.15, environment);
+  // Pinched in the trotter: its upper half sits inside the hoof's two toes, which close over it
+  // in front, and the rest shows below their tips, so the hoof grips it rather than hiding behind it.
+  coin.position.set(wrist[0], wrist[1] - 0.2, wrist[2] + 0.02);
+  coin.rotation.set(0.05, -0.2, 0);
   hang(coin, bones.forearm, model.bones[11]!.at);
 }
