@@ -29,17 +29,18 @@ function bezier(a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 {
  */
 export function pigArm(S: PigShape, torso: Field, side: number) {
   /**
-   * `p` pushed out from the body until it is at least `gap` off its surface: along the body's
+   * `p` pushed out from the body until it is at least `gap` off its surface (and, with `hold`,
+   * drawn in to it if it hangs further off): along the body's
    * normal, its sideways part damped by `restOut` and never up, so an arm on the belly comes off
    * it without widening the figure's outline or lifting into a shrug. A few Newton steps on the
    * body's distance, close to exact near the surface.
    */
-  function settle(p: Vec3, gap: number): Vec3 {
+  function settle(p: Vec3, gap: number, hold = false): Vec3 {
     let q: [number, number, number] = [p[0], p[1], p[2]];
     const h = 0.001;
     for (let i = 0; i < 6; i += 1) {
       const d = torso(q[0], q[1], q[2]);
-      if (d >= gap - 0.001) break;
+      if (d >= gap - 0.001 && !(hold && d > gap + 0.001)) break;
       const g = unit([
         torso(q[0] + h, q[1], q[2]) - torso(q[0] - h, q[1], q[2]),
         torso(q[0], q[1] + h, q[2]) - torso(q[0], q[1] - h, q[2]),
@@ -86,7 +87,7 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
     const p = bezier(shoulder, middle, paw, t);
     if (!S.hug) return p;
     const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
-    return settle(p, radius(t) * S.armRest * smoothstep01(rise));
+    return settle(p, radius(t) * S.armRest * smoothstep01(rise), rise > 0);
   });
   if (!S.pawR) {
     // The shoulder stays where it is, melting into the body; the rest settles onto it.

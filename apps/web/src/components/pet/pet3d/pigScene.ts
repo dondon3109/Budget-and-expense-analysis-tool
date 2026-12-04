@@ -421,8 +421,8 @@ function waveArm(model: PigModel, i: number) {
   );
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const { lean, curl } = model.wavePose ?? { lean: 1.1, curl: 0 };
-  const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), WAVE_POSE.ahead).normalize();
+  const { lean, curl, ahead } = model.wavePose ?? { lean: 1.1, curl: 0, ahead: WAVE_POSE.ahead };
+  const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
   const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
   // The curl turns the raised arm's line on toward upright, about an axis taken back into the
   // arm's rest frame.
