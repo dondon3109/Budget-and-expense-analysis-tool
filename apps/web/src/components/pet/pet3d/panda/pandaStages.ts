@@ -264,11 +264,11 @@ const ADULT: PandaShape = {
   // hips, so from the front its outline matches the reference's.
   bodyY: 1.8,
   bodyRx: 0.98,
-  bodyRy: 0.95,
+  bodyRy: 1.0,
   bodyRz: 1.0,
   bodyTaper: 0.58,
   tummyBlend: 0.5,
-  tummyY: 1.4,
+  tummyY: 1.35,
   tummyZ: 0.56,
   tummyRx: 1.0,
   tummyRy: 0.62,
@@ -279,8 +279,8 @@ const ADULT: PandaShape = {
   elbowX: 1.0,
   elbowY: 1.38,
   elbowZ: 0.08,
-  wristX: 1.08,
-  wristY: 1.32,
+  wristX: 1.04,
+  wristY: 1.27,
   wristZ: 0.02,
   armR: 0.25,
   wristR: 0.62,
@@ -296,7 +296,7 @@ const ADULT: PandaShape = {
   footX: 0.5,
   footY: 0.37,
   footZ: 0.29,
-  legR: 0.44,
+  legR: 0.42,
   footR: 0.41,
   legBlend: 0.18,
   top: 4.2,
@@ -333,16 +333,17 @@ const ADULT: PandaShape = {
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its left arm waves up and out from the sloping shoulder, bending at the elbow, while the
-  // other rests at its side.
-  waveLift: 0.65,
-  waveCurl: 0.45,
+  // Its left arm waves up and out from the sloping shoulder, bending at the elbow so the paw comes
+  // up by its face, while the other rests at its side.
+  waveLift: 0.95,
+  waveCurl: 0.75,
   oneHand: true,
-  // Black thighs show under the belly's white oval, the back's white is a soft oval saddle, and
-  // the black rises up the nape in an arch.
-  hipBlack: [0.82, 0.9],
+  // Black thighs show under the belly's white oval, rising only a little at the sides so a white
+  // flank shows between them and the shoulders; the back's white is a soft oval saddle, and the
+  // black rises up the nape in an arch.
+  hipBlack: [0.82, 0.35],
   bellyOval: [1.5, 0.92, 0.8],
-  backOval: [1.45, 0.85, 0.7],
+  backOval: [1.45, 1.0, 0.75],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,

@@ -802,18 +802,19 @@ function buildModel(S: PandaShape): PandaModel {
           band = Math.max(band, onBody * smooth(0.07, -0.07, y - hipEdge));
         }
         // From the front the belly's white is an oval (`bellyOval`: its middle's height, half
-        // width, and half height), black round its sides where the arms hang.
+        // width, and half height), black round its sides where the arms hang. It fades out toward
+        // the flanks, which stay white between the shoulders' black and the hips'.
         const [ovalY, ovalX, ovalTall] = S.bellyOval;
         if (ovalX) {
           const r = Math.hypot(x / ovalX, (y - ovalY) / ovalTall);
-          band = Math.max(band, onBody * smooth(0, 0.3, facing) * smooth(0.93, 1.07, r));
+          band = Math.max(band, onBody * smooth(0.3, 0.7, facing) * smooth(0.9, 1.1, r));
         }
         // Round the back the white is a soft oval too (`backOval`, the same measures), so the
         // shawl's edge and the black hips meet it in a rounded saddle rather than a pointed X.
         const [backY, backX, backTall] = S.backOval;
         if (backX) {
           const r = Math.hypot(x / backX, (y - backY) / backTall);
-          band = Math.max(band, onBody * smooth(0, -0.3, facing) * smooth(0.85, 1.15, r));
+          band = Math.max(band, onBody * smooth(-0.3, -0.7, facing) * smooth(0.85, 1.15, r));
         }
       }
       // A grown panda's black stops a little below its head on a line drawn from the head's own
