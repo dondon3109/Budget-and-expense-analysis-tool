@@ -229,7 +229,7 @@ export function dressPig(
   const coin = medallion(0.15, environment);
   // Pinched in the trotter: its upper half sits inside the hoof's two toes, which close over it
   // in front, and the rest shows below their tips, so the hoof grips it rather than hiding behind it.
-  coin.position.set(wrist[0], wrist[1] - 0.2, wrist[2] + 0.02);
+  coin.position.set(wrist[0], wrist[1] - 0.22, wrist[2] + 0.14);
   coin.rotation.set(0.05, -0.2, 0);
   hang(coin, bones.forearm, model.bones[11]!.at);
 }
