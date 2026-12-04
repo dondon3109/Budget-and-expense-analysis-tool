@@ -118,6 +118,10 @@ const BABY = {
   // and skinned apart from the body, like a jointed toy's, and turns about the center of the ball
   // at its root, so the ball turns in place in its cup and no skin stretches.
   waves: false,
+  // Whether a tap waves only the left arm (the viewer's left), the other resting at its side.
+  oneHand: false,
+  // How much the breath scales the body across, up, and forward (about the floor).
+  breath: [0.012, 0.02, 0.012] as Vec3,
   // A waving arm's raised pose (see `wavePose` on the model): its lean out from upright and its
   // forearm's curl back in (radians). The Juvenile's short arm waves straight and wide.
   waveLean: 1.1,
@@ -142,6 +146,9 @@ const BABY = {
   pawLen: 0.3,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
+  // Whether a mitten arm settles onto the body all along its length, so it lies flush along a
+  // round belly, rather than hanging as one line to its settled paw.
+  hug: false,
   // A mitten paw's trotter: two blunt toes side by side down its end, each `toeR` of the paw's
   // radius at its root, parted `cleft` half wide from `cleftFrom` past the wrist (0: a smooth paw).
   toeR: 0,
@@ -284,58 +291,72 @@ const ADULT: PigShape = {
   ...JUVENILE,
   // A small head on a big body, like the reference: the head is about a third of its height.
   headY: 2.95,
-  headScale: 0.72,
+  headScale: 0.76,
   // A pear: the torso narrows to sloping shoulders under the head and swells at the belly and
-  // hips, and the arms hang close down its sides with the hooves by the hips, so from the front
-  // its outline swells to the belly and never flares out toward the hooves.
-  bodyY: 1.63,
-  bodyRx: 1.3,
-  bodyRy: 1.26,
+  // hips, and the arms hang close down its sides with the hooves by the hips.
+  // Its upper body narrows (`bodyTaper`) so the arms slope off a soft neck, and the belly bulges
+  // forward more than out, ending above the legs.
+  bodyY: 1.65,
+  bodyRx: 1.2,
+  bodyRy: 1.1,
   bodyRz: 1.06,
-  bodyTaper: 0.5,
-  tummyY: 1.57,
-  tummyZ: 0.52,
-  tummyRx: 0.78,
-  tummyRy: 0.76,
-  tummyRz: 0.67,
-  shoulderX: 0.9,
-  shoulderZ: 0.31,
-  yoke: [0.5, 0.5, 0.22, 0.3],
-  shoulderY: 1.62,
+  bodyTaper: 0.68,
+  tummyY: 1.42,
+  tummyZ: 0.55,
+  tummyRx: 0.85,
+  tummyRy: 0.74,
+  tummyRz: 0.8,
+  shoulderX: 0.6,
+  shoulderZ: 0.15,
+  yoke: [0.4, 0.45, 0.22, 0.5],
+  shoulderY: 2.0,
   elbowX: 1.25,
   elbowY: 1.25,
   elbowZ: 0.47,
-  // The hooves hang down in front of the belly, inside its outline, not out past its sides.
-  wristX: 0.95,
-  wristY: 0.97,
-  wristZ: 0.8,
-  armR: 0.3,
+  // The arms hang down the sides, the hooves by the hips pointing down and a little in.
+  wristX: 1.08,
+  wristY: 1.02,
+  wristZ: -0.05,
+  armR: 0.27,
   handR: 0.2,
   pawR: 0.21,
-  hipX: 0.52,
+  hipX: 0.6,
   hipY: 0.87,
   hipZ: 0.09,
-  footX: 0.54,
+  footX: 0.62,
   footY: 0.34,
   footZ: 0.27,
-  legR: 0.43,
-  footR: 0.38,
+  legR: 0.5,
+  footR: 0.44,
   trotter: 0.18,
   ballBlend: 0.3,
-  shoulderBlend: 0.3,
+  shoulderBlend: 0.4,
   top: 3.8,
   box: [1.75, 1.3, 1.55],
   view: 1.11,
   shadow: [3.1, 1.7, 0.17],
-  // Its arm waves up nearer upright, the forearm curling in, so it waves in a soft curve.
-  waveLean: 0.85,
+  // One arm waves up nearer upright, the forearm curling in, so it waves in a soft curve; two
+  // raised arms read as hands up.
+  oneHand: true,
+  // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
+  // away from the head and widen its hips with every breath.
+  breath: [0.005, 0.005, 0.025],
+  waveLean: 1.05,
   waveCurl: 0.4,
-  yokeEnd: 0.92,
-  // The arms lie flush along the belly, just clear of it.
-  armRest: 0.2,
+  yokeEnd: 1.15,
+  // The arms lie flush along the belly's curve, just clear of it, as round limbs of their own.
+  armRest: 0.6,
   restOut: 1,
   // The chin melts into the chest in a soft fold, not a crease under the jaw.
-  chinBlend: 0.25,
+  chinBlend: 0.4,
+  // The back of the head runs into the back in one curve, with no step at the nape.
+  neckBack: 0.5,
+  armBow: 0.08,
+  tummyBlend: 0.45,
+  restFrom: 0.3,
+  restOver: 0.4,
+  ballR: 1.0,
+  hug: true,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -438,6 +459,10 @@ export interface PigModel {
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;
+  /** Whether a tap waves only the left arm, the right one resting at its side. */
+  oneHand: boolean;
+  /** How much the breath scales the body across, up, and forward (about the floor). */
+  breath: Vec3;
   /**
    * Whether a waving arm rises straight from the shoulder, its elbow kept at its rest bend (a
    * mittened panda's soft limb), rather than folding its forearm over the other way.
@@ -878,6 +903,8 @@ function buildModel(S: PigShape): PigModel {
     ],
     face,
     waves: S.waves,
+    oneHand: S.oneHand,
+    breath: S.breath,
     wavePose: { lean: S.waveLean, curl: S.waveCurl },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,

@@ -71,17 +71,23 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
     const swell = smoothstep01(Math.max((t - neck) / S.pawLen, 0));
     return armR + (handR - armR) * taper + (S.pawR - handR) * Math.sin((swell * Math.PI) / 2);
   };
-  // A mitten arm hangs free: one straight, slightly bowed line from the shoulder to the paw,
-  // which settles just clear of the body, so it bends nowhere along its length.
+  // A mitten arm hangs free: one slightly bowed line from the shoulder to the paw, which settles
+  // just clear of the body, so it bends nowhere along its length.
   const paw = S.pawR ? settle(guide, radius(1) * S.armRest) : guide;
   const middle: Vec3 = [
     (shoulder[0] + paw[0]) / 2 + side * S.armBow,
     (shoulder[1] + paw[1]) / 2,
     (shoulder[2] + paw[2]) / 2,
   ];
-  let points: Vec3[] = Array.from({ length: steps + 1 }, (_, i) =>
-    bezier(shoulder, middle, paw, i / steps),
-  );
+  // A hugging arm's every point settles just clear of the body too, so on a round belly the arm
+  // follows its curve, lying flush against it instead of sinking into the bulge.
+  let points: Vec3[] = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const p = bezier(shoulder, middle, paw, t);
+    if (!S.hug) return p;
+    const rise = Math.min(Math.max((t - S.restFrom) / S.restOver, 0), 1);
+    return settle(p, radius(t) * S.armRest * smoothstep01(rise));
+  });
   if (!S.pawR) {
     // The shoulder stays where it is, melting into the body; the rest settles onto it.
     const settled = Array.from({ length: steps + 1 }, (_, i) => {
@@ -94,20 +100,20 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
       const [px, py, pz] = bezier(shoulder, elbow, guide, t);
       return settle([px, py - turn, pz], gap);
     });
-    // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
-    // or the arm shows a lump at every joint.
     points = settled;
-    for (let pass = 0; pass < 3; pass += 1)
-      points = points.map((p, i) => {
-        if (i === 0 || i === steps) return p;
-        const [a, b] = [points[i - 1]!, points[i + 1]!];
-        return [
-          (a[0] + 2 * p[0] + b[0]) / 4,
-          (a[1] + 2 * p[1] + b[1]) / 4,
-          (a[2] + 2 * p[2] + b[2]) / 4,
-        ];
-      });
   }
+  // Settling moves each point by a different amount, so smooth the line it leaves (ends fixed)
+  // or the arm shows a lump at every joint.
+  for (let pass = 0; pass < (S.pawR && !S.hug ? 0 : 3); pass += 1)
+    points = points.map((p, i) => {
+      if (i === 0 || i === steps) return p;
+      const [a, b] = [points[i - 1]!, points[i + 1]!];
+      return [
+        (a[0] + 2 * p[0] + b[0]) / 4,
+        (a[1] + 2 * p[1] + b[1]) / 4,
+        (a[2] + 2 * p[2] + b[2]) / 4,
+      ];
+    });
   const wrist = points[steps]!;
   const segments = points
     .slice(1)
