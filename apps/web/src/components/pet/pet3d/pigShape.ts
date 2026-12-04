@@ -148,9 +148,6 @@ const BABY = {
   pawLen: 0.3,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
-  // Whether a mitten arm settles onto the body all along its length, pushed out of it or drawn in
-  // to it, so it lies flush along a round belly, rather than hanging as one line to its paw.
-  hug: false,
   // A mitten paw's trotter: two blunt toes side by side down its end, each `toeR` of the paw's
   // radius at its root, parted `cleft` half wide from `cleftFrom` past the wrist (0: a smooth paw).
   toeR: 0,
@@ -293,62 +290,61 @@ const ADULT: PigShape = {
   ...JUVENILE,
   // A small head on a big body, like the reference: the head is about a third of its height.
   headY: 2.95,
-  headScale: 0.76,
-  // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low at the
-  // belly, which ends above the legs. The arms start high under the cheeks, so their tops make
-  // the sloping shoulders, and hang flush down its sides with the hooves by the hips.
-  bodyY: 1.75,
-  bodyRx: 1.12,
-  bodyRy: 1.05,
+  headScale: 0.72,
+  // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
+  // wide at the belly, which ends above the legs, so the body alone makes the outline.
+  bodyY: 1.72,
+  bodyRx: 1.42,
+  bodyRy: 1.12,
   bodyRz: 1.06,
-  bodyTaper: 0.78,
-  tummyY: 1.28,
+  bodyTaper: 0.56,
+  tummyY: 1.18,
   tummyZ: 0.52,
-  tummyRx: 1.12,
-  tummyRy: 0.78,
-  tummyRz: 0.72,
-  shoulderX: 0.45,
-  shoulderZ: 0.2,
-  yoke: [0.3, 0.45, 0.2, 0.42],
-  shoulderY: 2.15,
+  tummyRx: 1.15,
+  tummyRy: 0.66,
+  tummyRz: 0.67,
+  shoulderX: 0.85,
+  shoulderZ: 0.31,
+  yoke: [0.5, 0.5, 0.22, 0.3],
+  shoulderY: 1.82,
   elbowX: 1.25,
   elbowY: 1.25,
   elbowZ: 0.47,
-  // The arms hang down the sides, the hooves by the hips pointing down and a little in.
-  wristX: 1.15,
+  // Short, thick arms from the shoulders below the chin rest on the sides of the belly, the hooves
+  // above its lower edge pointing down and a little in.
+  wristX: 1.05,
   wristY: 1.1,
-  wristZ: 0.15,
-  armR: 0.33,
-  handR: 0.27,
-  pawR: 0.27,
-  hipX: 0.64,
+  wristZ: 0.8,
+  armR: 0.32,
+  handR: 0.24,
+  pawR: 0.25,
+  hipX: 0.55,
   hipY: 0.87,
   hipZ: 0.09,
-  footX: 0.66,
+  footX: 0.56,
   footY: 0.34,
   footZ: 0.27,
-  legR: 0.52,
-  footR: 0.44,
+  legR: 0.46,
+  footR: 0.41,
   trotter: 0.18,
   ballBlend: 0.3,
-  shoulderBlend: 0.5,
+  shoulderBlend: 0.3,
   top: 3.8,
   box: [1.75, 1.3, 1.55],
   view: 1.11,
   shadow: [3.1, 1.7, 0.17],
-  // One arm waves, its upper arm out and up at about 45 degrees and its forearm curled up from
-  // the elbow, tipped back so from the side the hoof clears the face; two raised arms read as
-  // hands up.
+  // One arm waves, its upper arm out and up and its forearm curled up from the elbow to about
+  // eye height, tipped back so from the side the hoof clears the eye and snout; two raised arms
+  // read as hands up.
   oneHand: true,
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
-  waveLean: 0.62,
-  waveCurl: 0.5,
-  yokeEnd: 1.1,
-  // The arms lie flush along the body's curve below the shoulder, drawn in to it where they would
-  // hang off (`hug`), as round limbs of their own.
-  armRest: 0.75,
+  waveLean: 0.45,
+  waveCurl: 0.35,
+  yokeEnd: 0.92,
+  // The arms lie close on the belly, just clear of it.
+  armRest: 0.2,
   restOut: 1,
   // The chin melts into the chest in a soft fold, not a crease under the jaw.
   chinBlend: 0.25,
@@ -356,11 +352,10 @@ const ADULT: PigShape = {
   neckBack: 0.5,
   armBow: 0.08,
   tummyBlend: 0.45,
-  restFrom: 0.1,
+  restFrom: 0.25,
   restOver: 0.4,
   ballR: 1.0,
-  hug: true,
-  waveAhead: -0.45,
+  waveAhead: -0.4,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
