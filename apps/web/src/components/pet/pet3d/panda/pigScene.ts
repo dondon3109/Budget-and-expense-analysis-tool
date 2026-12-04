@@ -535,7 +535,7 @@ function waveArm(model: PigModel, i: number) {
   // A straight wave raises the whole arm (shoulder to wrist) higher; the folding wave raises the
   // upper arm with its curl facing down, to be folded over.
   const straight = model.straightWave === true;
-  const pose = model.straightPose ?? { lift: 0.55, curl: 0, reach: 0 };
+  const pose = model.straightPose ?? { lift: 0.55, curl: 0, reach: 0, twist: 0 };
   const lift = straight ? pose.lift : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
     side * Math.cos(lift),
@@ -554,6 +554,7 @@ function waveArm(model: PigModel, i: number) {
     side,
     upper,
     hinge,
+    forearm,
     bend: upper.angleTo(forearm),
     unbent: new THREE.Quaternion().setFromAxisAngle(hinge, -upper.angleTo(forearm)),
     // A straight arm's forearm turns onto its upper arm's line as it rises, curled on up by the
@@ -836,9 +837,14 @@ export function mountPigScene(
         // The whole arm rises as one, straightening as it goes, and the elbow stays straight. Its
         // upper arm stretches by the pose's `reach` on the way up, so a short arm's paw clears
         // the head instead of stopping beside the cheek.
-        const reach = 1 + (model.straightPose?.reach ?? 0) * Math.min(up, 1);
+        const { reach: stretch = 0, twist = 0 } = model.straightPose ?? {};
+        const reach = 1 + stretch * Math.min(up, 1);
         pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(reach);
         pet.forearms[i]!.quaternion.identity().slerp(waveArm.straighten, Math.min(up, 1));
+        // The wrist turns about the forearm as it rises, so the palm faces the viewer.
+        pet.forearms[i]!.quaternion.multiply(
+          turn.setFromAxisAngle(waveArm.forearm, -side * twist * Math.min(up, 1)),
+        );
         return;
       }
       hinge.copy(waveArm.hinge).applyAxisAngle(waveArm.upper, -side * Math.PI * Math.min(up, 1));
