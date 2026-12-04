@@ -171,12 +171,16 @@ const BABY = {
   // A grown panda's black nape (see `mesh` in pandaShape.ts): how far below the head's middle it
   // reaches up the back of the head, and how much lower it sits toward the sides (0: none).
   nape: [0, 0] as readonly [number, number],
+  // How wide a blend melts each leg into the body.
+  legBlend: 0.06,
   // A grown panda's black hips: the belly's white ends `low` above the floor at the front and
   // back and `rise` higher at the sides (0: the white runs down to the legs).
   hipBlack: [0, 0] as readonly [number, number],
   // A grown panda's white belly seen from the front: an oval's middle height, half width, and
   // half height, black outside it (all 0: the shawl and hips alone bound it).
   bellyOval: [0, 0, 0] as readonly [number, number, number],
+  // The white on a grown panda's back, as an oval the same way (0: no oval).
+  backOval: [0, 0, 0] as readonly [number, number, number],
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
 };
@@ -258,13 +262,13 @@ const ADULT: PandaShape = {
   // A pear: the torso narrows to sloping shoulders under the head and swells out low at the belly,
   // which ends above the legs, and the arms hang straight down its sides with the paws by the
   // hips, so from the front its outline matches the reference's.
-  bodyY: 1.78,
+  bodyY: 1.8,
   bodyRx: 0.98,
-  bodyRy: 1.03,
+  bodyRy: 0.95,
   bodyRz: 1.0,
   bodyTaper: 0.58,
   tummyBlend: 0.5,
-  tummyY: 1.32,
+  tummyY: 1.4,
   tummyZ: 0.56,
   tummyRx: 1.0,
   tummyRy: 0.62,
@@ -272,26 +276,29 @@ const ADULT: PandaShape = {
   shoulderX: 0.62,
   shoulderY: 1.85,
   shoulderZ: 0.22,
-  elbowX: 1.05,
+  elbowX: 1.0,
   elbowY: 1.38,
   elbowZ: 0.08,
-  wristX: 1.15,
-  wristY: 1.17,
+  wristX: 1.08,
+  wristY: 1.32,
   wristZ: 0.02,
   armR: 0.25,
-  wristR: 0.78,
-  // A slim arm that slopes off the shoulder and hangs down the side, like a real panda's.
-  pawSize: 0.27,
+  wristR: 0.62,
+  // A slim arm that slopes off the shoulder, tapers to the wrist, and hangs down the side to a
+  // big clawed paw beside the hip, like the reference's.
+  pawSize: 0.33,
   handR: 0.22,
   hoofR: 0.22,
-  hipX: 0.46,
-  hipY: 0.96,
+  // Two thick legs with a gap between them from just under the belly, melted softly into it.
+  hipX: 0.5,
+  hipY: 1.1,
   hipZ: 0.09,
-  footX: 0.45,
+  footX: 0.5,
   footY: 0.37,
   footZ: 0.29,
-  legR: 0.49,
-  footR: 0.45,
+  legR: 0.44,
+  footR: 0.41,
+  legBlend: 0.18,
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
@@ -309,8 +316,9 @@ const ADULT: PandaShape = {
   // The arms rest close against the belly, not held out from it.
   armRest: 0.25,
   restOut: 1,
-  shoulderBall: 0.8,
-  shoulderMelt: 0.3,
+  // A small shoulder ball melted widely into the body, so the arm's top blends into the chest.
+  shoulderBall: 0.65,
+  shoulderMelt: 0.4,
   // Its shoulders keep much of each arm's ball, so a raised arm leaves a sloping shoulder behind
   // rather than a ledge, but not so much that it bulges out under the raised arm.
   socket: 0.75,
@@ -330,9 +338,11 @@ const ADULT: PandaShape = {
   waveLift: 0.65,
   waveCurl: 0.45,
   oneHand: true,
-  // Black thighs show under the belly's white oval, and the black rises up the nape in an arch.
-  hipBlack: [0.72, 0.9],
+  // Black thighs show under the belly's white oval, the back's white is a soft oval saddle, and
+  // the black rises up the nape in an arch.
+  hipBlack: [0.82, 0.9],
   bellyOval: [1.5, 0.92, 0.8],
+  backOval: [1.45, 0.85, 0.7],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,
