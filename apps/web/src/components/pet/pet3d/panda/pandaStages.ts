@@ -173,13 +173,10 @@ const BABY = {
   nape: [0, 0] as readonly [number, number],
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
-  // A grown panda's black hips: the belly's white ends `low` above the floor at the front and
-  // back and `rise` higher at the sides (0: the white runs down to the legs).
-  hipBlack: [0, 0] as readonly [number, number],
   // A grown panda's white belly seen from the front: an oval's middle height, half width, and
-  // half height, black outside it (all 0: the shawl and hips alone bound it).
+  // half height, black outside it below the shawl (all 0: the shawl alone bounds the white).
   bellyOval: [0, 0, 0] as readonly [number, number, number],
-  // The white on a grown panda's back, as an oval the same way (0: no oval).
+  // The white on a grown panda's back, as an oval the same way.
   backOval: [0, 0, 0] as readonly [number, number, number],
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
@@ -263,26 +260,26 @@ const ADULT: PandaShape = {
   // which ends above the legs, and the arms hang straight down its sides with the paws by the
   // hips, so from the front its outline matches the reference's.
   bodyY: 1.8,
-  bodyRx: 0.98,
+  bodyRx: 0.92,
   bodyRy: 1.0,
   bodyRz: 1.0,
   bodyTaper: 0.58,
   tummyBlend: 0.5,
-  tummyY: 1.35,
+  tummyY: 1.28,
   tummyZ: 0.56,
   tummyRx: 1.0,
   tummyRy: 0.62,
   tummyRz: 0.74,
-  shoulderX: 0.62,
-  shoulderY: 1.85,
-  shoulderZ: 0.22,
+  shoulderX: 0.46,
+  shoulderY: 1.8,
+  shoulderZ: 0.1,
   elbowX: 1.0,
   elbowY: 1.38,
-  elbowZ: 0.08,
-  wristX: 1.04,
-  wristY: 1.27,
-  wristZ: 0.02,
-  armR: 0.25,
+  elbowZ: 0.0,
+  wristX: 0.9,
+  wristY: 1.31,
+  wristZ: -0.02,
+  armR: 0.29,
   wristR: 0.62,
   // A slim arm that slopes off the shoulder, tapers to the wrist, and hangs down the side to a
   // big clawed paw beside the hip, like the reference's.
@@ -338,12 +335,11 @@ const ADULT: PandaShape = {
   waveLift: 0.95,
   waveCurl: 0.75,
   oneHand: true,
-  // Black thighs show under the belly's white oval, rising only a little at the sides so a white
-  // flank shows between them and the shoulders; the back's white is a soft oval saddle, and the
-  // black rises up the nape in an arch.
-  hipBlack: [0.82, 0.35],
-  bellyOval: [1.5, 0.92, 0.8],
-  backOval: [1.45, 1.0, 0.75],
+  // White ovals on the belly and the back, clear of the arms and wholly below the shawl so their
+  // edges stay round; the hips and flanks are black down into the legs. The black rises up the
+  // nape in an arch.
+  bellyOval: [1.5, 0.86, 0.8],
+  backOval: [1.4, 0.95, 0.6],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,
