@@ -76,8 +76,6 @@ const BABY = {
   bodyRz: 1.0,
   bodyTaper: 0.12,
   bodyP: 2,
-  // Where the torso's underside is cut flat (its height) and how round that cut's edge is.
-  seat: [0.03, 0.16] as readonly [number, number],
   // A round tummy swelling out of the belly's front between the arms, melted in over a wide blend.
   tummyY: 0.66,
   tummyZ: 0.58,
@@ -295,15 +293,15 @@ const ADULT: PigShape = {
   headScale: 0.72,
   // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
   // wide at the belly, which ends above the legs, so the body alone makes the outline.
-  bodyY: 1.74,
-  bodyRx: 1.35,
+  bodyY: 1.72,
+  bodyRx: 1.36,
   bodyRy: 1.12,
-  bodyRz: 0.95,
+  bodyRz: 1.06,
   bodyTaper: 0.56,
-  tummyY: 1.06,
+  tummyY: 1.12,
   tummyZ: 0.52,
-  tummyRx: 1.5,
-  tummyRy: 0.55,
+  tummyRx: 1.3,
+  tummyRy: 0.66,
   tummyRz: 0.67,
   shoulderX: 0.98,
   shoulderZ: 0.25,
@@ -313,10 +311,10 @@ const ADULT: PigShape = {
   elbowY: 1.25,
   elbowZ: 0.47,
   // Short, thick arms from the shoulders below the chin stand clear of the belly's sides, the small
-  // hooves resting on its front above its lower edge, inside its outline.
-  wristX: 0.98,
+  // hooves resting on its sides above its lower edge.
+  wristX: 1.06,
   wristY: 1.1,
-  wristZ: 0.7,
+  wristZ: 0.6,
   armR: 0.32,
   handR: 0.19,
   pawR: 0.19,
@@ -358,10 +356,6 @@ const ADULT: PigShape = {
   restOver: 0.4,
   ballR: 1.0,
   waveAhead: -0.4,
-  // A boxier body (`bodyP`) cut flat just above the legs, so the belly stays wide to its lower
-  // edge and turns in sharply there, as in the reference, rather than tapering to a bell.
-  bodyP: 2.5,
-  seat: [0.68, 0.12],
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
 };
@@ -528,8 +522,8 @@ function buildModel(S: PigShape): PigModel {
         ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
         S.tummyBlend,
       ),
-      S.seat[0] - y,
-      S.seat[1],
+      0.03 - y,
+      0.16,
     );
 
   /** The skull, in head space. */
