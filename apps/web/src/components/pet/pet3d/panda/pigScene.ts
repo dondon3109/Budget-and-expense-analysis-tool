@@ -535,7 +535,7 @@ function waveArm(model: PigModel, i: number) {
   // A straight wave raises the whole arm (shoulder to wrist) higher; the folding wave raises the
   // upper arm with its curl facing down, to be folded over.
   const straight = model.straightWave === true;
-  const pose = model.straightPose ?? { lift: 0.55, curl: 0 };
+  const pose = model.straightPose ?? { lift: 0.55, curl: 0, reach: 0 };
   const lift = straight ? pose.lift : WAVE_POSE.lift;
   const lifted = new THREE.Vector3(
     side * Math.cos(lift),
@@ -695,6 +695,8 @@ export function mountPigScene(
   const waveArms = model.waves
     ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
     : [];
+  // Where each elbow rests along its upper arm; a straight wave reaches by sliding it out.
+  const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
@@ -831,7 +833,11 @@ export function mountPigScene(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
       if (model.straightWave) {
-        // The whole arm rises as one, straightening as it goes, and the elbow stays straight.
+        // The whole arm rises as one, straightening as it goes, and the elbow stays straight. Its
+        // upper arm stretches by the pose's `reach` on the way up, so a short arm's paw clears
+        // the head instead of stopping beside the cheek.
+        const reach = 1 + (model.straightPose?.reach ?? 0) * Math.min(up, 1);
+        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(reach);
         pet.forearms[i]!.quaternion.identity().slerp(waveArm.straighten, Math.min(up, 1));
         return;
       }

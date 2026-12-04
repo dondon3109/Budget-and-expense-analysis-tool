@@ -72,6 +72,8 @@ const BABY = {
   // how far its forearm curls on up (radians). The Juvenile's short arm waves straight.
   waveLift: 0.55,
   waveCurl: 0,
+  // How much longer a waving arm's upper arm stretches while raised, as a share of its length.
+  waveReach: 0,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
@@ -330,10 +332,11 @@ const ADULT: PandaShape = {
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its left arm waves up and out from the sloping shoulder, bending at the elbow so the paw comes
-  // up by its face, while the other rests at its side.
-  waveLift: 0.95,
-  waveCurl: 0.75,
+  // Its left arm waves up and well out from the sloping shoulder, clear of the head, stretching
+  // so its paw rises to about its brow, palm to the viewer, while the other rests at its side.
+  waveLift: 1.05,
+  waveCurl: 0.25,
+  waveReach: 2.5,
   oneHand: true,
   // White ovals on the belly and the back, clear of the arms and wholly below the shawl so their
   // edges stay round; the hips and flanks are black down into the legs. The black rises up the
