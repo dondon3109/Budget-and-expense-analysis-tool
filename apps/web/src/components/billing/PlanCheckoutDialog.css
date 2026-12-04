@@ -448,6 +448,44 @@
   line-height: 1.25;
 }
 
+.pro-checkout-interval-options[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pro-checkout-promo {
+  margin-top: 18px;
+}
+
+/* The promo interval keeps a brand rim even unselected, so the offer stands out in the row. */
+.pro-checkout-interval.promo {
+  border-color: var(--action);
+}
+
+.pro-checkout-promo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  background: var(--vault-bg);
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.pro-checkout-interval small s {
+  font-weight: 500;
+}
+
+.pro-checkout-promo-note {
+  flex-basis: 100%;
+  color: var(--action-strong);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
 .pro-checkout-interval small {
   color: var(--muted);
   font-size: 12.5px;
@@ -660,7 +698,8 @@
     gap: 10px;
   }
 
-  .pro-checkout-interval-options {
+  .pro-checkout-interval-options,
+  .pro-checkout-interval-options[data-count="3"] {
     grid-template-columns: 1fr;
   }
 
