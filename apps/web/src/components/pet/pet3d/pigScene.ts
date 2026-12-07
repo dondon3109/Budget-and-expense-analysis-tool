@@ -421,12 +421,13 @@ function waveArm(model: PigModel, i: number) {
   );
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const { lean, curl, ahead } = model.wavePose ?? {
+  const { lean, curl, ahead, flex } = model.wavePose ?? {
     lean: 1.1,
     curl: 0,
     ahead: WAVE_POSE.ahead,
     reach: 0,
     twist: 0,
+    flex: 0,
   };
   const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
   const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
@@ -436,11 +437,19 @@ function waveArm(model: PigModel, i: number) {
     .clone()
     .cross(new THREE.Vector3(0, 1, 0))
     .normalize();
-  const curled = upper.clone().applyAxisAngle(axis.applyQuaternion(raised.clone().invert()), curl);
+  const back = raised.clone().invert();
+  const curled = upper.clone().applyAxisAngle(axis.applyQuaternion(back), curl);
+  // The forearm then tips toward the viewer by `flex`, so the hoof's sole faces the camera.
+  const flexed = curled
+    .clone()
+    .applyQuaternion(raised)
+    .add(new THREE.Vector3(0, 0, flex))
+    .normalize()
+    .applyQuaternion(back);
   return {
     raised,
     forearm,
-    straight: new THREE.Quaternion().setFromUnitVectors(forearm, curled),
+    straight: new THREE.Quaternion().setFromUnitVectors(forearm, flexed),
   };
 }
 
