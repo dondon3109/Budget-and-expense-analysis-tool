@@ -143,7 +143,9 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
   // A mitten's paw has no hoof cone (`hoofLen` 0), just the round end of the arm.
   const hoof = hoofLen ? roundCone(wrist, tip, hoofR, hoofR * S.hoofPoint) : () => Infinity;
   // The hoof's front, and the line across it where the two toes split (painted, see `mesh`).
-  const front = unit(cross(cross(dir, [0, 0.4, 1]), dir));
+  const front = unit(
+    cross(cross(dir, [-side * S.hoofIn, 0.4 * (1 - S.hoofIn), 1 - S.hoofIn]), dir),
+  );
   const across = unit(cross(dir, front));
   // A trotter paw's two toes: blunt wedges side by side down the paw, each tapering to its tip a
   // little past the paw's round end, so it reads as a cloven hoof rather than a round mitten.

@@ -161,6 +161,9 @@ const BABY = {
   hoofStart: -0.02,
   hoofPoint: 0.3,
   hoofBack: 0.1,
+  // How far a trotter's split turns from facing forward to facing the body (0 to 1), so from
+  // behind its two toes lie one behind the other instead of showing as two prongs.
+  hoofIn: 0,
   // A standing pig's arm instead ends in a round mitten: the arm narrows from `armR` to `handR` at
   // the wrist and swells again to `pawR` over its last `pawLen` (0: no mitten, the Baby's taper).
   pawR: 0,
@@ -337,7 +340,7 @@ const ADULT: PigShape = {
   // the belly's sides. Each is a round tube of even thickness, hanging straight down at about the
   // middle of the body's depth, ending in a short dark hoof cap (`hoofStart`).
   wristX: 0.95,
-  wristY: 1.22,
+  wristY: 1.05,
   wristZ: 0.22,
   armR: 0.26,
   handR: 0.25,
@@ -399,6 +402,8 @@ const ADULT: PigShape = {
   waveGrow: 0,
   waveSlim: 0.1,
   hug: 0.15,
+  // The hooves' split faces the body, so from behind no two prongs show.
+  hoofIn: 1,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
