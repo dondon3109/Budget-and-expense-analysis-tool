@@ -181,6 +181,10 @@ const BABY = {
   nape: [0, 0] as readonly [number, number],
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
+  // A haunch over each leg's top, melted into it: an ellipsoid's middle height and depth (z) and
+  // its half width, height, and depth, so from the side the leg rises into a round thigh rather
+  // than a peg (all 0: the leg alone).
+  haunch: [0, 0, 0, 0, 0] as readonly [number, number, number, number, number],
   // A grown panda's white belly seen from the front: an oval's middle height, half width, and
   // half height, black outside it below the shawl (all 0: the shawl alone bounds the white).
   bellyOval: [0, 0, 0] as readonly [number, number, number],
@@ -264,21 +268,22 @@ const ADULT: PandaShape = {
   headTaper: 0,
   // A pear: the torso narrows to sloping shoulders under the head and swells out low at the belly,
   // which ends above the legs, and the arms hang straight down its sides with the paws by the
-  // hips, so from the front its outline matches the reference's. The torso is shallower behind
-  // than the belly is in front, and the legs melt widely into it, so from the side it is one
-  // round pear from the nape to the feet, with no bulge at the rear or notch over the legs.
+  // hips, so from the front its outline matches the reference's. From the side the torso is
+  // shallow, its back one gentle arc from the nape, and each leg rises into a deep haunch melted
+  // widely into it, so it reads as one round pear on chunky thighs rather than an egg on a peg.
+  // The shoulders sit far enough out that each arm comes out of the shawl high on the side.
   bodyY: 1.8,
   bodyRx: 0.92,
   bodyRy: 1.0,
-  bodyRz: 0.86,
+  bodyRz: 0.74,
   bodyTaper: 0.58,
   tummyBlend: 0.5,
   tummyY: 1.28,
   tummyZ: 0.62,
-  tummyRx: 1.0,
+  tummyRx: 1.06,
   tummyRy: 0.62,
-  tummyRz: 0.74,
-  shoulderX: 0.46,
+  tummyRz: 0.56,
+  shoulderX: 0.62,
   shoulderY: 1.8,
   shoulderZ: 0.1,
   elbowX: 1.0,
@@ -304,6 +309,7 @@ const ADULT: PandaShape = {
   legR: 0.42,
   footR: 0.41,
   legBlend: 0.26,
+  haunch: [0.85, 0.12, 0.3, 0.52, 0.62],
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
@@ -332,7 +338,6 @@ const ADULT: PandaShape = {
   // as a lump when the arm rises, since the neck's slope is so thick.
   deltoid: 0.1,
   neckBlend: 0.38,
-  napePinch: 0.28,
   yoke: 0,
   // The slope from the neck is one thick, low cone, so the shoulders round over in a dome from
   // under the jaw down into the arms, from the front and the back alike, with no corners.

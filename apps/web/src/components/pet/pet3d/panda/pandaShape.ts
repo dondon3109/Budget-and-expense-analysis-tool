@@ -413,12 +413,20 @@ function buildModel(S: PandaShape): PandaModel {
     const hip = mirror(side, [S.hipX, S.hipY, S.hipZ]);
     const foot = mirror(side, [S.footX, S.footY, S.footZ]);
     const dir = unit(sub(foot, hip));
-    const stump = roundCone(hip, foot, S.legR, S.footR);
+    const cone = roundCone(hip, foot, S.legR, S.footR);
+    const [hy, hz, hrx, hry, hrz] = S.haunch;
+    const thigh: Vec3 = [hip[0], hy, hz];
+    const stump: Field = hrx
+      ? (x, y, z) =>
+          smin(cone(x, y, z), ellipsoid(x - thigh[0], y - hy, z - hz, hrx, hry, hrz), S.legBlend)
+      : cone;
     const [fx, fy, fz] = foot;
     return {
       foot,
       dir,
-      bound: bound([hip, foot], [S.legR, S.footR]),
+      bound: hrx
+        ? bound([hip, foot, thigh], [S.legR, S.footR, Math.max(hrx, hry, hrz)])
+        : bound([hip, foot], [S.legR, S.footR]),
       distance(x: number, y: number, z: number) {
         if (S.stands) return smax(stump(x, y, z), -y, 0.08);
         const along = (x - fx) * dir[0] + (y - fy) * dir[1] + (z - fz) * dir[2];
