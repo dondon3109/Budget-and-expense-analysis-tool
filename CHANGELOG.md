@@ -12,6 +12,7 @@ All notable product changes are documented here.
 - Android: create a Zoption account with your email and a password from the sign-in screen, with a confirmation email when one is needed.
 - On Android, tapping Not now during setup leaves a Resume setup card on Home until your currency and starting cash are saved.
 - Receipt scanning on Android has an editable Receipt total on itemized receipts, so a misread total no longer blocks saving.
+- Zoption Budget now has a weekly plan at ₱35 a week. Subscribe by December 3, 2027 to get the ₱27 launch price, which you keep for as long as your weekly plan renews.
 
 - Personalized onboarding, on web and mobile: setup now asks how often you get paid (including twice a month), how you like to budget (category limits, 50/30/20, or every peso a job), and up to three kinds of spending to watch. Zoption uses your answers for a "Suggested for you" card on the dashboard and Home (for example, budget for each payday, build a buffer for lean months, or add your bills), a matching first question for the AI Assistant, and to tailor the assistant's advice. Every question is optional, and you can change your answers in Account Settings on the web or More on the phone.
 - zoption.site/delete-account explains how to delete your Zoption account from the Android app, the web app, or by email, and what is deleted or kept. It is linked from the site footer.

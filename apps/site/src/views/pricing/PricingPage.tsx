@@ -1,9 +1,11 @@
-import { PLAN_PRICES_MINOR, type BillingPlanKey } from "@zoption/shared";
+import { isPlanIntervalOffered, type BillingPlanKey } from "@zoption/shared";
 import { ArrowRight, Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
 
 import { LegalFooter } from "../../components/legal/LegalFooter";
 import { Breadcrumbs } from "../../components/navigation/Breadcrumbs";
 import { PublicHeader } from "../../components/navigation/PublicHeader";
+import { WeeklyPromoSpotlight } from "../../components/promo/WeeklyPromo";
+import { regularPrice, weeklyPromo, type WeeklyPromo } from "../../components/promo/promoOffer";
 import "./PricingPage.css";
 import { appUrl, NEW_TAB } from "../../lib/appUrl";
 
@@ -162,6 +164,18 @@ const COMPARISON_ROWS: { category: string; features: ComparisonFeature[] }[] = [
   },
 ];
 
+/** The weekly plan's answer quotes the launch promo only while it runs. */
+function weeklyPlanFaq(promo: WeeklyPromo | null) {
+  const regular = regularPrice("budget", "week");
+  const promoSentence = promo
+    ? ` As a launch promo, anyone who subscribes before ${promo.endsOn} pays ${promo.price} a week instead, ${promo.savePercent}% less, and keeps ${promo.price} for as long as that subscription stays active.`
+    : "";
+  return {
+    question: "Is there a weekly plan?",
+    answer: `Yes. Zoption Budget is also billed weekly at ${regular} a week.${promoSentence} Zoption Pro and the family plans are billed monthly or yearly.`,
+  };
+}
+
 const PRICING_FAQS = [
   {
     question: "Is there a free trial of Zoption Pro?",
@@ -209,17 +223,6 @@ const PRICING_FAQS = [
       "For general inquiries and bug reports, our team reviews and responds within 24 to 48 business hours. Budget subscribers get direct support within 48 hours, and Pro subscribers receive priority support with responses typically under 24 hours. The built-in AI Support Assistant is available 24/7 for instant answers.",
   },
 ];
-
-const wholePesos = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  maximumFractionDigits: 0,
-});
-
-/** Plan prices are whole pesos, so the division is exact. */
-function price(plan: BillingPlanKey, interval: "month" | "year"): string {
-  return wholePesos.format(PLAN_PRICES_MINOR[plan][interval] / 100);
-}
 
 interface PaidPlanCard {
   plan: BillingPlanKey;
@@ -286,7 +289,36 @@ const FAMILY_PRO_CARD: PaidPlanCard = {
   inclusions: familyInclusions("Zoption Pro"),
 };
 
-function PlanCard({ card, everything }: { card: PaidPlanCard; everything: string }) {
+/** The line under a plan's price for its weekly billing: the launch promo while it runs. */
+function WeeklyLine({ plan, promo }: { plan: BillingPlanKey; promo: WeeklyPromo | null }) {
+  if (!isPlanIntervalOffered(plan, "week")) return null;
+  if (promo) {
+    return (
+      <a
+        className="pricing-card-weekly promo"
+        href="#weekly-promo"
+        data-promo-ends-at={promo.endsAt}
+      >
+        <span className="pricing-card-weekly-badge">Launch promo</span>
+        <span aria-hidden="true">
+          Or <s>{promo.regularPrice}</s> <strong>{promo.price}</strong>/week
+        </span>
+        <span className="sr-only">Or weekly: {promo.accessibleLabel}</span>
+      </a>
+    );
+  }
+  return <p className="pricing-card-weekly">Or {regularPrice(plan, "week")}/week, billed weekly</p>;
+}
+
+function PlanCard({
+  card,
+  everything,
+  promo,
+}: {
+  card: PaidPlanCard;
+  everything: string;
+  promo: WeeklyPromo | null;
+}) {
   return (
     <article className={card.badge ? "pricing-card featured" : "pricing-card"}>
       {card.badge && <span className="pricing-card-badge">{card.badge}</span>}
@@ -294,15 +326,16 @@ function PlanCard({ card, everything }: { card: PaidPlanCard; everything: string
         <h2>{card.name}</h2>
         <p className="pricing-card-description">{card.description}</p>
         <div className="pricing-card-price">
-          <strong data-interval-only="month">{price(card.plan, "month")}</strong>
+          <strong data-interval-only="month">{regularPrice(card.plan, "month")}</strong>
           <span data-interval-only="month">/ month</span>
-          <strong data-interval-only="year">{price(card.plan, "year")}</strong>
+          <strong data-interval-only="year">{regularPrice(card.plan, "year")}</strong>
           <span data-interval-only="year">/ year</span>
         </div>
         <div className="pricing-card-subtext">
           <span data-interval-only="year">Billed annually, 2 months free</span>
           <span data-interval-only="month">Billed monthly, cancel renewal anytime</span>
         </div>
+        <WeeklyLine plan={card.plan} promo={promo} />
       </div>
 
       <div className="pricing-card-cta">
@@ -342,6 +375,8 @@ function FeatureValue({ value }: { value: string }) {
  * toggles flip `data-active-interval` and `data-active-scope` through `src/client/site.ts`.
  */
 export function PricingPage() {
+  const promo = weeklyPromo();
+  const faqs = [...PRICING_FAQS, weeklyPlanFaq(promo)];
   return (
     <div className="pricing-page" data-active-interval="month" data-active-scope="personal">
       <PublicHeader
@@ -367,7 +402,11 @@ export function PricingPage() {
             Every new account includes a 7-day Zoption Pro trial with no card required, then stays
             free forever unless you upgrade. No bank logins and no ads on any plan.
           </p>
+        </section>
 
+        {promo && <WeeklyPromoSpotlight promo={promo} />}
+
+        <div className="pricing-toggle-bar">
           <div className="pricing-toggles">
             <div className="pricing-interval-toggle" role="radiogroup" aria-label="Plans for">
               <button
@@ -403,7 +442,7 @@ export function PricingPage() {
               </button>
             </div>
           </div>
-        </section>
+        </div>
 
         <section
           className="pricing-cards-grid"
@@ -457,8 +496,8 @@ export function PricingPage() {
               </li>
             </ul>
           </article>
-          <PlanCard card={BUDGET_CARD} everything="Free" />
-          <PlanCard card={PRO_CARD} everything="Budget" />
+          <PlanCard card={BUDGET_CARD} everything="Free" promo={promo} />
+          <PlanCard card={PRO_CARD} everything="Budget" promo={promo} />
         </section>
 
         <section
@@ -466,8 +505,8 @@ export function PricingPage() {
           aria-label="Family plan options"
           data-scope-only="family"
         >
-          <PlanCard card={FAMILY_BUDGET_CARD} everything="Zoption Budget" />
-          <PlanCard card={FAMILY_PRO_CARD} everything="Zoption Pro" />
+          <PlanCard card={FAMILY_BUDGET_CARD} everything="Zoption Budget" promo={promo} />
+          <PlanCard card={FAMILY_PRO_CARD} everything="Zoption Pro" promo={promo} />
         </section>
 
         <section className="pricing-comparison-section" aria-labelledby="comparison-heading">
@@ -529,7 +568,7 @@ export function PricingPage() {
           </p>
 
           <div className="pricing-faq-list">
-            {PRICING_FAQS.map((faq) => (
+            {faqs.map((faq) => (
               <article key={faq.question} className="pricing-faq-item">
                 <h3>{faq.question}</h3>
                 <p>{faq.answer}</p>

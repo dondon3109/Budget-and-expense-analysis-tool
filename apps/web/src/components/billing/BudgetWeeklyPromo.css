@@ -1,0 +1,162 @@
+/* The weekly Budget launch promo: an always-dark vault panel with the mint accent, no gradient. */
+
+.budget-promo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border: 1.5px solid var(--mint);
+  border-radius: var(--radius-lg);
+  background: var(--vault-bg);
+  color: var(--vault-text);
+}
+
+.budget-promo-copy {
+  min-width: 0;
+  flex: 1 1 260px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.budget-promo-copy h2,
+.budget-promo-copy h3 {
+  margin: 0;
+  color: var(--vault-text);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.budget-promo-copy p {
+  margin: 0;
+  color: var(--vault-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.budget-promo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: var(--mint);
+  color: var(--vault-bg);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.budget-promo-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.budget-promo-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-promo-price-now {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.budget-promo-price-now small {
+  margin-left: 2px;
+  font-family: var(--font-ui);
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.budget-promo-price-was {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+
+.budget-promo-price.hero .budget-promo-price-now {
+  color: var(--mint);
+  font-size: 40px;
+}
+
+.budget-promo-price.hero .budget-promo-price-was {
+  color: var(--vault-muted);
+  font-size: 18px;
+}
+
+/* Inline sits on ordinary surfaces, so it uses the page ink and brand. */
+.budget-promo-price.inline .budget-promo-price-now {
+  color: var(--action-strong);
+  font-size: 34px;
+}
+
+.budget-promo-price.inline .budget-promo-price-was {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.budget-promo-save {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--mint);
+  border-radius: 6px;
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.budget-promo-action {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--mint);
+  color: var(--vault-bg);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.budget-promo-action:hover {
+  filter: brightness(1.06);
+}
+
+.budget-promo-action:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .budget-promo-banner {
+    padding: 16px;
+  }
+
+  .budget-promo-price.hero .budget-promo-price-now {
+    font-size: 34px;
+  }
+
+  .budget-promo-action {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

@@ -161,7 +161,7 @@ pnpm --filter @zoption/api exec wrangler d1 execute budget-expense-production \
 PostHog undercounts signups: the app's events need their own Analytics consent on `app.zoption.site` (section 2.1), so most signups are never captured. The growth numbers therefore come from D1. `docs/queries/weekly-kpis.sql` is a read-only query returning the last 12 weeks (Monday to Sunday, UTC), one row each, in the column order of the growth tracker's **Weekly KPIs** tab: `week_of`, `site_visitors` (always empty; take it from PostHog web analytics), `signups`, `activated`, `paying_customers`, `mrr_php`, `new_paid`, `churned`. Its header defines each column. In short:
 
 - **Signups** are personal workspaces created that week; **activated** are those who entered 3 or more transactions within 7 days, so the latest two weeks can still rise.
-- **Paying customers and MRR** are paid subscriptions live at the week's end, annual plans counted as a twelfth. D1 keeps only each subscription's latest state, so past weeks are reconstructed from `created_at` and the last update of a canceled or paused subscription.
+- **Paying customers and MRR** are paid subscriptions live at the week's end, annual plans counted as a twelfth and weekly plans as 52 weeks over 12 (a weekly Budget subscription created during the launch promo at the ₱27 promo price). D1 keeps only each subscription's latest state, so past weeks are reconstructed from `created_at` and the last update of a canceled or paused subscription.
 - Platform admin accounts are left out of every count.
 
 Run it against production, read-only, from the repository root (`--command` rather than `--file`, so a remote run returns rows):

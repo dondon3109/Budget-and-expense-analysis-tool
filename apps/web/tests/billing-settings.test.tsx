@@ -492,8 +492,32 @@ describe("BillingSettings", () => {
     expect(screen.queryByRole("button", { name: "Manage billing" })).not.toBeInTheDocument();
   });
 
-  it("opens the plan chooser and returns focus to its Settings trigger", async () => {
+  it("leads a Free account with the weekly launch promo, which opens the chooser on Weekly", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T10:00:00+08:00"));
     renderSettings(summary(null));
+
+    const promo = await screen.findByRole("region", { name: "Zoption Budget, billed weekly" });
+    expect(promo).toHaveTextContent("Save 23%");
+    expect(promo).toHaveTextContent("Offer ends Dec 3, 2027");
+    expect(screen.getAllByText("Launch promo: Was ₱35, now ₱27 a week")).toHaveLength(1);
+    const trigger = screen.getByRole("button", { name: /Get ₱27 a week/ });
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole("dialog", { name: "Choose a plan" });
+    expect(screen.getByRole("radio", { name: /^Weekly.*Launch promo/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Zoption Budget/ })).toBeChecked();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+  });
+
+  it("opens the plan chooser and returns focus to its Settings trigger", async () => {
+    // After the launch promo, a new checkout opens on Monthly and no promo shows.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-12-03T00:00:00+08:00"));
+    renderSettings(summary(null));
+    expect(await screen.findByRole("button", { name: "Choose a plan" })).toBeInTheDocument();
+    expect(screen.queryByText("Launch promo")).not.toBeInTheDocument();
 
     const trigger = await screen.findByRole("button", { name: "Choose a plan" });
     trigger.focus();

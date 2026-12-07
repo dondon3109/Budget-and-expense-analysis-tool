@@ -9,6 +9,8 @@ import {
   PLAN_NAMES,
   PLAN_TIER,
   isFamilyPlan,
+  isPlanIntervalOffered,
+  isPromoPlanInterval,
   planChangeDirection,
   type BillingInterval,
   type BillingPlanChangeResponse,
@@ -35,12 +37,18 @@ import {
 } from "../../lib/billingCheckout";
 import { personalWorkspace, type AuthenticatedWorkspace } from "../../lib/workspace";
 import {
+  INTERVAL_NAMES,
   YEARLY_SAVING_LABEL,
+  budgetWeeklyPromo,
+  offeredIntervals,
   paymentDisclosure,
   planFeatures,
   planPrice,
   planPriceLabel,
+  planRegularPrice,
+  type WeeklyPromoOffer,
 } from "./billingPlans";
+import { BudgetWeeklyPromoBanner, PromoPrice } from "./BudgetWeeklyPromo";
 import "./PlanCheckoutDialog.css";
 
 interface PlanCheckoutDialogProps {
@@ -252,9 +260,47 @@ function PayPalCheckoutBoundary({ choice, workspace, onBusyChange }: PayPalCheck
   );
 }
 
+/** The price block of a plan card: the promo, the chosen interval, or monthly when not sold at it. */
+function PlanOptionPrice({
+  plan,
+  interval,
+  promo,
+}: {
+  plan: BillingPlanKey;
+  interval: BillingInterval;
+  promo: WeeklyPromoOffer | null;
+}) {
+  if (promo && isPromoPlanInterval(plan, interval)) {
+    return (
+      <span className="pro-checkout-plan-price promo">
+        <PromoPrice offer={promo} size="inline" />
+        <span className="pro-checkout-promo-note">
+          Launch promo, locked in while you stay subscribed
+        </span>
+      </span>
+    );
+  }
+  if (!isPlanIntervalOffered(plan, interval)) {
+    return (
+      <span className="pro-checkout-plan-price">
+        <span className="pro-checkout-amount">{planPrice(plan, "month")}</span>
+        <span className="pro-checkout-frequency">/ month</span>
+        <span className="pro-checkout-promo-note">Billed monthly or yearly</span>
+      </span>
+    );
+  }
+  return (
+    <span className="pro-checkout-plan-price">
+      <span className="pro-checkout-amount">{planPrice(plan, interval)}</span>
+      <span className="pro-checkout-frequency">/ {interval}</span>
+    </span>
+  );
+}
+
 function PlanOption({
   plan,
   interval,
+  promo,
   selected,
   recommended,
   isCurrent,
@@ -263,6 +309,7 @@ function PlanOption({
 }: {
   plan: BillingPlanKey;
   interval: BillingInterval;
+  promo: WeeklyPromoOffer | null;
   selected: boolean;
   recommended: boolean;
   isCurrent: boolean;
@@ -297,12 +344,7 @@ function PlanOption({
           recommended && <span className="pro-checkout-plan-recommended-badge">Recommended</span>
         )}
       </span>
-      <span className="pro-checkout-plan-price">
-        <span className="pro-checkout-amount">{planPrice(plan, interval)}</span>
-        <span className="pro-checkout-frequency">
-          {interval === "month" ? "/ month" : "/ year"}
-        </span>
-      </span>
+      <PlanOptionPrice plan={plan} interval={interval} promo={promo} />
       <ul className="pro-checkout-features" aria-label={`${PLAN_NAMES[plan]} features`}>
         {planFeatures.map((feature) => (
           <li key={feature.feature}>
@@ -335,7 +377,14 @@ function PlanCheckoutDialogContent({
   const [busy, setBusy] = useState(false);
   const [dodoBusy, setDodoBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [interval, setBillingInterval] = useState<BillingInterval>(current?.interval ?? "month");
+  // Read once per render so the promo disappears on its own once it ends.
+  const promo = budgetWeeklyPromo();
+  const intervals = offeredIntervals(plans);
+  // A new Budget checkout opens on the weekly promo, the lead offer while it runs.
+  const [interval, setBillingInterval] = useState<BillingInterval>(
+    () =>
+      current?.interval ?? (promo && isPromoPlanInterval(suggestedPlan, "week") ? "week" : "month"),
+  );
   const [plan, setPlan] = useState<BillingPlanKey>(suggestedPlan);
   const [providerConfig, setProviderConfig] = useState<BillingProviderConfig>();
   const choice = useMemo(() => ({ plan, interval }), [plan, interval]);
@@ -343,6 +392,22 @@ function PlanCheckoutDialogContent({
   const canCheckout = !changing && unavailable === null;
   const direction = current ? planChangeDirection(current, choice) : null;
   const family = isFamilyPlan(plans[0] ?? suggestedPlan);
+  const showPromo =
+    promo !== null && !changing && plans.some((option) => isPromoPlanInterval(option, "week"));
+
+  // Only Budget is sold weekly: picking week moves the choice onto a plan that offers it, and
+  // picking a plan that does not offer the interval moves it to monthly.
+  function selectInterval(next: BillingInterval) {
+    setBillingInterval(next);
+    if (!isPlanIntervalOffered(plan, next)) {
+      setPlan(plans.find((option) => isPlanIntervalOffered(option, next)) ?? plan);
+    }
+  }
+
+  function selectPlan(next: BillingPlanKey) {
+    setPlan(next);
+    if (!isPlanIntervalOffered(next, interval)) setBillingInterval("month");
+  }
 
   useRootLock(true);
 
@@ -457,34 +522,59 @@ function PlanCheckoutDialogContent({
             : "Budget unlocks every paid feature. Pro adds bigger AI and import allowances, unlimited categories, and priority support."}
         </p>
 
+        {showPromo && (
+          <div className="pro-checkout-promo">
+            <BudgetWeeklyPromoBanner offer={promo} />
+          </div>
+        )}
+
         <fieldset className="pro-checkout-intervals" disabled={busy}>
           <legend>Billing interval</legend>
-          <div className="pro-checkout-interval-options">
-            {(["month", "year"] as const).map((option) => (
-              <label
-                key={option}
-                className={
-                  interval === option ? "pro-checkout-interval selected" : "pro-checkout-interval"
-                }
-              >
-                <input
-                  type="radio"
-                  name="plan-checkout-interval"
-                  value={option}
-                  checked={interval === option}
-                  onChange={() => setBillingInterval(option)}
-                />
-                <span className="pro-checkout-interval-content">
-                  <span className="pro-checkout-interval-label-row">
-                    <strong>{option === "month" ? "Monthly" : "Yearly"}</strong>
-                    {option === "year" && (
-                      <span className="pro-checkout-save-badge">{YEARLY_SAVING_LABEL}</span>
-                    )}
+          <div className="pro-checkout-interval-options" data-count={intervals.length}>
+            {intervals.map((option) => {
+              // The interval row quotes the selected plan, or the plan that is sold at it.
+              const pricedPlan = isPlanIntervalOffered(plan, option)
+                ? plan
+                : (plans.find((candidate) => isPlanIntervalOffered(candidate, option)) ?? plan);
+              const promoOption = promo !== null && isPromoPlanInterval(pricedPlan, option);
+              const classes = ["pro-checkout-interval"];
+              if (interval === option) classes.push("selected");
+              if (promoOption) classes.push("promo");
+              return (
+                <label key={option} className={classes.join(" ")}>
+                  <input
+                    type="radio"
+                    name="plan-checkout-interval"
+                    value={option}
+                    checked={interval === option}
+                    onChange={() => selectInterval(option)}
+                  />
+                  <span className="pro-checkout-interval-content">
+                    <span className="pro-checkout-interval-label-row">
+                      <strong>{INTERVAL_NAMES[option]}</strong>
+                      {option === "year" && (
+                        <span className="pro-checkout-save-badge">{YEARLY_SAVING_LABEL}</span>
+                      )}
+                      {promoOption && (
+                        <span className="pro-checkout-promo-badge">Launch promo</span>
+                      )}
+                    </span>
+                    <small>
+                      {pricedPlan !== plan && `${PLAN_NAMES[pricedPlan]} `}
+                      {promoOption ? (
+                        <>
+                          <s aria-hidden="true">{planRegularPrice(pricedPlan, option)}</s>{" "}
+                          <span aria-hidden="true">{planPriceLabel(pricedPlan, option)}</span>
+                          <span className="sr-only">{promo.accessibleLabel}</span>
+                        </>
+                      ) : (
+                        planPriceLabel(pricedPlan, option)
+                      )}
+                    </small>
                   </span>
-                  <small>{planPriceLabel(plan, option)}</small>
-                </span>
-              </label>
-            ))}
+                </label>
+              );
+            })}
           </div>
         </fieldset>
 
@@ -495,11 +585,12 @@ function PlanCheckoutDialogContent({
               key={option}
               plan={option}
               interval={interval}
+              promo={promo}
               selected={plan === option}
               recommended={!changing && option === suggestedPlan}
               isCurrent={current?.plan === option && current.interval === interval}
               disabled={busy}
-              onSelect={() => setPlan(option)}
+              onSelect={() => selectPlan(option)}
             />
           ))}
         </fieldset>
