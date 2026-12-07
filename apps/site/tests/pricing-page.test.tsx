@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PricingPage } from "../src/views/pricing/PricingPage";
 
@@ -11,7 +11,15 @@ function renderPricingPage() {
   return render(<PricingPage />);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function at(iso: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+}
 
 describe("PricingPage", () => {
   it("renders the pricing hero, plan cards, and comparison table", () => {
@@ -84,6 +92,43 @@ describe("PricingPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/responds within 24 to 48 business hours.*typically under 24 hours/i),
+    ).toBeInTheDocument();
+  });
+
+  it("leads with the weekly Budget launch promo while it runs", () => {
+    at("2027-03-01T10:00:00+08:00");
+    const { container } = renderPricingPage();
+
+    const promo = screen.getByRole("region", { name: /Zoption Budget for ₱27 a week/ });
+    expect(promo).toHaveAttribute("id", "weekly-promo");
+    expect(promo).toHaveAttribute("data-promo-ends-at", "2027-12-03T00:00:00+08:00");
+    expect(promo).toHaveTextContent("Was ₱35, now ₱27 a week");
+    expect(promo).toHaveTextContent("Save 23%");
+    expect(promo).toHaveTextContent("Offer ends Dec 3, 2027, Manila time");
+    expect(promo.querySelector("s")).toHaveTextContent("₱35");
+    expect(screen.getByRole("link", { name: /Get ₱27 a week/ })).toHaveAttribute(
+      "href",
+      "https://app.zoption.site/signup",
+    );
+    expect(
+      screen.getByRole("link", { name: /Or weekly: Was ₱35, now ₱27 a week/ }),
+    ).toHaveAttribute("href", "#weekly-promo");
+    // The promo sits between the page heading and the plan cards.
+    const heading = screen.getByRole("heading", { level: 1 });
+    const cards = screen.getByRole("region", { name: "Personal plan options" });
+    expect(heading.compareDocumentPosition(promo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(promo.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).toMatch(/subscribes before Dec 3, 2027 pays ₱27 a week/);
+  });
+
+  it("shows the weekly plan plainly at the regular price once the promo ends", () => {
+    at("2027-12-03T00:00:00+08:00");
+    renderPricingPage();
+
+    expect(screen.queryByText(/Launch promo/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Or ₱35/week, billed weekly")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Zoption Budget is also billed weekly at ₱35 a week\. Zoption Pro/),
     ).toBeInTheDocument();
   });
 });
