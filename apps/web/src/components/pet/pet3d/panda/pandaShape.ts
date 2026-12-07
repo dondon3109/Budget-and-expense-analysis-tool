@@ -612,7 +612,7 @@ function buildModel(S: PandaShape): PandaModel {
     for (let side = 0; side < 2; side += 1) {
       if (!S.mitten && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = arms[side]!.joined(d, x, y, z);
-      if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
+      if (outside(x, y, z, legs[side]!.bound) < d + 0.08 + S.legBlend)
         d = smin(d, legs[side]!.distance(x, y, z), S.legBlend);
       if (outside(x, y, z, ears[side]!.bound) < d + 0.12)
         d = smin(d, ears[side]!.distance(x, y, z), 0.06);

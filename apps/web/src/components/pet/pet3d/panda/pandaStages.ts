@@ -266,15 +266,17 @@ const ADULT: PandaShape = {
   headTaper: 0,
   // A pear: the torso narrows to sloping shoulders under the head and swells out low at the belly,
   // which ends above the legs, and the arms hang straight down its sides with the paws by the
-  // hips, so from the front its outline matches the reference's.
+  // hips, so from the front its outline matches the reference's. The torso is shallower behind
+  // than the belly is in front, and the legs melt widely into it, so from the side it is one
+  // round pear from the nape to the feet, with no bulge at the rear or notch over the legs.
   bodyY: 1.8,
   bodyRx: 0.92,
   bodyRy: 1.0,
-  bodyRz: 1.0,
+  bodyRz: 0.86,
   bodyTaper: 0.58,
   tummyBlend: 0.5,
   tummyY: 1.28,
-  tummyZ: 0.56,
+  tummyZ: 0.62,
   tummyRx: 1.0,
   tummyRy: 0.62,
   tummyRz: 0.74,
@@ -303,7 +305,7 @@ const ADULT: PandaShape = {
   footZ: 0.29,
   legR: 0.42,
   footR: 0.41,
-  legBlend: 0.18,
+  legBlend: 0.26,
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
@@ -321,9 +323,10 @@ const ADULT: PandaShape = {
   // The arms rest close against the belly, not held out from it.
   armRest: 0.25,
   restOut: 1,
-  // A small shoulder ball melted widely into the body, so the arm's top blends into the chest.
+  // A small shoulder ball melted widely into the body, so the arm's top blends into the chest and,
+  // from the side, the arm hangs from the shoulder as one soft limb, not a knob on the flank.
   shoulderBall: 0.5,
-  shoulderMelt: 0.55,
+  shoulderMelt: 0.68,
   // Its shoulders keep much of each arm's ball, so a raised arm leaves a sloping shoulder behind
   // rather than a ledge, but not so much that it bulges out under the raised arm.
   socket: 0.75,
