@@ -355,14 +355,13 @@ const ADULT: PigShape = {
   view: 1.11,
   shadow: [3.1, 1.7, 0.17],
   // One arm waves, its upper arm out and up and its forearm curled up from the elbow to about
-  // eye height, tipped back so from the side the hoof clears the eye and snout; two raised arms
-  // read as hands up.
+  // ear height beside the head; two raised arms read as hands up.
   oneHand: true,
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
-  waveLean: 0.8,
-  waveCurl: 0.5,
+  waveLean: 0.75,
+  waveCurl: 0.6,
   yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
   armRest: 0.35,
@@ -376,7 +375,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -1.0,
+  waveAhead: 0.0,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
@@ -384,10 +383,11 @@ const ADULT: PigShape = {
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
   haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
-  // The waving arm swings out to the side, nearly straight and as thick as at rest, its hoof at
-  // ear height and tipped back behind the face (`waveAhead`), the wrist turned so the hoof faces
-  // the viewer.
-  waveReach: 0.3,
+  // The waving arm rises up and out to the side, as thick as at rest, its upper arm straight out
+  // (no `waveAhead`, so from the side it never runs across the chest or behind the head), its
+  // forearm bent gently on up so the hoof stands beside the head at about ear height, the wrist
+  // turned so the hoof faces the viewer. The short arm stretches a lot to reach that high.
+  waveReach: 1.35,
   waveTwist: 1.6,
   waveFlex: 0.2,
   waveGrow: 0,
