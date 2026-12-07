@@ -109,6 +109,20 @@ export function configuredPlanId(
   return value;
 }
 
+/**
+ * Whether a stored provider plan id is the launch promo plan, which renews at the promo price for
+ * as long as the subscription lasts. Google Play has no promo plan.
+ */
+export function isLaunchPromoPlanId(
+  env: Bindings,
+  provider: BillingProvider,
+  providerPlanId: string,
+): boolean {
+  if (provider === "google_play") return false;
+  const value = env[PROMO_PLAN_ID_VARIABLES[provider]];
+  return typeof value === "string" && value.length > 0 && value === providerPlanId;
+}
+
 /** The plan and interval a provider plan id sells, or null when it is not one of ours. */
 export function configuredPlan(
   env: Bindings,
@@ -119,7 +133,7 @@ export function configuredPlan(
     const [productId = "", basePlanId = "", ...rest] = providerPlanId.split(":");
     return rest.length === 0 ? googlePlayPlan(productId, basePlanId) : null;
   }
-  if (env[PROMO_PLAN_ID_VARIABLES[provider]] === providerPlanId) {
+  if (isLaunchPromoPlanId(env, provider, providerPlanId)) {
     return { plan: BUDGET_WEEKLY_PROMO.plan, interval: BUDGET_WEEKLY_PROMO.interval };
   }
   for (const plan of billingPlanKeys) {

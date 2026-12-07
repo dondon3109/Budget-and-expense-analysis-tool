@@ -114,6 +114,11 @@ export interface BillingSummary {
   provider: BillingProvider | null;
   status: BillingSubscriptionStatus | null;
   interval: BillingInterval | null;
+  /**
+   * Set only when the subscription is on the weekly Budget launch promo plan, which keeps renewing
+   * at the promo price after the promo ends. Omitted otherwise: see the summary schema.
+   */
+  onLaunchPromo?: true;
   currentPeriodEndsAt: string | null;
   scheduledChangeAt: string | null;
   cancelAtPeriodEnd: boolean;
