@@ -48,7 +48,7 @@ describe("legal pages", () => {
     renderPage(<PrivacyPolicyPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: October 19, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 3, 2026")).toBeInTheDocument();
     expect(screen.getByText(/Zoption does not sell user financial data/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Supabase/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cloudflare/i).length).toBeGreaterThan(0);
@@ -90,7 +90,24 @@ describe("legal pages", () => {
     expect(
       screen.getByText(/deleted with your account, and your goals and optional/i),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(6);
+    expect(
+      screen.getByText(/full link address was included in analytics data sent to PostHog/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/the totals across them/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/saved on their analytics profile as the first page/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/a link made with No expiration keeps opening/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/We are deleting PostHog data that contains these links/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, the events carry no financial detail/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, no financial records/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(7);
   });
 
   it("states optional categories are inactive and exposes Cookie Settings", () => {

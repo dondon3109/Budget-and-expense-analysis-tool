@@ -115,6 +115,7 @@ All notable product changes are documented here.
 
 ### Fixed
 
+- Web: opening a shared budget link with Analytics allowed no longer sends the link's contents (envelope names and amounts, title, owner name, notes) to PostHog inside the page address. The Privacy Policy explains what was sent from October 17, 2026 until this fix.
 - Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
 - Two Zoption accounts can now pay with the same PayPal account or Dodo Payments customer. Before, a plan bought for a second account with a payer already used by another account never turned on.
 - A fully refunded or reversed plan payment, or a lost dispute, through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. A partial refund leaves your plan as it is, and an opened dispute no longer ends access while it is still undecided.
