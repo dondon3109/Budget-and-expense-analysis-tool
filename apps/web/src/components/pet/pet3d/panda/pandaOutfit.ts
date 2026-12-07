@@ -140,9 +140,11 @@ function strawHat(model: PandaModel) {
 function sash(model: PandaModel, environment: THREE.Texture | null) {
   const left = model.shoulders[0]!;
   const right = model.bones[9]!.at;
-  // It starts high on the shoulder's slope, above the arm's root, so it reads as worn over the
-  // shoulder rather than as a belt.
-  const from = new THREE.Vector3(left[0] * 0.9, left[1] + 0.33, 0);
+  // It starts high on the shoulder's slope, just under the head (measured from the head's bone, not
+  // the arm's shoulder, which on a hugging arm sits up by the head), so it reads as worn over the
+  // shoulder rather than as a belt, and its top runs over the shoulder in the open, not into the
+  // head, which would cut it off there.
+  const from = new THREE.Vector3(left[0] * 1.25, model.bones[2]!.at[1] - 0.35, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();
