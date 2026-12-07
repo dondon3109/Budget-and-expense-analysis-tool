@@ -85,6 +85,10 @@ const BABY = {
   tummyBlend: 0.3,
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
+  // A haunch over each leg's top, melted into it: an ellipsoid's middle height and depth (z) and
+  // its half width, height, and depth, so from the side the rump flows into a round thigh rather
+  // than tucking into the leg (all 0: the leg alone).
+  haunch: [0, 0, 0, 0, 0] as readonly [number, number, number, number, number],
   // Each arm follows a curve from the shoulder, sunk into the body's side under the cheek (so its
   // top never rises toward the neck in a shrug), bowed out toward the elbow point (which it does
   // not reach) so it hugs the side, to the wrist on the belly. It tapers only gently from `armR`
@@ -372,6 +376,9 @@ const ADULT: PigShape = {
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
   legBlend: 0.14,
+  // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
+  // no notch over the legs, while from the front the legs stay as wide as before.
+  haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
   // The waving arm swings out to the side, bent a little at the elbow, its hoof at ear height and
   // tipped back behind the face (`waveAhead`), the wrist turned so the hoof faces the viewer.
   waveReach: 0.15,
@@ -571,12 +578,20 @@ function buildModel(S: PigShape): PigModel {
     const hip = mirror(side, [S.hipX, S.hipY, S.hipZ]);
     const foot = mirror(side, [S.footX, S.footY, S.footZ]);
     const dir = unit(sub(foot, hip));
-    const stump = roundCone(hip, foot, S.legR, S.footR);
+    const cone = roundCone(hip, foot, S.legR, S.footR);
+    const [hy, hz, hrx, hry, hrz] = S.haunch;
+    const thigh: Vec3 = [hip[0], hy, hz];
+    const stump: Field = hrx
+      ? (x, y, z) =>
+          smin(cone(x, y, z), ellipsoid(x - thigh[0], y - hy, z - hz, hrx, hry, hrz), S.legBlend)
+      : cone;
     const [fx, fy, fz] = foot;
     return {
       foot,
       dir,
-      bound: bound([hip, foot], [S.legR, S.footR]),
+      bound: hrx
+        ? bound([hip, foot, thigh], [S.legR, S.footR, Math.max(hrx, hry, hrz)])
+        : bound([hip, foot], [S.legR, S.footR]),
       distance(x: number, y: number, z: number) {
         if (S.stands) return smax(stump(x, y, z), -y, 0.08);
         const along = (x - fx) * dir[0] + (y - fy) * dir[1] + (z - fz) * dir[2];
