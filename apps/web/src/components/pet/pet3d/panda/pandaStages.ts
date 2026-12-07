@@ -391,8 +391,8 @@ const LEGEND: PandaShape = {
   view: 1.16,
   frameUp: 0.3,
   palmIn: 1.5,
-  // Its waving paw rises a little less high, so from the side it stays under the hat's brim.
-  waveLift: 0.6,
+  // Its waving paw rises less high, so from the side its top stays well under the hat's brim.
+  waveLift: 0.42,
 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
