@@ -385,7 +385,15 @@ const ADULT: PandaShape = {
 
 /** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
 // The Legend's free paw turns its pads further in, toward the thigh.
-const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.16, frameUp: 0.3, palmIn: 1.5 };
+const LEGEND: PandaShape = {
+  ...ADULT,
+  outfit: true,
+  view: 1.16,
+  frameUp: 0.3,
+  palmIn: 1.5,
+  // Its waving paw rises a little less high, so from the side it stays under the hat's brim.
+  waveLift: 0.6,
+};
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
   baby: BABY,

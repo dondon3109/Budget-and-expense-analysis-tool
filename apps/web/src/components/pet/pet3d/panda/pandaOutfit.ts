@@ -80,8 +80,9 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 function strawHat(model: PandaModel) {
   const s = model.face.scale;
   const crown = exit(model.skull, [0, model.bones[2]!.at[1], -0.05], [0, 1, 0]);
-  // Its brim spans a little more than the gap between the ears, resting over their inner edges.
-  const brim = 0.88 * s;
+  // Its brim spans about the gap between the ears, so a waving paw, which rises beside the head,
+  // passes clear of it.
+  const brim = 0.72 * s;
   const tall = 0.3 * s;
   /** The cone's height `t` of the way out to the brim. */
   const cone = (t: number) => tall * (1 - t) - 0.04 * s * Math.sin(Math.PI * t) ** 2;
