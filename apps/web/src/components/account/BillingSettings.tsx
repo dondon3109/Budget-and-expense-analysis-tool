@@ -16,6 +16,8 @@ import { cancelBillingSubscription, reconcileBillingCheckout } from "../../lib/a
 import { queryKeys } from "../../lib/queryKeys";
 import { ThankYouDialog } from "../common/ThankYouDialog";
 import { PlanUsageIndicator } from "../billing/PlanUsageIndicator";
+import { BudgetWeeklyPromoBanner } from "../billing/BudgetWeeklyPromo";
+import { budgetWeeklyPromo } from "../billing/billingPlans";
 import {
   PlanCheckoutDialog,
   personalCheckoutUnavailable,
@@ -552,6 +554,7 @@ export function BillingSettings({ user }: { user: User }) {
     (allowance) => allowance.resource === "custom_category",
   );
   const canCheckout = summary?.canCheckout === true;
+  const promo = budgetWeeklyPromo();
   const canManageBilling = summary?.canManageBilling === true;
   const billingPeriodLabel = summary ? periodLabel(summary) : undefined;
   const currentPlan =
@@ -641,6 +644,18 @@ export function BillingSettings({ user }: { user: User }) {
             More than one ongoing subscription is linked to this account. Resolve billing before
             starting another checkout or deleting your Zoption account.
           </p>
+        )}
+        {canCheckout && promo && !paymentPending && !confirmingCancellation && (
+          <BudgetWeeklyPromoBanner
+            offer={promo}
+            action={{
+              label: `Get ${promo.price} a week`,
+              onClick: (trigger) => {
+                checkoutTriggerRef.current = trigger;
+                setIsProCheckoutOpen(true);
+              },
+            }}
+          />
         )}
         {(canCheckout || canManageBilling) && (
           <div className="billing-settings-actions">

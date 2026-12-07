@@ -20,7 +20,11 @@ describe("legal pages", () => {
     renderPage(<TermsOfServicePage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: October 19, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 3, 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Zoption Budget is also offered as a weekly subscription/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/promotional price shown at checkout/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not currently connect directly to your bank/i),
     ).toBeInTheDocument();
