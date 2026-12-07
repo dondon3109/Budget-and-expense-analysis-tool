@@ -130,6 +130,10 @@ const BABY = {
   waveCurl: 0,
   // How far a raised arm tips forward (negative: back), so its hoof can clear the face.
   waveAhead: 0.05,
+  // How much longer a raised arm's upper arm stretches (a share of its length), and how far its
+  // wrist turns about the forearm (radians).
+  waveReach: 0,
+  waveTwist: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -342,8 +346,8 @@ const ADULT: PigShape = {
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
-  waveLean: 0.45,
-  waveCurl: 0.35,
+  waveLean: 0.5,
+  waveCurl: 0.45,
   yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
   armRest: 0.35,
@@ -362,6 +366,10 @@ const ADULT: PigShape = {
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
   legBlend: 0.18,
+  // The waving arm swings out clear of the head and stretches so its hoof rises just above the
+  // ear, the wrist turned so the hoof faces the viewer.
+  waveReach: 0.6,
+  waveTwist: 1.6,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -475,10 +483,11 @@ export interface PigModel {
   straightWave?: boolean;
   /**
    * A standing pig's raised arm: how far it leans out from upright, and how far its forearm then
-   * curls back in toward upright (radians), so it waves in a soft curve rather than a rod, and
-   * how far it tips forward.
+   * curls back in toward upright (radians), so it waves in a soft curve rather than a rod, how
+   * far it tips forward, how much longer its upper arm stretches while raised (a share of its
+   * length), and how far its wrist turns about the forearm (radians).
    */
-  wavePose?: { lean: number; curl: number; ahead: number };
+  wavePose?: { lean: number; curl: number; ahead: number; reach: number; twist: number };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
@@ -911,7 +920,13 @@ function buildModel(S: PigShape): PigModel {
     waves: S.waves,
     oneHand: S.oneHand,
     breath: S.breath,
-    wavePose: { lean: S.waveLean, curl: S.waveCurl, ahead: S.waveAhead },
+    wavePose: {
+      lean: S.waveLean,
+      curl: S.waveCurl,
+      ahead: S.waveAhead,
+      reach: S.waveReach,
+      twist: S.waveTwist,
+    },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
     torso: shoulders,

@@ -421,7 +421,13 @@ function waveArm(model: PigModel, i: number) {
   );
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const { lean, curl, ahead } = model.wavePose ?? { lean: 1.1, curl: 0, ahead: WAVE_POSE.ahead };
+  const { lean, curl, ahead } = model.wavePose ?? {
+    lean: 1.1,
+    curl: 0,
+    ahead: WAVE_POSE.ahead,
+    reach: 0,
+    twist: 0,
+  };
   const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
   const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
   // The curl turns the raised arm's line on toward upright, about an axis taken back into the
@@ -433,6 +439,7 @@ function waveArm(model: PigModel, i: number) {
   const curled = upper.clone().applyAxisAngle(axis.applyQuaternion(raised.clone().invert()), curl);
   return {
     raised,
+    forearm,
     straight: new THREE.Quaternion().setFromUnitVectors(forearm, curled),
   };
 }
@@ -541,6 +548,8 @@ export function mountPigScene(
   const waveArms = model.waves
     ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
     : [];
+  // Where each elbow rests along its upper arm; a raised arm reaches by sliding it out.
+  const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
   const turn = new THREE.Quaternion();
   const swayAxis = new THREE.Vector3();
 
@@ -668,7 +677,15 @@ export function mountPigScene(
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
-      pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, Math.min(up, 1));
+      // Raised, the upper arm stretches by the pose's `reach`, so a short arm's hoof clears the
+      // head, and the wrist turns about the forearm by its `twist`, so the hoof faces the viewer.
+      const { reach = 0, twist = 0 } = model.wavePose ?? {};
+      const raised = Math.min(up, 1);
+      pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(1 + reach * raised);
+      pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, raised);
+      pet.forearms[i]!.quaternion.multiply(
+        turn.setFromAxisAngle(waveArm.forearm, -side * twist * raised),
+      );
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.
