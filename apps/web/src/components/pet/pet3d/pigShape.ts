@@ -378,8 +378,9 @@ const ADULT: PigShape = {
   waveAhead: 0.0,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
-  // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
-  legBlend: 0.14,
+  // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
+  // from the side the rump fills into the thigh with a soft fillet, not a notch.
+  legBlend: 0.24,
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
   haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
