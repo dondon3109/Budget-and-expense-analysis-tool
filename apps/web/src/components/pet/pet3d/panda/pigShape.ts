@@ -348,6 +348,8 @@ export interface PigModel {
   oneHand?: boolean;
   /** How much the breath scales the body across, up, and forward (about the floor). */
   breath?: Vec3;
+  /** How far the head rises and falls with the breath. */
+  headBob?: number;
   /**
    * Whether a waving arm rises straight from the shoulder, its elbow kept at its rest bend (a
    * mittened panda's soft limb), rather than folding its forearm over the other way.

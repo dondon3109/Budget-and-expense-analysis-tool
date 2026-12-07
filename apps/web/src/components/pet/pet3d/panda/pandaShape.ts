@@ -807,7 +807,7 @@ function buildModel(S: PandaShape): PandaModel {
           const back = Math.hypot(x / backX, (y - backY) / backTall);
           const white = Math.max(
             smooth(0.2, 0.45, facing) * smooth(1.03, 0.97, front),
-            smooth(-0.45, -0.7, facing) * smooth(1.12, 0.88, back),
+            smooth(-0.45, -0.7, facing) * smooth(1.16, 0.84, back),
           );
           band = Math.max(band, onBody * (1 - white));
         }
@@ -911,6 +911,7 @@ function buildModel(S: PandaShape): PandaModel {
     waves: S.waves,
     oneHand: S.oneHand,
     breath: S.breath,
+    headBob: S.headBob,
     shoulders: arms.map(({ shoulder }) => shoulder),
     staff: arms[1]!.hand?.staff ?? null,
     frameUp: S.frameUp,

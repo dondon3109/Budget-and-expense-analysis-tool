@@ -765,7 +765,8 @@ export function mountPigScene(
 
     // The head rides a touch behind the breath, wanders slowly, and nods as the body moves.
     const nod = nodSpring.step(-rise * 0.05, dt);
-    pet.head.position.y = headY + Math.sin((t / BREATH) * Math.PI * 2 - 0.5) * 0.012;
+    pet.head.position.y =
+      headY + Math.sin((t / BREATH) * Math.PI * 2 - 0.5) * (model.headBob ?? 0.012);
     pet.head.rotation.x = Math.sin(t * 0.5) * 0.03 + nod;
     pet.head.rotation.z = Math.sin(t * 0.7) * 0.05 + Math.sin(t * 0.23) * 0.03;
     pet.head.rotation.y = Math.sin(t * 0.31) * 0.08;

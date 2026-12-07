@@ -83,6 +83,8 @@ const BABY = {
   oneHand: false,
   // How much the breath scales the body across, up, and forward (about the floor).
   breath: [0.012, 0.02, 0.012] as Vec3,
+  // How far the head rises and falls with the breath.
+  headBob: 0.012,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's elbow turns through twice its
   // rest bend, and a thick arm bent that far needs a wide blend, or the inside of its elbow crumples.
@@ -282,7 +284,7 @@ const ADULT: PandaShape = {
   elbowX: 1.0,
   elbowY: 1.38,
   elbowZ: 0.0,
-  wristX: 0.78,
+  wristX: 0.75,
   wristY: 1.34,
   wristZ: 0.14,
   armR: 0.29,
@@ -329,7 +331,7 @@ const ADULT: PandaShape = {
   // as a lump when the arm rises, since the neck's slope is so thick.
   deltoid: 0.1,
   neckBlend: 0.38,
-  napePinch: 0.2,
+  napePinch: 0.28,
   yoke: 0,
   // The slope from the neck is one thick, low cone, so the shoulders round over in a dome from
   // under the jaw down into the arms, from the front and the back alike, with no corners.
@@ -348,7 +350,7 @@ const ADULT: PandaShape = {
   // edges stay round; the hips and flanks are black down into the legs. The black rises up the
   // nape in an arch.
   bellyOval: [1.5, 0.86, 0.8],
-  backOval: [1.36, 0.72, 0.45],
+  backOval: [1.36, 0.61, 0.38],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,
@@ -361,10 +363,13 @@ const ADULT: PandaShape = {
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
+  // A grown head bobs only a little with the breath.
+  headBob: 0.004,
 };
 
 /** The Legend: the Adult in its outfit, framed taller and wider for the straw hat and the staff. */
-const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.16, frameUp: 0.3 };
+// The Legend's free paw turns its pads further in, toward the thigh.
+const LEGEND: PandaShape = { ...ADULT, outfit: true, view: 1.16, frameUp: 0.3, palmIn: 1.5 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
   baby: BABY,
