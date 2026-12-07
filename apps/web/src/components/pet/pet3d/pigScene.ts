@@ -406,6 +406,8 @@ export const WAVE_POSE = {
   ahead: 0.05,
   sway: 0.2,
   rate: 2.6,
+  // How far (seconds) a lively wave's forearm trails its shoulder's sway.
+  lag: 0.07,
 } as const;
 
 /**
@@ -549,6 +551,8 @@ export function mountPigScene(
   scene.add(shadow);
 
   const pet = buildPig(model, pigPalette(body));
+  // Where the open mouth rests; a lively wave's grin drops it a little below the smile.
+  const mouthY = pet.open.position.y;
   scene.add(pet.root);
   if (model.outfit)
     dressPig(
@@ -658,6 +662,7 @@ export function mountPigScene(
     const waving = t - waveStart;
     let up = 0;
     let wag = 0;
+    let lag = 0;
     let cheer = 0;
     if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
@@ -666,11 +671,24 @@ export function mountPigScene(
         smoothstep(waving, 0.3, 0.55) *
         (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
+      // A lively wave's forearm swings a beat behind the shoulder, so the hoof trails each swing.
+      lag = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);
       // The pet keeps smiling while it waves, not only for the hop.
       cheer =
         smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
     }
     lastUp = up;
+    const { wag: elbowWag = 0, bodyLean = 0 } = model.wavePose ?? {};
+    // A lively wave leans the body and tilts the head toward the waving arm as it rises, the head
+    // a little further and a moment later, and bobs the body down a touch on each swing; the
+    // turn is about the feet, so they stay planted.
+    if (bodyLean) {
+      const toward = waveArms[0] ? -1 : 1;
+      const eased = THREE.MathUtils.smootherstep(Math.min(up, 1), 0, 1);
+      pet.root.rotation.z += -toward * bodyLean * eased;
+      pet.head.rotation.z += -toward * bodyLean * 1.4 * eased;
+      pet.root.position.y -= bodyLean * 0.12 * eased * Math.abs(wag);
+    }
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
@@ -685,8 +703,12 @@ export function mountPigScene(
       if (!waveArm) return;
       // The arm turns to its raised pose, straightening as it goes, and sways with the wag.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
+      // A lively wave sways the shoulder only a little: the forearm does the waving (below).
       arm.quaternion.premultiply(
-        turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
+        turn.setFromAxisAngle(
+          swayAxis.set(0, 0, side),
+          wag * WAVE_POSE.sway * (elbowWag ? 0.35 : 1),
+        ),
       );
       // Raised, the upper arm stretches by the pose's `reach`, so a short arm's hoof clears the
       // head, and the wrist turns about the forearm by its `twist`, so the hoof faces the viewer.
@@ -703,6 +725,13 @@ export function mountPigScene(
       pet.forearms[i]!.quaternion.multiply(
         turn.setFromAxisAngle(waveArm.forearm, -side * twist * raised),
       );
+      if (!elbowWag) return;
+      // The forearm swings side to side from the elbow, in the picture's plane (the viewer's axis
+      // taken into the arm's frame), trailing the shoulder's sway.
+      swayAxis.set(0, 0, side).applyQuaternion(turn.copy(arm.quaternion).invert());
+      pet.forearms[i]!.quaternion.premultiply(
+        turn.setFromAxisAngle(swayAxis, lag * elbowWag * raised),
+      );
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.
@@ -713,10 +742,13 @@ export function mountPigScene(
     pet.snout.position.y = snoutY + twitching * 0.012;
     pet.snout.rotation.z = twitching * 0.05;
 
-    // The mouth opens into a happy smile with the joy curve.
+    // The mouth opens into a happy smile with the joy curve. A lively wave grins instead: the
+    // smile stays on top and the mouth opens wide and deep under it, a D rather than an "o".
+    const grin = (model.wavePose?.squint ? cheer : 0) * (1 - joy);
     const openness = Math.max(joy, cheer * 0.8, 0);
-    pet.open.scale.set(openness, openness, openness || 0.001);
-    pet.smile.scale.setScalar(1 - openness * 0.9);
+    pet.open.scale.set(openness * (1 + 0.6 * grin), openness * (1 + 0.5 * grin), openness || 0.001);
+    pet.open.position.y = mouthY - 0.035 * model.face.scale * grin;
+    pet.smile.scale.setScalar(1 - Math.max(joy, cheer * 0.8 * (1 - grin)) * 0.9);
 
     // The shadow shrinks while the pet is up.
     const s = 1 - lift * 0.9;
@@ -727,11 +759,14 @@ export function mountPigScene(
     // shut into happy arches; the highlight goes with the open eye.
     if (t > blinkAt + 0.16) blinkAt = t + 2.5 + Math.random() * 3.5;
     const blink = t > blinkAt ? Math.sin(Math.PI * Math.min((t - blinkAt) / 0.16, 1)) : 0;
-    const squint = joy;
-    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
-    const arched = THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
+    // A lively wave smiles with the eyes too: the cheeks push up under them, so each bead loses
+    // its lower part and keeps its top and highlight, a happy squint rather than a sleepy one.
+    const happy = cheer * (model.wavePose?.squint ?? 0) * (1 - joy);
+    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - joy * 1.6));
+    const arched = THREE.MathUtils.smoothstep(joy, 0.3, 0.6);
     for (const eye of pet.eyes) {
-      eye.bead.scale.y = eye.size * eyeOpen;
+      eye.bead.scale.y = eye.size * eyeOpen * (1 - happy);
+      eye.bead.position.y = eye.size * 0.21 * happy;
       eye.spark.visible = eyeOpen > 0.45;
       eye.arch.visible = arched > 0;
       eye.arch.scale.y = eye.size * arched;

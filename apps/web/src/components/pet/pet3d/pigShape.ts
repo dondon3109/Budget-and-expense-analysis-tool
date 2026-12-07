@@ -175,6 +175,9 @@ export interface PigModel {
     flex: number;
     grow: number;
     slim: number;
+    wag?: number;
+    bodyLean?: number;
+    squint?: number;
   };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
@@ -625,6 +628,9 @@ function buildModel(S: PigShape): PigModel {
       flex: S.waveFlex,
       grow: S.waveGrow,
       slim: S.waveSlim,
+      wag: S.waveWag,
+      bodyLean: S.waveBodyLean,
+      squint: S.waveSquint,
     },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,

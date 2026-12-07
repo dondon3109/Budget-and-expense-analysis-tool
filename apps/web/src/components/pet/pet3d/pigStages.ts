@@ -95,6 +95,12 @@ const BABY = {
   // size: slimmed, the thick root it swings out of the body is no wider than the forearm.
   waveGrow: 0,
   waveSlim: 0,
+  // A lively wave (0: the arm wags as one piece about its shoulder): how far the forearm swings
+  // side to side from the elbow (radians), its wrist trailing each swing; how far the body and
+  // head lean toward the waving arm (radians); and how far the eyes squint happily while it waves.
+  waveWag: 0,
+  waveBodyLean: 0,
+  waveSquint: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -316,7 +322,7 @@ const ADULT: PigShape = {
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
   waveLean: 0.75,
-  waveCurl: 0.6,
+  waveCurl: 0.95,
   yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
   armRest: 0.35,
@@ -330,7 +336,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -1.3,
+  waveAhead: -1.6,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
@@ -339,8 +345,8 @@ const ADULT: PigShape = {
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
   haunch: [0.8, 0.15, 0.4, 0.5, 0.95],
-  // The waving arm rises up and out to the side, as thick as at rest, its forearm bent gently on
-  // up so the hoof stands well out beside the head at about ear height, the wrist turned so the
+  // The waving arm rises up and out to the side, as thick as at rest, its forearm bent well up at
+  // the elbow so the hoof stands out beside the head at about ear height, the wrist turned so the
   // hoof faces the viewer. It tips back (`waveAhead`), so from the side the hoof stands clear
   // behind the back of the head, over neither the cheek nor the ear. The short arm stretches a
   // lot to reach that high.
@@ -352,6 +358,11 @@ const ADULT: PigShape = {
   hug: 0.15,
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
+  // A lively wave: the forearm swings from the elbow with the hoof trailing, the body and head
+  // lean toward the waving arm, and the eyes squint happily.
+  waveWag: 0.45,
+  waveBodyLean: 0.06,
+  waveSquint: 0.33,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
