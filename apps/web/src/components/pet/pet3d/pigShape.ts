@@ -331,13 +331,14 @@ const ADULT: PigShape = {
   elbowZ: 0.47,
   // Short, thick arms from the shoulders just below the jaw hug the body's sides (`hug`): from
   // the side each hangs nearly straight down behind the belly's front, its hoof pointing down
-  // beside the lower belly; from the front they round the belly down to the hooves.
+  // beside the lower belly; from the front they hang close down the sides, their hooves pointing
+  // down against the lower belly.
   wristX: 0.95,
-  wristY: 0.88,
-  wristZ: 0.3,
-  armR: 0.32,
-  handR: 0.17,
-  pawR: 0.16,
+  wristY: 1.0,
+  wristZ: 0.15,
+  armR: 0.38,
+  handR: 0.26,
+  pawR: 0.2,
   hipX: 0.55,
   hipY: 0.87,
   hipZ: 0.09,
@@ -375,7 +376,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -1.8,
+  waveAhead: -1.0,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
@@ -383,14 +384,15 @@ const ADULT: PigShape = {
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
   haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
-  // The waving arm swings out to the side, bent a little at the elbow, its hoof at ear height and
-  // tipped back behind the face (`waveAhead`), the wrist turned so the hoof faces the viewer.
-  waveReach: 0.15,
+  // The waving arm swings out to the side, nearly straight and as thick as at rest, its hoof at
+  // ear height and tipped back behind the face (`waveAhead`), the wrist turned so the hoof faces
+  // the viewer.
+  waveReach: 0.3,
   waveTwist: 1.6,
-  waveFlex: 0.5,
-  waveGrow: 0.3,
-  waveSlim: 0.3,
-  hug: 0.3,
+  waveFlex: 0.2,
+  waveGrow: 0,
+  waveSlim: 0.1,
+  hug: 0.1,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
