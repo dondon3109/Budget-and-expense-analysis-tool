@@ -264,56 +264,54 @@ const JUVENILE: PigShape = {
  */
 const ADULT: PigShape = {
   ...JUVENILE,
-  // A small head on a big body, like the reference: the head is about a third of its height.
-  headY: 2.95,
-  headScale: 0.72,
-  // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
-  // wide at the belly, which ends above the legs, so the body alone makes the outline. From the
-  // side the back slopes gently and the round tummy hangs low and forward, so the body is one
-  // convex pear rather than a top bulging both ways.
-  bodyY: 1.6,
-  bodyRx: 1.08,
-  bodyRy: 1.12,
-  bodyRz: 0.95,
-  bodyTaper: 0.56,
-  tummyY: 1.03,
-  tummyZ: 0.62,
-  tummyRx: 1.28,
-  tummyRy: 0.52,
-  tummyRz: 0.67,
-  shoulderX: 0.98,
-  shoulderZ: 0.2,
-  yoke: [0.5, 0.5, 0.22, 0.3],
-  shoulderY: 1.85,
-  elbowX: 1.25,
-  elbowY: 1.25,
-  elbowZ: 0.47,
-  // Short, thick arms from the shoulders just below the jaw hug the body's sides (`hug`): from
-  // the side each hangs nearly straight down behind the belly's front, its hoof pointing down
-  // on the side of the belly; from the front they slope off low, sloping shoulders and rest on
-  // the belly's sides. Each is a round tube of even thickness, hanging straight down at about the
-  // middle of the body's depth, ending in a short dark hoof cap (`hoofStart`).
-  wristX: 0.95,
-  wristY: 1.05,
-  wristZ: 0.22,
-  armR: 0.26,
-  handR: 0.25,
+  // An upright bean in the panda's proportions: the head is a little over a third of its height.
+  headY: 3.2,
+  headScale: 0.78,
+  // A chubby bean: the torso stands upright and its hips stay about as wide as the head, so
+  // the body is one soft column rather than a pear. From the side it bulges neither far forward
+  // nor far back, and short stubby legs show under it, a clear gap between them from the front.
+  bodyY: 1.9,
+  bodyRx: 0.9,
+  bodyRy: 1.02,
+  bodyRz: 0.76,
+  bodyTaper: 0.58,
+  tummyY: 1.4,
+  tummyZ: 0.42,
+  tummyRx: 1.0,
+  tummyRy: 0.6,
+  tummyRz: 0.5,
+  shoulderX: 0.76,
+  shoulderZ: 0.12,
+  yoke: [0.4, 0.35, 0.15, 0.35],
+  shoulderY: 2.0,
+  elbowX: 0.98,
+  elbowY: 1.5,
+  elbowZ: 0.35,
+  // Plump arms start at the shoulders and rest against the sides of the belly (`hug`): from the
+  // side each hangs at about the middle of the body's depth or a little forward, its hoof down
+  // on the side of the belly. Each is a round tube of even thickness ending in a short dark hoof
+  // cap (`hoofStart`).
+  wristX: 0.88,
+  wristY: 1.2,
+  wristZ: 0.35,
+  armR: 0.3,
+  handR: 0.28,
   pawR: 0.2,
   hoofStart: 0.12,
   hipX: 0.55,
-  hipY: 0.87,
+  hipY: 1.1,
   hipZ: 0.09,
   footX: 0.56,
-  footY: 0.34,
+  footY: 0.37,
   footZ: 0.27,
-  legR: 0.46,
+  legR: 0.42,
   footR: 0.41,
   trotter: 0.18,
   ballBlend: 0.3,
   shoulderBlend: 0.3,
-  top: 3.8,
-  box: [1.75, 1.3, 1.55],
-  view: 1.11,
+  top: 4.2,
+  box: [1.85, 1.35, 1.6],
+  view: 1.14,
   shadow: [3.1, 1.7, 0.17],
   // One arm waves, its upper arm out and up and its forearm curled up from the elbow to about
   // ear height beside the head; two raised arms read as hands up.
@@ -328,11 +326,11 @@ const ADULT: PigShape = {
   armRest: 0.35,
   restOut: 0.2,
   // The chin melts into the chest in a soft fold, not a crease under the jaw.
-  chinBlend: 0.25,
+  chinBlend: 0.35,
   // The back of the head runs into the back in one curve, with no step at the nape.
   neckBack: 0.5,
   armBow: 0.2,
-  tummyBlend: 0.55,
+  tummyBlend: 0.5,
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
@@ -341,34 +339,30 @@ const ADULT: PigShape = {
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
   // from the side the rump fills into the thigh with a soft fillet, not a notch.
-  legBlend: 0.34,
+  legBlend: 0.2,
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
-  haunch: [0.8, 0.15, 0.4, 0.5, 0.95],
-  // The waving arm rises up and out to the side, as thick as at rest, its forearm bent well up at
-  // the elbow so the hoof stands out beside the head at about ear height, the wrist turned so the
-  // hoof faces the viewer. It tips back (`waveAhead`), so from the side the hoof stands clear
-  // behind the back of the head, over neither the cheek nor the ear. The short arm stretches a
-  // lot to reach that high.
+  haunch: [0.9, 0.08, 0.3, 0.45, 0.36],
+  hug: 0.15,
+  // The older wave's raised pose, which the lively wave (`waveLive`) replaces for this stage.
   waveReach: 1.6,
   waveTwist: 1.6,
   waveFlex: 0.2,
   waveGrow: 0,
   waveSlim: 0.1,
-  hug: 0.15,
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
   // A lively wave: the arm rises forward and out, its elbow bent well up and the hoof out in
   // front of the face, so from the side it covers neither ear nor skull; the forearm swings wide
   // from the elbow. The body leans about 7 degrees toward it.
   waveLive: {
-    rise: 36,
-    ahead: 0.6,
-    foreAhead: 0.9,
+    rise: 22,
+    ahead: 0.5,
+    foreAhead: 1.1,
     bendIn: 95,
-    bendOut: 20,
+    bendOut: 25,
     reach: 0.15,
-    sway: 14,
+    sway: 12,
     trail: 30,
   },
   waveBodyLean: 0.12,
