@@ -362,7 +362,17 @@ export interface PigModel {
    * turns about the forearm (radians) so the palm faces the viewer, and how far forward it tips
    * (`WAVE_POSE.forward` when left out).
    */
-  straightPose?: { lift: number; curl: number; reach: number; twist: number; ahead?: number };
+  straightPose?: {
+    lift: number;
+    curl: number;
+    reach: number;
+    twist: number;
+    ahead?: number;
+    /** A lively wave: the forearm's swing from the elbow, the lean, and the squint (see pandaStages). */
+    wag?: number;
+    bodyLean?: number;
+    squint?: number;
+  };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */

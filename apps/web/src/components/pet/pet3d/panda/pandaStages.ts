@@ -78,6 +78,12 @@ const BABY = {
   waveTwist: 0,
   // How far a waving arm tips forward as it rises (negative: back), as a share of its rise.
   waveAhead: 0.4,
+  // A lively wave (0: the arm wags as one piece about its shoulder): how far the forearm swings
+  // side to side from the elbow (radians), its paw trailing each swing; how far the body and head
+  // lean toward the waving arm (radians); and how far the eyes squint happily while it waves.
+  waveWag: 0,
+  waveBodyLean: 0,
+  waveSquint: 0,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
@@ -353,16 +359,22 @@ const ADULT: PandaShape = {
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its left arm waves up and well out from the sloping shoulder, clear of the head and ear, so
-  // its paw rises beside its brow, palm to the viewer, while the other rests at its side. The
-  // hugging arm is long from its deep pivot, so it rises at a low slant and hardly stretches, and
-  // it tips a little back so from the side it rises behind the face, not across it.
-  waveLift: 0.75,
-  waveCurl: 0.25,
+  // Its left arm waves up and well out from the sloping shoulder, clear of the head and ear, its
+  // forearm bent up at the elbow so its paw rises beside its brow, palm to the viewer, while the
+  // other rests at its side. The hugging arm is long from its deep pivot, so it rises at a low
+  // slant and hardly stretches, and it tips a little back so from the side it rises behind the
+  // face, not across it.
+  waveLift: 0.5,
+  waveCurl: 0.6,
   waveReach: 0.15,
   waveTwist: 0.8,
   waveAhead: -0.1,
   oneHand: true,
+  // A lively wave: the forearm swings from the elbow with the paw trailing, the body and head lean
+  // toward the waving arm, and the eyes squint happily.
+  waveWag: 0.45,
+  waveBodyLean: 0.06,
+  waveSquint: 0.33,
   // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay
   // round; the back, hips, and flanks are black down into the legs. The black rises up the nape
   // in an arch.
@@ -391,8 +403,11 @@ const LEGEND: PandaShape = {
   view: 1.16,
   frameUp: 0.3,
   palmIn: 1.5,
-  // Its waving paw rises less high, so from the side its top stays well under the hat's brim.
+  // Its waving paw rises less high, its elbow bends less, and its forearm swings less far, so
+  // from the side its top stays under the hat's brim at every swing.
   waveLift: 0.42,
+  waveCurl: 0.35,
+  waveWag: 0.3,
 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
