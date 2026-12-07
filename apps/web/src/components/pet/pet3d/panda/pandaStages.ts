@@ -181,6 +181,9 @@ const BABY = {
   nape: [0, 0] as readonly [number, number],
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
+  // A mittened arm that hugs the body's side (see `arm` in pandaShape.ts): how far off the body it
+  // lies, as a share of its thickness (0: it settles along its curve instead).
+  hug: 0,
   // A haunch over each leg's top, melted into it: an ellipsoid's middle height and depth (z) and
   // its half width, height, and depth, so from the side the leg rises into a round thigh rather
   // than a peg (all 0: the leg alone).
@@ -284,18 +287,21 @@ const ADULT: PandaShape = {
   tummyRy: 0.62,
   tummyRz: 0.56,
   shoulderX: 0.62,
-  shoulderY: 1.8,
-  shoulderZ: 0.1,
+  shoulderY: 2.55,
+  shoulderZ: 0.0,
   elbowX: 1.0,
   elbowY: 1.38,
   elbowZ: 0.0,
   wristX: 0.75,
-  wristY: 1.34,
-  wristZ: 0.14,
+  wristY: 1.3,
+  wristZ: 0.15,
   armR: 0.29,
   wristR: 0.62,
   // A slim arm that slopes off the shoulder, tapers to the wrist, and hangs down the side to a
-  // big clawed paw beside the hip, like the reference's.
+  // big clawed paw beside the hip, like the reference's. It hugs the body from where the white
+  // head meets the shawl, so from the side it hangs nearly straight down the middle of the
+  // flank, behind the belly, its paw against the haunch.
+  hug: 0.48,
   pawSize: 0.33,
   handR: 0.22,
   hoofR: 0.22,
@@ -347,9 +353,10 @@ const ADULT: PandaShape = {
   grown: true,
   // Its left arm waves up and well out from the sloping shoulder, clear of the head, stretching
   // so its paw rises to about its brow, palm to the viewer, while the other rests at its side.
+  // (The stretch is short because the hugging arm is long from its deep pivot to its elbow.)
   waveLift: 1.05,
   waveCurl: 0.25,
-  waveReach: 2.5,
+  waveReach: 0.6,
   waveTwist: 0.8,
   oneHand: true,
   // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay
@@ -364,7 +371,7 @@ const ADULT: PandaShape = {
   earX: 0.72,
   earUp: 0.66,
   // The paw pads turn in toward the thigh at rest.
-  palmIn: 1.0,
+  palmIn: 1.5,
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],

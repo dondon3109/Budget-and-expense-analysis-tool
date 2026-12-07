@@ -14,6 +14,7 @@ import {
 } from "./pigSkin";
 import type { PetHatchedStage } from "@zoption/shared";
 
+import { hugLine } from "../sdfMesh";
 import { pandaHand, STAFF_R } from "./pandaHand";
 import { type PandaShape, SHAPES } from "./pandaStages";
 import type { PigMesh, PigModel } from "./pigShape";
@@ -252,17 +253,25 @@ function buildModel(S: PandaShape): PandaModel {
     // A mittened arm runs as one smooth curve from its shoulder through its settled upper arm to
     // its settled wrist, so it never bends back in an S where the settling eases off.
     const knee = Math.round(steps * 0.35);
-    let points: Vec3[] = S.mitten
-      ? settled.map((_, i) => {
-          const t = i / steps;
-          return bezier(
-            settled[0]!,
-            bezier(settled[0]!, settled[knee]!, settled[steps]!, 0.5),
-            settled[steps]!,
-            t,
-          );
+    // A hugging arm (`hug`) instead runs straight from the shoulder to the wrist as seen from the
+    // side, laid `hug` of its thickness off the body all the way down, its top sunk into the
+    // shoulder: from the side it hangs behind the belly, from the front down the body's side.
+    let points: Vec3[] = S.hug
+      ? hugLine(torso, shoulder, guide, steps, (t) => {
+          const out = smooth(0, 0.45, t);
+          return radius(t) * (S.hug * out - 0.9 * (1 - out));
         })
-      : settled;
+      : S.mitten
+        ? settled.map((_, i) => {
+            const t = i / steps;
+            return bezier(
+              settled[0]!,
+              bezier(settled[0]!, settled[knee]!, settled[steps]!, 0.5),
+              settled[steps]!,
+              t,
+            );
+          })
+        : settled;
     for (let pass = 0; pass < 3; pass += 1)
       points = points.map((p, i) => {
         if (i === 0 || i === steps) return p;
