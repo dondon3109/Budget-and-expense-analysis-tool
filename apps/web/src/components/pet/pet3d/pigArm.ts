@@ -1,6 +1,19 @@
 import type { Field, PigShape } from "./pigShape";
 import { ELBOW_AT } from "./pigSkin";
-import { bound, cross, dot, mirror, roundCone, smax, smin, sub, unit, type Vec3 } from "./sdfMesh";
+import {
+  bound,
+  cross,
+  dot,
+  hugLine,
+  mirror,
+  roundCone,
+  smax,
+  smin,
+  smooth,
+  sub,
+  unit,
+  type Vec3,
+} from "./sdfMesh";
 
 // A pig's arms, split out of pigShape.ts: the arm's line, its distance field, and how it joins the
 // body.
@@ -79,9 +92,15 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
     (shoulder[1] + paw[1]) / 2,
     (shoulder[2] + paw[2]) / 2,
   ];
-  let points: Vec3[] = Array.from({ length: steps + 1 }, (_, i) =>
-    bezier(shoulder, middle, paw, i / steps),
-  );
+  // A hugging arm (`hug`) instead runs straight down the side from the shoulder to the wrist as
+  // seen from the side, laid `hug` of its thickness off the body all the way, its top sunk into the
+  // shoulder: from the side it hangs behind the belly's front, from the front it rounds the belly.
+  let points: Vec3[] = S.hug
+    ? hugLine(torso, shoulder, guide, steps, (t) => {
+        const out = smooth(0, 0.55, t);
+        return radius(t) * (S.hug * out - 0.9 * (1 - out));
+      })
+    : Array.from({ length: steps + 1 }, (_, i) => bezier(shoulder, middle, paw, i / steps));
   if (!S.pawR) {
     // The shoulder stays where it is, melting into the body; the rest settles onto it.
     const settled = Array.from({ length: steps + 1 }, (_, i) => {

@@ -85,6 +85,9 @@ const BABY = {
   tummyBlend: 0.3,
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
+  // A standing pig's arm that hugs the body's side (see `pigArm`): how far off the body it lies, as
+  // a share of its thickness (0: it follows its bowed curve and settles instead).
+  hug: 0,
   // A haunch over each leg's top, melted into it: an ellipsoid's middle height and depth (z) and
   // its half width, height, and depth, so from the side the rump flows into a round thigh rather
   // than tucking into the leg (all 0: the leg alone).
@@ -320,17 +323,18 @@ const ADULT: PigShape = {
   tummyRy: 0.66,
   tummyRz: 0.67,
   shoulderX: 0.98,
-  shoulderZ: 0.34,
+  shoulderZ: 0.05,
   yoke: [0.5, 0.5, 0.22, 0.3],
-  shoulderY: 1.76,
+  shoulderY: 2.0,
   elbowX: 1.25,
   elbowY: 1.25,
   elbowZ: 0.47,
-  // Short, thick arms from the shoulders below the chin bow round the belly's curve, the small
-  // hooves pointing down just inside its outline, above its lower edge.
+  // Short, thick arms from the shoulders just below the jaw hug the body's sides (`hug`): from
+  // the side each hangs nearly straight down behind the belly's front, its hoof pointing down
+  // beside the lower belly; from the front they round the belly down to the hooves.
   wristX: 0.95,
-  wristY: 1.12,
-  wristZ: 0.6,
+  wristY: 0.88,
+  wristZ: 0.3,
   armR: 0.32,
   handR: 0.17,
   pawR: 0.16,
@@ -371,7 +375,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -2.5,
+  waveAhead: -1.8,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
@@ -386,6 +390,7 @@ const ADULT: PigShape = {
   waveFlex: 0.5,
   waveGrow: 0.3,
   waveSlim: 0.3,
+  hug: 0.3,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
