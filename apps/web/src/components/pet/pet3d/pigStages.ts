@@ -354,15 +354,16 @@ const ADULT: PigShape = {
   hoofIn: 1,
   // A lively wave: the arm rises forward and out, its elbow bent well up and the hoof out in
   // front of the face, so from the side it covers neither ear nor skull; the forearm swings wide
-  // from the elbow. The body leans about 7 degrees toward it.
+  // from the elbow and the whole arm sways with it, so the hoof travels about a sixth of the
+  // frame. The body leans about 7 degrees toward it.
   waveLive: {
-    rise: 22,
+    rise: 34,
     ahead: 0.5,
     foreAhead: 1.1,
-    bendIn: 95,
-    bendOut: 25,
-    reach: 0.15,
-    sway: 12,
+    bendIn: 105,
+    bendOut: 35,
+    reach: 0.3,
+    sway: 24,
     trail: 30,
   },
   waveBodyLean: 0.12,
