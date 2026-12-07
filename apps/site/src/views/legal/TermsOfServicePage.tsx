@@ -5,7 +5,7 @@ export function TermsOfServicePage() {
     <LegalPageLayout
       title="Terms of Service"
       summary="These terms explain the rules for using Zoption, including its Free and paid plans, personal-finance workspace, file imports, exports, and optional AI assistant."
-      lastUpdated="December 3, 2026"
+      lastUpdated="December 7, 2026"
     >
       <section>
         <h2>1. Who operates Zoption</h2>
