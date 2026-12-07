@@ -1,5 +1,7 @@
 import type { PetHatchedStage } from "@zoption/shared";
 
+import type { LiveWavePose } from "../liveWave";
+
 import {
   ARM_L,
   ARM_R,
@@ -368,10 +370,9 @@ export interface PigModel {
     reach: number;
     twist: number;
     ahead?: number;
-    /** A lively wave: the forearm's swing from the elbow, the lean, and the squint (see pandaStages). */
-    wag?: number;
+    /** A lively wave's path and the body's lean toward it (see pandaStages). */
+    live?: LiveWavePose;
     bodyLean?: number;
-    squint?: number;
   };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];

@@ -2,8 +2,10 @@ import { PET_REACTION_MOTION, type PetHatchedStage, type PetReaction } from "@zo
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { liveWave } from "../liveWave";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
+import { eye, mouth } from "./pandaFace";
 import { dressPanda } from "./pandaOutfit";
 import { pandaModel } from "./pandaShape";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
@@ -15,7 +17,7 @@ import { pigModel, type PigModel, type PigStage } from "./pigShape";
 // white studio product shot. The other species, stages, and health looks still draw the SVG figure (PetFigure.tsx)
 // until this is approved and rolled out.
 
-interface Palette {
+export interface Palette {
   body: string;
   snout: string;
   nostril: string;
@@ -282,118 +284,6 @@ function contactShadow([width, depth, z]: readonly [number, number, number]) {
   return mesh;
 }
 
-/** Orients `object` so its +z faces along `normal`. */
-function facing(object: THREE.Object3D, normal: readonly [number, number, number]) {
-  object.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0, 0, 1),
-    new THREE.Vector3(...normal).normalize(),
-  );
-}
-
-/**
- * An eye: a glossy dark-brown bead with a lighter brown rim, set into the face along its surface
- * normal, with one bright highlight to the upper right, sized with the head. The bead scales on y to
- * blink. Shut tight with joy it gives way to an arch of the `lid` color, so a happy squint reads as
- * ^ ^ rather than as a sleepy, flattened bead.
- */
-function eye(
-  side: number,
-  model: PigModel,
-  head: THREE.Object3D,
-  headAt: THREE.Vector3,
-  o: Palette,
-) {
-  const { face } = model;
-  const size = face.scale * o.eyeSize;
-  const lid = o.lid;
-  const { point, normal } = model.onSurface(side * face.eye.x, face.eye.y);
-  const group = new THREE.Group();
-  group.position.set(point[0], point[1], point[2]).sub(headAt);
-  group.position.addScaledVector(new THREE.Vector3(...normal), -0.03 * face.scale);
-  facing(group, normal);
-  const glossy = (color: string) =>
-    new THREE.MeshPhysicalMaterial({
-      color,
-      roughness: 0.25,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-    });
-  const iris = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy(o.iris));
-  iris.scale.set(0.2, 0.21, 0.075);
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy("#140907"));
-  pupil.scale.set(0.176, 0.186, 0.073);
-  pupil.position.z = 0.008;
-  const spark = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 20, 10),
-    new THREE.MeshBasicMaterial({ color: "#ffffff" }),
-  );
-  spark.scale.set(0.05, 0.054, 0.02);
-  spark.position.set(0.06, 0.068, 0.075);
-  const bead = new THREE.Group();
-  bead.scale.setScalar(size);
-  bead.add(iris, pupil, spark);
-  // The arch hugs the front of the bead, highest in the middle.
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= 8; i += 1) {
-    const x = -0.19 + (0.38 * i) / 8;
-    const u = x / 0.19;
-    const z = 0.075 * Math.sqrt(Math.max(0, 1 - (x / 0.21) ** 2)) + 0.012;
-    points.push(new THREE.Vector3(x, 0.06 * (1 - u * u) - 0.02, z));
-  }
-  const arch = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 32, 0.034, 8, false),
-    new THREE.MeshStandardMaterial({ color: lid, roughness: 0.5 }),
-  );
-  arch.scale.setScalar(size);
-  arch.visible = false;
-  group.add(bead, arch);
-  head.add(group);
-  return { bead, spark, arch, size };
-}
-
-/** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
-function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
-  const { scale } = model.face;
-  const { y, halfWidth } = model.face.smile;
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= 8; i += 1) {
-    const x = -halfWidth + (2 * halfWidth * i) / 8;
-    const u = x / halfWidth;
-    const { point, normal } = model.onSurface(x, y - 0.034 * scale * (1 - u * u));
-    points.push(
-      new THREE.Vector3(...point).addScaledVector(new THREE.Vector3(...normal), 0.004).sub(headAt),
-    );
-  }
-  const smile = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.012 * scale, 8, false),
-    new THREE.MeshStandardMaterial({ color: "#6E3029", roughness: 0.7 }),
-  );
-  head.add(smile);
-
-  const { point, normal } = model.onSurface(0, y - 0.03 * scale);
-  const open = new THREE.Group();
-  open.position.set(point[0], point[1], point[2]).sub(headAt);
-  facing(open, normal);
-  const throat = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 32, 16),
-    new THREE.MeshStandardMaterial({ color: "#5a1f2b", roughness: 0.7 }),
-  );
-  throat.scale.set(0.15, 0.075, 0.04);
-  const tongue = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 24, 12),
-    new THREE.MeshStandardMaterial({ color: "#f07c90", roughness: 0.6 }),
-  );
-  tongue.scale.set(0.1, 0.035, 0.03);
-  tongue.position.set(0, -0.03, 0.02);
-  const inside = new THREE.Group();
-  inside.scale.setScalar(scale);
-  inside.add(throat, tongue);
-  open.add(inside);
-  open.scale.setScalar(0.001);
-  head.add(open);
-  return { smile, open };
-}
-
 function buildPig(model: PigModel, o: Palette) {
   const root = new THREE.Group();
   const shape = model.mesh();
@@ -434,7 +324,7 @@ function buildPig(model: PigModel, o: Palette) {
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const eyes = [eye(-1, model, head, headAt, o), eye(1, model, head, headAt, o)];
-  const { smile, open } = mouth(model, head, headAt);
+  const { smile, open, grin } = mouth(model, head, headAt);
 
   return {
     root,
@@ -450,6 +340,7 @@ function buildPig(model: PigModel, o: Palette) {
     eyes,
     smile,
     open,
+    grin,
   };
 }
 
@@ -512,7 +403,7 @@ export const WAVE_POSE = {
   wag: 0.2,
   rate: 2.6,
   // How far (seconds) a lively wave's forearm trails its shoulder's sway.
-  lag: 0.07,
+  lag: 0.045,
 } as const;
 
 /**
@@ -683,8 +574,6 @@ export function mountPigScene(
       ? { ...pandaPalette(body, patch), hoofSheen: 0.2, hoofMatte: 0.38, hoofGloss: 0.03 }
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
-  // Where the open mouth rests; a lively wave's grin drops it a little below the smile.
-  const mouthY = pet.open.position.y;
   scene.add(pet.root);
   // A grown panda's claws and teeth (pandaDetails.ts); the teeth ride the open mouth.
   if (panda) dressDetails(panda, { open: pet.open, bones: pet.bones });
@@ -702,6 +591,21 @@ export function mountPigScene(
     : [];
   // Where each elbow rests along its upper arm; a straight wave reaches by sliding it out.
   const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
+  // A lively wave's arms follow their own path (liveWave.ts) instead of blending a raised pose in.
+  const live = model.straightPose?.live;
+  const liveArms = waveArms.map((waving, i) => {
+    if (!waving || !live) return undefined;
+    return liveWave(
+      i === 0 ? -1 : 1,
+      new THREE.Vector3(...model.bones[6 + i]!.at),
+      new THREE.Vector3(...model.bones[10 + i]!.at),
+      new THREE.Vector3(...model.hands[i]!.wrist),
+      new THREE.Vector3(...model.hands[i]!.front),
+      live,
+    );
+  });
+  const armTurn = new THREE.Quaternion();
+  const foreTurn = new THREE.Quaternion();
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
@@ -746,10 +650,12 @@ export function mountPigScene(
       const p = (t - reaction.start) / (motion.ms / 1000);
       if (p >= 1) reaction = null;
       else {
-        lift = -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view;
+        // A lively wave keeps its feet planted: it leans into the wave instead of hopping.
+        const hops = !(live && reaction.kind === "happy");
+        lift = hops ? -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view : 0;
         lift += liftFrom * (1 - THREE.MathUtils.smoothstep(p, 0, 0.35));
-        tilt = (keyed(motion.at, motion.tilt, p) * Math.PI) / 180;
-        squash = keyed(motion.at, motion.squash, p);
+        tilt = hops ? (keyed(motion.at, motion.tilt, p) * Math.PI) / 180 : 0;
+        squash = hops ? keyed(motion.at, motion.squash, p) : 0;
         if (reaction.kind === "happy" || reaction.kind === "combo") joy = Math.sin(Math.PI * p);
       }
     }
@@ -803,7 +709,8 @@ export function mountPigScene(
     const waving = t - waveStart;
     let up = 0;
     let wag = 0;
-    let lag = 0;
+    let follow = 0;
+    let hold = 0;
     let cheer = 0;
     if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
@@ -812,14 +719,19 @@ export function mountPigScene(
         smoothstep(waving, 0.3, 0.55) *
         (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
-      // A lively wave's forearm swings a beat behind the shoulder, so the paw trails each swing.
-      lag = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);
+      // A lively wave's forearm swings a beat behind its upper arm, so the hand trails each swing.
+      follow = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);
+      // Its eyes squint shut happily as the arm comes up and stay so until it starts down.
+      hold = live
+        ? smoothstep(waving, 0.05, 0.15) *
+          (1 - smoothstep(waving, waveLength - 0.4, waveLength - 0.1))
+        : 0;
       // The pet keeps smiling while it waves, not only for the hop.
       cheer =
         smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
     }
     lastUp = up;
-    const { wag: elbowWag = 0, bodyLean = 0 } = model.straightPose ?? {};
+    const { bodyLean = 0 } = model.straightPose ?? {};
     // A lively wave leans the body and tilts the head toward the waving arm as it rises, the head
     // a little further, and bobs the body down a touch on each swing; the turn is about the feet,
     // so they stay planted.
@@ -842,6 +754,18 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
+      const liveArm = liveArms[i];
+      if (liveArm) {
+        liveArm(up, wag, follow, armTurn, foreTurn);
+        arm.quaternion.premultiply(armTurn);
+        arm.scale.setScalar(1);
+        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(
+          1 + live!.reach * Math.min(up, 1),
+        );
+        pet.forearms[i]!.scale.setScalar(1);
+        pet.forearms[i]!.quaternion.copy(foreTurn);
+        return;
+      }
       // The upper arm turns the shortest way to its raised pose and sways with the wag. The
       // forearm's hinge turns round the upper arm, half a turn by the time it is raised, so the
       // forearm swings round the elbow keeping its bend and ends bent the other way, its hoof
@@ -849,12 +773,8 @@ export function mountPigScene(
       // the arms rest nearly straight (`restOver` in `pigShape.ts`). The spring's overshoot
       // carries only the shoulder on.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
-      // A lively wave sways the shoulder only a little: the forearm does the waving (below).
       arm.quaternion.premultiply(
-        turn.setFromAxisAngle(
-          swayAxis.set(0, 0, side),
-          wag * WAVE_POSE.sway * (elbowWag ? 0.35 : 1),
-        ),
+        turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
       if (model.straightWave) {
         // The whole arm rises as one, straightening as it goes, and the elbow stays straight. Its
@@ -867,13 +787,6 @@ export function mountPigScene(
         // The wrist turns about the forearm as it rises, so the palm faces the viewer.
         pet.forearms[i]!.quaternion.multiply(
           turn.setFromAxisAngle(waveArm.forearm, -side * twist * Math.min(up, 1)),
-        );
-        if (!elbowWag) return;
-        // The forearm swings side to side from the elbow, in the picture's plane (the viewer's
-        // axis taken into the arm's frame), trailing the shoulder's sway.
-        swayAxis.set(0, 0, side).applyQuaternion(turn.copy(arm.quaternion).invert());
-        pet.forearms[i]!.quaternion.premultiply(
-          turn.setFromAxisAngle(swayAxis, lag * elbowWag * Math.min(up, 1)),
         );
         return;
       }
@@ -892,13 +805,15 @@ export function mountPigScene(
     pet.snout.position.y = snoutY + twitching * 0.012;
     pet.snout.rotation.z = twitching * 0.05;
 
-    // The mouth opens into a happy smile with the joy curve. A lively wave grins instead: the
-    // smile stays on top and the mouth opens wide and deep under it, a D rather than an "o".
-    const grin = (model.straightPose?.squint ? cheer : 0) * (1 - joy);
+    // The mouth opens into a happy smile with the joy curve. A lively wave grins instead (see
+    // `grinMesh`), its top edge taking over from the smile line.
     const openness = Math.max(joy, cheer * 0.8, 0);
-    pet.open.scale.set(openness * (1 + 0.6 * grin), openness * (1 + 0.5 * grin), openness || 0.001);
-    pet.open.position.y = mouthY - 0.035 * model.face.scale * grin;
-    pet.smile.scale.setScalar(1 - Math.max(joy, cheer * 0.8 * (1 - grin)) * 0.9);
+    const grin = live ? openness : 0;
+    const open = live ? 0 : openness;
+    pet.open.scale.set(open, open, open || 0.001);
+    pet.grin.visible = grin > 0.02;
+    pet.grin.morphTargetInfluences![0] = 1 - grin;
+    pet.smile.scale.setScalar(1 - Math.max(open, grin) * 0.9);
 
     // The shadow shrinks while the pet is up.
     const s = 1 - lift * 0.9;
@@ -909,14 +824,12 @@ export function mountPigScene(
     // shut into happy arches; the highlight goes with the open eye.
     if (t > blinkAt + 0.16) blinkAt = t + 2.5 + Math.random() * 3.5;
     const blink = t > blinkAt ? Math.sin(Math.PI * Math.min((t - blinkAt) / 0.16, 1)) : 0;
-    // A lively wave smiles with the eyes too: the cheeks push up under them, so each bead loses
-    // its lower part and keeps its top and highlight, a happy squint rather than a sleepy one.
-    const happy = cheer * (model.straightPose?.squint ?? 0) * (1 - joy);
-    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - joy * 1.6));
-    const arched = THREE.MathUtils.smoothstep(joy, 0.3, 0.6);
+    // A lively wave holds the happy squint while its arm is up (`hold`), easing open after.
+    const squint = Math.max(joy, hold);
+    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
+    const arched = THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
     for (const eye of pet.eyes) {
-      eye.bead.scale.y = eye.size * eyeOpen * (1 - happy);
-      eye.bead.position.y = eye.size * 0.21 * happy;
+      eye.bead.scale.y = eye.size * eyeOpen;
       eye.spark.visible = eyeOpen > 0.45;
       eye.arch.visible = arched > 0;
       eye.arch.scale.y = eye.size * arched;

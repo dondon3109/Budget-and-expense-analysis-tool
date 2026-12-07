@@ -1,5 +1,6 @@
 import type { PetHatchedStage } from "@zoption/shared";
 
+import type { LiveWavePose } from "./liveWave";
 import type { Vec3 } from "./sdfMesh";
 
 // The pig's stages: each one's proportions, which pigShape.ts builds the figure from.
@@ -95,12 +96,11 @@ const BABY = {
   // size: slimmed, the thick root it swings out of the body is no wider than the forearm.
   waveGrow: 0,
   waveSlim: 0,
-  // A lively wave (0: the arm wags as one piece about its shoulder): how far the forearm swings
-  // side to side from the elbow (radians), its wrist trailing each swing; how far the body and
-  // head lean toward the waving arm (radians); and how far the eyes squint happily while it waves.
-  waveWag: 0,
+  // A lively wave (null: the arm swings up whole to its raised pose and wags there): the path its
+  // upper arm and forearm follow (see liveWave.ts), and how far the body leans toward the waving
+  // arm (radians). A lively wave also grins, holds a happy squint, and keeps its feet planted.
+  waveLive: null as LiveWavePose | null,
   waveBodyLean: 0,
-  waveSquint: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -358,11 +358,20 @@ const ADULT: PigShape = {
   hug: 0.15,
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
-  // A lively wave: the forearm swings from the elbow with the hoof trailing, the body and head
-  // lean toward the waving arm, and the eyes squint happily.
-  waveWag: 0.45,
-  waveBodyLean: 0.06,
-  waveSquint: 0.33,
+  // A lively wave: the arm rises forward and out, its elbow bent well up and the hoof out in
+  // front of the face, so from the side it covers neither ear nor skull; the forearm swings wide
+  // from the elbow. The body leans about 7 degrees toward it.
+  waveLive: {
+    rise: 36,
+    ahead: 0.6,
+    foreAhead: 0.9,
+    bendIn: 95,
+    bendOut: 20,
+    reach: 0.15,
+    sway: 14,
+    trail: 30,
+  },
+  waveBodyLean: 0.12,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
