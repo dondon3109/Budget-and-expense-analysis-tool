@@ -83,6 +83,8 @@ const BABY = {
   tummyRy: 0.55,
   tummyRz: 0.6,
   tummyBlend: 0.3,
+  // How wide a blend melts each leg into the body.
+  legBlend: 0.06,
   // Each arm follows a curve from the shoulder, sunk into the body's side under the cheek (so its
   // top never rises toward the neck in a shrug), bowed out toward the elbow point (which it does
   // not reach) so it hugs the side, to the wrist on the belly. It tapers only gently from `armR`
@@ -294,13 +296,13 @@ const ADULT: PigShape = {
   // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
   // wide at the belly, which ends above the legs, so the body alone makes the outline.
   bodyY: 1.72,
-  bodyRx: 1.36,
+  bodyRx: 1.3,
   bodyRy: 1.12,
   bodyRz: 1.06,
   bodyTaper: 0.56,
-  tummyY: 1.12,
+  tummyY: 1.1,
   tummyZ: 0.52,
-  tummyRx: 1.3,
+  tummyRx: 1.42,
   tummyRy: 0.66,
   tummyRz: 0.67,
   shoulderX: 0.98,
@@ -312,12 +314,12 @@ const ADULT: PigShape = {
   elbowZ: 0.47,
   // Short, thick arms from the shoulders below the chin stand clear of the belly's sides, the small
   // hooves resting on its sides above its lower edge.
-  wristX: 1.06,
-  wristY: 1.1,
+  wristX: 1.05,
+  wristY: 1.04,
   wristZ: 0.6,
   armR: 0.32,
-  handR: 0.19,
-  pawR: 0.19,
+  handR: 0.17,
+  pawR: 0.16,
   hipX: 0.55,
   hipY: 0.87,
   hipZ: 0.09,
@@ -358,6 +360,8 @@ const ADULT: PigShape = {
   waveAhead: -0.4,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
+  // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
+  legBlend: 0.18,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -699,8 +703,8 @@ function buildModel(S: PigShape): PigModel {
       if (S.waves) d = smin(d, cups[side]!(x, y, z), S.shoulderBlend);
       if (withArms && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = S.waves ? Math.min(d, arms[side]!.distance(x, y, z)) : arms[side]!.joined(d, x, y, z);
-      if (outside(x, y, z, legs[side]!.bound) < d + 0.14)
-        d = smin(d, legs[side]!.distance(x, y, z), 0.06);
+      if (outside(x, y, z, legs[side]!.bound) < d + 0.08 + S.legBlend)
+        d = smin(d, legs[side]!.distance(x, y, z), S.legBlend);
       if (outside(x, y, z, ears[side]!.bound) < d + 0.12)
         d = smin(d, ears[side]!.distance(x, y, z), 0.06);
     }
