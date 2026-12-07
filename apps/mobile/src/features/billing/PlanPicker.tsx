@@ -5,6 +5,7 @@ import {
   type BillingInterval,
   type BillingPlanKey,
   type BillingProvider,
+  type SubscribedPlan,
 } from "@zoption/shared";
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
@@ -37,7 +38,7 @@ interface PlanPickerProps {
   plans: readonly BillingPlanKey[];
   suggestedPlan: BillingPlanKey;
   /** The plan already paid for; the picker then switches it instead of starting a checkout. */
-  current: PlanChoice | null;
+  current: SubscribedPlan | null;
   busy: CheckoutBusy | null;
   onCheckout: (choice: PlanChoice, provider: BillingProvider) => void;
   onChange: (choice: PlanChoice) => void;
@@ -169,7 +170,7 @@ export function PlanPicker({
           id,
           label: PLAN_NAMES[id],
           detail: isPlanIntervalOffered(id, interval)
-            ? planPriceLabel(id, interval)
+            ? planPriceLabel(id, interval, current)
             : planPriceLabel(id, "month") + ", billed monthly or yearly",
         }))}
         placeholder={PLAN_NAMES[suggestedPlan]}

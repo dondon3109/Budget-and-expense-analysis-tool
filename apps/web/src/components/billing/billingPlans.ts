@@ -3,11 +3,12 @@ import {
   PLAN_INTERVALS,
   TIER_LIMITS,
   isBudgetWeeklyPromoActive,
-  planPriceMinor,
   planRegularPriceMinor,
+  subscriberPlanPriceMinor,
   type BillingInterval,
   type BillingPlanKey,
   type BillingTier,
+  type SubscribedPlan,
   type TierLimits,
 } from "@zoption/shared";
 
@@ -104,15 +105,26 @@ export const INTERVAL_NAMES: Record<BillingInterval, string> = {
 };
 
 /**
- * What a new checkout pays, as "₱149" or "₱1,490": whole pesos, because every plan price is. The
- * weekly Budget plan shows its launch promo price while the promo runs.
+ * A plan's price as "₱149" or "₱1,490": whole pesos, because every plan price is. A new checkout
+ * gets the weekly Budget launch promo price while the promo runs; the plan someone already pays
+ * for (`current`) shows the price it renews at, which stays ₱27 for a promo subscriber.
  */
-export function planPrice(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
-  return formatMoney(planPriceMinor(plan, interval, at), "PHP");
+export function planPrice(
+  plan: BillingPlanKey,
+  interval: BillingInterval,
+  current: SubscribedPlan | null = null,
+  at?: Date,
+): string {
+  return formatMoney(subscriberPlanPriceMinor(plan, interval, current, at), "PHP");
 }
 
-export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
-  return `${planPrice(plan, interval, at)}/${interval}`;
+export function planPriceLabel(
+  plan: BillingPlanKey,
+  interval: BillingInterval,
+  current: SubscribedPlan | null = null,
+  at?: Date,
+): string {
+  return `${planPrice(plan, interval, current, at)}/${interval}`;
 }
 
 /** The intervals any of these plans is sold at, shortest first. */
