@@ -128,6 +128,33 @@ export function planPriceMinor(
   return planRegularPriceMinor(plan, interval);
 }
 
+/** The plan someone pays for, and whether they signed up at the launch promo price. */
+export interface SubscribedPlan {
+  plan: BillingPlanKey;
+  interval: BillingInterval;
+  /** From the billing summary; absent means the regular price. */
+  onLaunchPromo?: boolean;
+}
+
+/**
+ * What `plan` at `interval` costs someone paying for `current`, in centavos. Their own plan renews
+ * at the price they signed up at, so a launch promo subscriber keeps ₱27 after the promo ends and
+ * a regular weekly subscriber sees ₱35 while it runs. Any other plan is what a new checkout pays.
+ */
+export function subscriberPlanPriceMinor(
+  plan: BillingPlanKey,
+  interval: BillingInterval,
+  current: SubscribedPlan | null,
+  at: Date = new Date(),
+): number {
+  if (current?.plan !== plan || current.interval !== interval) {
+    return planPriceMinor(plan, interval, at);
+  }
+  const promoPlan = plan === BUDGET_WEEKLY_PROMO.plan && interval === BUDGET_WEEKLY_PROMO.interval;
+  if (current.onLaunchPromo === true && promoPlan) return BUDGET_WEEKLY_PROMO.priceMinor;
+  return planRegularPriceMinor(plan, interval);
+}
+
 export interface TierLimits {
   /** Monthly pools, reset on the first of each Manila month. */
   monthly: Record<BillingFeature, number>;

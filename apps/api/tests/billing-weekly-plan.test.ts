@@ -35,7 +35,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(subscription?: { plan: "budget" | "pro"; interval: "week" | "month" }) {
+async function setup(subscription?: {
+  plan: "budget" | "pro";
+  interval: "week" | "month";
+  providerPlanId?: string;
+}) {
   const { binding, database } = createD1TestDatabase();
   databases.push(database);
   const env = {
@@ -57,7 +61,7 @@ async function setup(subscription?: { plan: "budget" | "pro"; interval: "week" |
       )
       .run(
         TENANT_ID,
-        `pdt_${subscription.plan}_${subscription.interval}`,
+        subscription.providerPlanId ?? `pdt_${subscription.plan}_${subscription.interval}`,
         subscription.plan,
         subscription.interval,
         PERIOD_END,
@@ -173,5 +177,37 @@ describe("weekly Zoption Budget plan changes", () => {
       changePlan(billingRepository, env, TENANT_ID, null, { plan: "pro", interval: "week" }),
     ).rejects.toMatchObject({ status: 400, code: "invalid_request" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("weekly Zoption Budget billing summary", () => {
+  // Read after the promo ends: a promo subscriber still renews at ₱27, so the summary says so.
+  const AFTER_PROMO = new Date("2028-01-15T12:00:00+08:00");
+
+  it("reports a promo subscription after the promo ends", async () => {
+    const { env } = await setup({
+      plan: "budget",
+      interval: "week",
+      providerPlanId: "pdt_budget_week_promo",
+    });
+    vi.useFakeTimers({ toFake: ["Date"], now: AFTER_PROMO });
+
+    const summary = await billingRepository.getSummary(env, TENANT_ID);
+
+    expect(summary).toMatchObject({ subscriptionPlan: "budget", interval: "week" });
+    expect(summary.onLaunchPromo).toBe(true);
+  });
+
+  it.each([
+    ["the regular weekly plan", "week", "pdt_budget_week"],
+    ["a monthly plan", "month", "pdt_budget_month"],
+  ] as const)("omits the promo key for %s", async (_name, interval, providerPlanId) => {
+    const { env } = await setup({ plan: "budget", interval, providerPlanId });
+    vi.useFakeTimers({ toFake: ["Date"], now: AFTER_PROMO });
+
+    const summary = await billingRepository.getSummary(env, TENANT_ID);
+
+    expect(summary.interval).toBe(interval);
+    expect("onLaunchPromo" in summary).toBe(false);
   });
 });

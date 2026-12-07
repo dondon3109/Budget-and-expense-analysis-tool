@@ -52,7 +52,7 @@ const AFTER_PROMO = new Date("2027-12-03T00:00:00+08:00");
 function renderDialog(
   options: {
     unavailable?: string | null;
-    current?: { plan: BillingPlanKey; interval: BillingInterval };
+    current?: { plan: BillingPlanKey; interval: BillingInterval; onLaunchPromo?: boolean };
     onChanged?: () => void;
     plans?: readonly BillingPlanKey[];
     suggestedPlan?: BillingPlanKey;
@@ -289,5 +289,28 @@ describe("PlanCheckoutDialog", () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(apiMocks.changeBillingPlan).toHaveBeenCalledWith(workspace, choice);
     expect(onChanged).toHaveBeenCalledWith({ outcome: "applied", approvalUrl: null }, choice);
+  });
+
+  it("keeps a promo subscriber's current weekly plan at ₱27 after the promo ends", () => {
+    vi.setSystemTime(new Date("2028-01-15T12:00:00+08:00"));
+    renderDialog({ current: { plan: "budget", interval: "week", onLaunchPromo: true } });
+
+    const currentCard = screen.getByRole("radio", { name: /^Zoption Budget.*Current plan/ });
+    expect(currentCard).toBeChecked();
+    expect(currentCard.closest("label")).toHaveTextContent("₱27/ week");
+    expect(currentCard.closest("label")).toHaveTextContent("Launch promo, locked in");
+    expect(screen.getByRole("radio", { name: /^Weekly/ }).closest("label")).toHaveTextContent(
+      "₱27/week",
+    );
+    expect(screen.queryByText("₱35")).not.toBeInTheDocument();
+  });
+
+  it("shows a regular weekly subscriber ₱35 for their plan while the promo runs", () => {
+    vi.setSystemTime(DURING_PROMO);
+    renderDialog({ current: { plan: "budget", interval: "week" } });
+
+    const currentCard = screen.getByRole("radio", { name: /^Zoption Budget.*Current plan/ });
+    expect(currentCard.closest("label")).toHaveTextContent("₱35/ week");
+    expect(currentCard.closest("label")).not.toHaveTextContent("Launch promo");
   });
 });

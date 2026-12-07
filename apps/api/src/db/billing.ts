@@ -21,7 +21,7 @@ import {
   readEffectiveAccess,
   readTier,
 } from "../billing/entitlements";
-import { configuredPlanId } from "../billing/plan-ids";
+import { configuredPlanId, isLaunchPromoPlanId } from "../billing/plan-ids";
 import { HttpError } from "../errors";
 import type { Bindings } from "../types";
 import { applySubscriptionUpdate } from "./billing-apply";
@@ -76,6 +76,7 @@ export function isCheckoutBlockingSubscription(
 interface SubscriptionSummaryRow {
   provider: BillingProvider;
   providerSubscriptionId: string;
+  providerPlanId: string;
   tenantId: string;
   plan: BillingPlanKey | null;
   status: BillingSubscriptionStatus;
@@ -278,7 +279,7 @@ export interface BillingRepository {
 }
 
 const SUBSCRIPTION_SUMMARY_COLUMNS = `provider, provider_subscription_id AS providerSubscriptionId,
-  tenant_id AS tenantId, plan, status, interval,
+  provider_plan_id AS providerPlanId, tenant_id AS tenantId, plan, status, interval,
   current_period_ends_at AS currentPeriodEndsAt, scheduled_change_at AS scheduledChangeAt,
   cancel_at_period_end AS cancelAtPeriodEnd, entitled_until AS entitledUntil,
   pending_plan AS pendingPlan, pending_interval AS pendingInterval`;
@@ -511,6 +512,11 @@ export const billingRepository: BillingRepository = {
       entitlementSource: access.source === "trial" ? null : access.source,
       subscriptionPlan,
       ...period,
+      // Only ever true: older mobile builds parse the summary strictly and reject a new key.
+      ...(subscription &&
+      isLaunchPromoPlanId(env, subscription.provider, subscription.providerPlanId)
+        ? { onLaunchPromo: true as const }
+        : {}),
       pendingChange: pendingChange(subscription),
       pendingCheckout: summaryPendingCheckout(pendingCheckout, null),
       coveredBy:

@@ -17,6 +17,7 @@ import {
   type BillingPlanKey,
   type BillingProviderConfig,
   type BillingSummary,
+  type SubscribedPlan,
 } from "@zoption/shared";
 import { Check, LockKeyhole, ShieldCheck, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -61,7 +62,7 @@ interface PlanCheckoutDialogProps {
   /** Why a new checkout cannot start; null when it can. Ignored when switching plans. */
   unavailable: string | null;
   /** The plan being paid for. When set, the dialog switches plans instead of selling one. */
-  current?: PlanChoice | null;
+  current?: SubscribedPlan | null;
   returnFocus?: HTMLElement | null;
   onClose: () => void;
   onChanged?: (response: BillingPlanChangeResponse, choice: PlanChoice) => void;
@@ -265,11 +266,27 @@ function PlanOptionPrice({
   plan,
   interval,
   promo,
+  current,
 }: {
   plan: BillingPlanKey;
   interval: BillingInterval;
   promo: WeeklyPromoOffer | null;
+  current: SubscribedPlan | null;
 }) {
+  // The plan being paid for shows what it renews at, whether or not the promo still runs.
+  if (current?.plan === plan && current.interval === interval) {
+    return (
+      <span className="pro-checkout-plan-price">
+        <span className="pro-checkout-amount">{planPrice(plan, interval, current)}</span>
+        <span className="pro-checkout-frequency">/ {interval}</span>
+        {current.onLaunchPromo && (
+          <span className="pro-checkout-promo-note">
+            Launch promo, locked in while you stay subscribed
+          </span>
+        )}
+      </span>
+    );
+  }
   if (promo && isPromoPlanInterval(plan, interval)) {
     return (
       <span className="pro-checkout-plan-price promo">
@@ -303,7 +320,7 @@ function PlanOption({
   promo,
   selected,
   recommended,
-  isCurrent,
+  current,
   disabled,
   onSelect,
 }: {
@@ -312,11 +329,12 @@ function PlanOption({
   promo: WeeklyPromoOffer | null;
   selected: boolean;
   recommended: boolean;
-  isCurrent: boolean;
+  current: SubscribedPlan | null;
   disabled: boolean;
   onSelect: () => void;
 }) {
   const tier = PLAN_TIER[plan];
+  const isCurrent = current?.plan === plan && current.interval === interval;
   return (
     <label className={selected ? "pro-checkout-plan selected" : "pro-checkout-plan"}>
       <span className="pro-checkout-plan-heading">
@@ -344,7 +362,7 @@ function PlanOption({
           recommended && <span className="pro-checkout-plan-recommended-badge">Recommended</span>
         )}
       </span>
-      <PlanOptionPrice plan={plan} interval={interval} promo={promo} />
+      <PlanOptionPrice plan={plan} interval={interval} promo={promo} current={current} />
       <ul className="pro-checkout-features" aria-label={`${PLAN_NAMES[plan]} features`}>
         {planFeatures.map((feature) => (
           <li key={feature.feature}>
@@ -536,7 +554,9 @@ function PlanCheckoutDialogContent({
               const pricedPlan = isPlanIntervalOffered(plan, option)
                 ? plan
                 : (plans.find((candidate) => isPlanIntervalOffered(candidate, option)) ?? plan);
-              const promoOption = promo !== null && isPromoPlanInterval(pricedPlan, option);
+              const currentOption = current?.plan === pricedPlan && current.interval === option;
+              const promoOption =
+                promo !== null && !currentOption && isPromoPlanInterval(pricedPlan, option);
               const classes = ["pro-checkout-interval"];
               if (interval === option) classes.push("selected");
               if (promoOption) classes.push("promo");
@@ -568,7 +588,7 @@ function PlanCheckoutDialogContent({
                           <span className="sr-only">{promo.accessibleLabel}</span>
                         </>
                       ) : (
-                        planPriceLabel(pricedPlan, option)
+                        planPriceLabel(pricedPlan, option, current)
                       )}
                     </small>
                   </span>
@@ -588,7 +608,7 @@ function PlanCheckoutDialogContent({
               promo={promo}
               selected={plan === option}
               recommended={!changing && option === suggestedPlan}
-              isCurrent={current?.plan === option && current.interval === interval}
+              current={current ?? null}
               disabled={busy}
               onSelect={() => selectPlan(option)}
             />

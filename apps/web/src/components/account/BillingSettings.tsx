@@ -559,7 +559,11 @@ export function BillingSettings({ user }: { user: User }) {
   const billingPeriodLabel = summary ? periodLabel(summary) : undefined;
   const currentPlan =
     summary?.subscriptionPlan && summary.interval
-      ? { plan: summary.subscriptionPlan, interval: summary.interval }
+      ? {
+          plan: summary.subscriptionPlan,
+          interval: summary.interval,
+          onLaunchPromo: summary.onLaunchPromo === true,
+        }
       : null;
 
   async function planChanged(response: BillingPlanChangeResponse, target: string) {

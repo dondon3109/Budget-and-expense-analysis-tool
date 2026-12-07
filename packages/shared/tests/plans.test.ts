@@ -12,6 +12,7 @@ import {
   planChangeDirection,
   planPriceMinor,
   planRegularPriceMinor,
+  subscriberPlanPriceMinor,
 } from "../src/plans";
 
 const PROMO_START = new Date("2026-12-03T00:00:00+08:00");
@@ -69,6 +70,27 @@ describe("weekly Zoption Budget launch promo", () => {
     expect(planPriceMinor("budget", "week", PROMO_END)).toBe(BUDGET_WEEKLY_PROMO.regularPriceMinor);
     expect(BUDGET_WEEKLY_PROMO.regularPriceMinor).toBe(planRegularPriceMinor("budget", "week"));
     expect(planPriceMinor("budget", "month", PROMO_START)).toBe(14_900);
+  });
+});
+
+describe("subscriber plan price", () => {
+  const AFTER_PROMO = new Date("2028-01-15T12:00:00+08:00");
+  const weekly = { plan: "budget", interval: "week" } as const;
+
+  it("keeps a promo subscriber at ₱27 after the promo ends", () => {
+    const current = { ...weekly, onLaunchPromo: true };
+    expect(subscriberPlanPriceMinor("budget", "week", current, AFTER_PROMO)).toBe(2_700);
+  });
+
+  it("shows a regular weekly subscriber ₱35 while the promo runs", () => {
+    expect(subscriberPlanPriceMinor("budget", "week", weekly, PROMO_START)).toBe(3_500);
+  });
+
+  it("prices any other plan at what a new checkout pays", () => {
+    const current = { ...weekly, onLaunchPromo: true };
+    expect(subscriberPlanPriceMinor("budget", "month", current, AFTER_PROMO)).toBe(14_900);
+    expect(subscriberPlanPriceMinor("budget", "week", null, AFTER_PROMO)).toBe(3_500);
+    expect(subscriberPlanPriceMinor("budget", "week", null, PROMO_START)).toBe(2_700);
   });
 });
 

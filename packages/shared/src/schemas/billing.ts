@@ -122,6 +122,12 @@ export const billingSummaryResponseSchema = z
     provider: z.enum(billingProviders).nullable(),
     status: billingSubscriptionStatusSchema.nullable(),
     interval: billingIntervalSchema.nullable(),
+    /**
+     * Present only when the subscription is on the weekly Budget launch promo plan, which renews
+     * at the promo price after the promo ends. The Worker omits it otherwise, because mobile builds
+     * from before this field parse the summary strictly and would reject an unknown key.
+     */
+    onLaunchPromo: z.literal(true).optional(),
     currentPeriodEndsAt: z.iso.datetime().nullable(),
     scheduledChangeAt: z.iso.datetime().nullable(),
     cancelAtPeriodEnd: z.boolean(),
