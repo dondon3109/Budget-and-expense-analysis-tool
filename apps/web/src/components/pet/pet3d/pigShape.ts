@@ -382,7 +382,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -0.5,
+  waveAhead: -1.3,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
@@ -393,9 +393,9 @@ const ADULT: PigShape = {
   haunch: [0.8, 0.15, 0.4, 0.5, 0.95],
   // The waving arm rises up and out to the side, as thick as at rest, its forearm bent gently on
   // up so the hoof stands well out beside the head at about ear height, the wrist turned so the
-  // hoof faces the viewer. It tips a little back (`waveAhead`), since the arm hangs forward of
-  // the body's middle, so from the side the hoof shows by the ear, not over the cheek. The short
-  // arm stretches a lot to reach that high.
+  // hoof faces the viewer. It tips back (`waveAhead`), so from the side the hoof stands clear
+  // behind the back of the head, over neither the cheek nor the ear. The short arm stretches a
+  // lot to reach that high.
   waveReach: 1.6,
   waveTwist: 1.6,
   waveFlex: 0.2,
