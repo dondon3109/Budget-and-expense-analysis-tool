@@ -584,15 +584,18 @@ function buildModel(S: PandaShape): PandaModel {
   // a cone from under the head to the shoulder's ball fills the step where the trunk's round top
   // would otherwise run out flat under the chin to a corner at the arm.
   const [slopeX, slopeY, slopeR] = S.neckSlope;
+  // A hugging arm's pivot sits deep in the shoulder, so close to the slope's top that its ball lies
+  // wholly inside the slope's: a round cone between them has no sides and its field breaks into a
+  // step (it showed as a seam across the lower back), so the slope is then just its top's ball.
   const neckSlopes = slopeR
-    ? arms.map(({ pivot, ballR }) =>
-        roundCone(
-          [Math.sign(pivot[0]) * slopeX, slopeY, pivot[2] * 0.5],
-          pivot,
-          slopeR,
-          ballR * S.socket,
-        ),
-      )
+    ? arms.map(({ pivot, ballR }) => {
+        const top: Vec3 = [Math.sign(pivot[0]) * slopeX, slopeY, pivot[2] * 0.5];
+        const endR = ballR * S.socket;
+        if (Math.hypot(...sub(pivot, top)) > slopeR - endR)
+          return roundCone(top, pivot, slopeR, endR);
+        return (x: number, y: number, z: number) =>
+          Math.hypot(x - top[0], y - top[1], z - top[2]) - slopeR;
+      })
     : [];
 
   function trunk(x: number, y: number, z: number) {
