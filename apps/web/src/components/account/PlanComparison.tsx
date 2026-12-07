@@ -1,9 +1,10 @@
 import { TIER_NAMES, billingTiers, type BillingTier } from "@zoption/shared";
 
-import { planFeatures } from "../billing/billingPlans";
+import { budgetWeeklyPromo, planFeatures } from "../billing/billingPlans";
 
 /** Free, Budget, and Pro side by side, marking the tier in effect once it is known. */
 export function PlanComparison({ current }: { current: BillingTier | null }) {
+  const promo = budgetWeeklyPromo();
   return (
     <section id="plan-comparison" className="settings-section billing-plan-comparison-section">
       <div className="billing-plan-comparison-wrap">
@@ -42,6 +43,14 @@ export function PlanComparison({ current }: { current: BillingTier | null }) {
                     aria-current={current === tier ? "true" : undefined}
                   >
                     <span className="billing-plan-name">{TIER_NAMES[tier]}</span>
+                    {tier === "zoption_budget" && promo && (
+                      <span className="billing-plan-promo">
+                        <span aria-hidden="true">
+                          <s>{promo.regularPrice}</s> {promo.price}/week
+                        </span>
+                        <span className="sr-only">Launch promo: {promo.accessibleLabel}</span>
+                      </span>
+                    )}
                     {current === tier && <span className="billing-plan-current">Current plan</span>}
                   </th>
                 ))}

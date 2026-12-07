@@ -4,6 +4,7 @@ import {
   findFeaturePage,
   type FeaturePagePath,
 } from "../views/features/featurePages";
+import { regularPrice, weeklyPromo } from "../components/promo/promoOffer";
 import { findImportGuide } from "../views/import/importGuides";
 import { FINANCE_GUIDES, type FinanceGuide } from "@zoption/shared";
 
@@ -143,6 +144,13 @@ type FaqItem = {
   answer: string;
 };
 
+// Pages and metadata render at build time, so the launch promo is quoted only in a build made
+// while it runs.
+const PROMO = weeklyPromo();
+const BUDGET_WEEKLY_PRICE = PROMO
+  ? `${PROMO.price}/week launch promo`
+  : `${regularPrice("budget", "week")}/week`;
+
 const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What is Zoption?",
@@ -231,8 +239,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: "How does Zoption billing work?",
-    answer:
-      "Personal plans are Free (₱0), Zoption Budget (₱149/month or ₱1,490/year), and Zoption Pro (₱249/month or ₱2,490/year). Family plans for up to 6 people are Family Budget (₱499/month or ₱4,990/year) and Family Pro (₱799/month or ₱7,990/year). Annual plans include 2 months free. Web checkout is processed in Philippine pesos through PayPal or Dodo Payments, and you can upgrade, downgrade, or cancel renewal anytime in Plan and billing.",
+    answer: `Personal plans are Free (₱0), Zoption Budget (${regularPrice("budget", "week")}/week, ₱149/month, or ₱1,490/year), and Zoption Pro (₱249/month or ₱2,490/year). Family plans for up to 6 people are Family Budget (₱499/month or ₱4,990/year) and Family Pro (₱799/month or ₱7,990/year). Annual plans include 2 months free.${PROMO ? ` As a launch promo, anyone who starts weekly Budget before ${PROMO.endsOn} pays ${PROMO.price}/week and keeps that price while the subscription stays active.` : ""} Web checkout is processed in Philippine pesos through PayPal or Dodo Payments, and you can upgrade, downgrade, or cancel renewal anytime in Plan and billing.`,
   },
   {
     question: "How do I add Zoption as a Preferred Source in Google Search and AI results?",
@@ -323,8 +330,8 @@ function installPageStructuredData(): StructuredDataGraph {
 // <lastmod> and WebPage dateModified, so a stale value misrepresents freshness to
 // crawlers. Update the constant whenever the corresponding page copy changes, and
 // keep it in sync with sitemap.lastModified — seo-metadata.test.ts enforces both.
-const LANDING_LAST_MODIFIED = "2026-11-21";
-const PRICING_LAST_MODIFIED = "2026-11-21";
+const LANDING_LAST_MODIFIED = "2026-12-03";
+const PRICING_LAST_MODIFIED = "2026-12-03";
 const GUIDES_LAST_MODIFIED = "2026-11-25";
 
 function guidesIndexPageStructuredData(): StructuredDataGraph {
@@ -356,9 +363,9 @@ function guidePageStructuredData(guide: FinanceGuide): StructuredDataGraph {
     isPartOf: { "@id": WEBSITE_ID },
   });
 }
-const FAQ_LAST_MODIFIED = "2026-11-21";
+const FAQ_LAST_MODIFIED = "2026-12-03";
 const CHANGELOG_LAST_MODIFIED = "2026-11-30";
-const TERMS_LAST_MODIFIED = "2026-10-19";
+const TERMS_LAST_MODIFIED = "2026-12-03";
 const PRIVACY_LAST_MODIFIED = "2026-10-19";
 const COOKIE_POLICY_LAST_MODIFIED = "2026-10-22";
 const DELETE_ACCOUNT_LAST_MODIFIED = "2026-11-20";
@@ -538,8 +545,7 @@ export const PUBLIC_ROUTE_METADATA: Record<PublicRoutePath, PublicRouteMetadata>
   },
   "/pricing": {
     title: "Pricing & Plans — Zoption",
-    description:
-      "Start free with 500 monthly AI actions and a 7-day Pro trial, or pick Budget (₱149/mo), Pro (₱249/mo), or Family plans up to 6 people. No bank login required.",
+    description: `Start free with 500 monthly AI actions and a 7-day Pro trial, or pick Budget (${BUDGET_WEEKLY_PRICE} or ₱149/mo), Pro (₱249/mo), or Family plans up to 6 people. No bank login required.`,
     canonical: `${SITE_ORIGIN}/pricing`,
     robots: "index,follow",
     structuredData: pricingPageStructuredData(),

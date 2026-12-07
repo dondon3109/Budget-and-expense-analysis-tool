@@ -75,7 +75,10 @@ export interface Bindings {
   // Oldest app release sync still serves; it must match the oldest frozen sync contract.
   MOBILE_SYNC_MINIMUM_APP_VERSION?: string;
   PAYPAL_ENVIRONMENT?: "sandbox" | "production";
-  // One PayPal plan id per plan and interval; see `PLAN_ID_VARIABLES` in billing/plan-ids.ts.
+  // One PayPal plan id per plan and interval, plus the weekly Budget launch promo plan; see
+  // `PLAN_ID_VARIABLES` in billing/plan-ids.ts.
+  PAYPAL_BUDGET_WEEKLY_PLAN_ID?: string;
+  PAYPAL_BUDGET_WEEKLY_PROMO_PLAN_ID?: string;
   PAYPAL_BUDGET_MONTHLY_PLAN_ID?: string;
   PAYPAL_BUDGET_ANNUAL_PLAN_ID?: string;
   PAYPAL_PRO_MONTHLY_PLAN_ID?: string;
@@ -88,6 +91,8 @@ export interface Bindings {
   PAYPAL_CLIENT_SECRET?: string;
   PAYPAL_WEBHOOK_ID?: string;
   DODO_PAYMENTS_ENVIRONMENT?: "test_mode" | "live_mode";
+  DODO_BUDGET_WEEKLY_PRODUCT_ID?: string;
+  DODO_BUDGET_WEEKLY_PROMO_PRODUCT_ID?: string;
   DODO_BUDGET_MONTHLY_PRODUCT_ID?: string;
   DODO_BUDGET_ANNUAL_PRODUCT_ID?: string;
   DODO_PRO_MONTHLY_PRODUCT_ID?: string;
