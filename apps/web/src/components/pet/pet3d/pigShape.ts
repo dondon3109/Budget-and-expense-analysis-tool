@@ -311,16 +311,18 @@ const ADULT: PigShape = {
   headY: 2.95,
   headScale: 0.72,
   // A pear: the head sits low on a torso that narrows (`bodyTaper`) under it and swells low and
-  // wide at the belly, which ends above the legs, so the body alone makes the outline.
+  // wide at the belly, which ends above the legs, so the body alone makes the outline. From the
+  // side the back slopes gently and the round tummy hangs low and forward, so the body is one
+  // convex pear rather than a top bulging both ways.
   bodyY: 1.72,
-  bodyRx: 1.3,
+  bodyRx: 1.15,
   bodyRy: 1.12,
-  bodyRz: 1.06,
+  bodyRz: 0.95,
   bodyTaper: 0.56,
-  tummyY: 1.08,
-  tummyZ: 0.52,
-  tummyRx: 1.48,
-  tummyRy: 0.6,
+  tummyY: 1.03,
+  tummyZ: 0.62,
+  tummyRx: 1.36,
+  tummyRy: 0.52,
   tummyRz: 0.67,
   shoulderX: 0.98,
   shoulderZ: 0.05,
@@ -371,7 +373,7 @@ const ADULT: PigShape = {
   // The back of the head runs into the back in one curve, with no step at the nape.
   neckBack: 0.5,
   armBow: 0.2,
-  tummyBlend: 0.45,
+  tummyBlend: 0.55,
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
@@ -380,7 +382,7 @@ const ADULT: PigShape = {
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
   // from the side the rump fills into the thigh with a soft fillet, not a notch.
-  legBlend: 0.24,
+  legBlend: 0.34,
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
   haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
