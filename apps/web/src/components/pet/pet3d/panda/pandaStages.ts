@@ -161,6 +161,8 @@ const BABY = {
   collarDip: 0,
   deltoid: 0,
   neckBlend: 0.07,
+  // How much narrower the neck's blend is behind, so the nape tucks in (0: the same all round).
+  napePinch: 0,
   // A grown panda's shoulders fill up toward its neck in a soft hump across its back and chest,
   // `yoke` thick (0 for none), so its outline runs from the head out over the shoulders in one
   // curve instead of dipping between them.
@@ -280,9 +282,9 @@ const ADULT: PandaShape = {
   elbowX: 1.0,
   elbowY: 1.38,
   elbowZ: 0.0,
-  wristX: 0.9,
-  wristY: 1.31,
-  wristZ: -0.02,
+  wristX: 0.78,
+  wristY: 1.34,
+  wristZ: 0.14,
   armR: 0.29,
   wristR: 0.62,
   // A slim arm that slopes off the shoulder, tapers to the wrist, and hangs down the side to a
@@ -318,8 +320,8 @@ const ADULT: PandaShape = {
   armRest: 0.25,
   restOut: 1,
   // A small shoulder ball melted widely into the body, so the arm's top blends into the chest.
-  shoulderBall: 0.65,
-  shoulderMelt: 0.4,
+  shoulderBall: 0.5,
+  shoulderMelt: 0.55,
   // Its shoulders keep much of each arm's ball, so a raised arm leaves a sloping shoulder behind
   // rather than a ledge, but not so much that it bulges out under the raised arm.
   socket: 0.75,
@@ -327,6 +329,7 @@ const ADULT: PandaShape = {
   // as a lump when the arm rises, since the neck's slope is so thick.
   deltoid: 0.1,
   neckBlend: 0.38,
+  napePinch: 0.2,
   yoke: 0,
   // The slope from the neck is one thick, low cone, so the shoulders round over in a dome from
   // under the jaw down into the arms, from the front and the back alike, with no corners.
@@ -345,7 +348,7 @@ const ADULT: PandaShape = {
   // edges stay round; the hips and flanks are black down into the legs. The black rises up the
   // nape in an arch.
   bellyOval: [1.5, 0.86, 0.8],
-  backOval: [1.4, 0.95, 0.6],
+  backOval: [1.36, 0.72, 0.45],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,

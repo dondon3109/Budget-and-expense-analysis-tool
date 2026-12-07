@@ -606,7 +606,9 @@ function buildModel(S: PandaShape): PandaModel {
 
   /** The whole panda: every part melted together, with the creases a clay toy has between them. */
   function pandaDistance(x: number, y: number, z: number) {
-    let d = smin(trunk(x, y, z), head(x, y, z), S.neckBlend);
+    // The neck melts less behind (`napePinch`), so the nape tucks in under the head as the chin does.
+    const neck = S.neckBlend - S.napePinch * smooth(0, -0.5, z);
+    let d = smin(trunk(x, y, z), head(x, y, z), neck);
     for (let side = 0; side < 2; side += 1) {
       if (!S.mitten && outside(x, y, z, arms[side]!.bound) < d + 0.12)
         d = arms[side]!.joined(d, x, y, z);
@@ -805,7 +807,7 @@ function buildModel(S: PandaShape): PandaModel {
           const back = Math.hypot(x / backX, (y - backY) / backTall);
           const white = Math.max(
             smooth(0.2, 0.45, facing) * smooth(1.03, 0.97, front),
-            smooth(-0.45, -0.7, facing) * smooth(1.06, 0.94, back),
+            smooth(-0.45, -0.7, facing) * smooth(1.12, 0.88, back),
           );
           band = Math.max(band, onBody * (1 - white));
         }
