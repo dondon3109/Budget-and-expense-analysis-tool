@@ -540,7 +540,7 @@ function waveArm(model: PigModel, i: number) {
   const lifted = new THREE.Vector3(
     side * Math.cos(lift),
     Math.sin(lift),
-    WAVE_POSE.forward,
+    straight ? (pose.ahead ?? WAVE_POSE.forward) : WAVE_POSE.forward,
   ).normalize();
   // A curled straight arm's forearm, in the arm's rest frame: its upper arm's line turned on up
   // toward the head by `curl`, about the axis that tips the raised arm toward the vertical.

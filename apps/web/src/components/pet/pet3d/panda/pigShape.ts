@@ -359,9 +359,10 @@ export interface PigModel {
    * A straight wave's pose: how high the whole arm rises above level, how far its forearm then
    * curls on up toward the head (radians), so a long arm waves in a soft curve, not a rod, and how
    * much longer its upper arm stretches while raised (a share of its length), and how far its wrist
-   * turns about the forearm (radians) so the palm faces the viewer.
+   * turns about the forearm (radians) so the palm faces the viewer, and how far forward it tips
+   * (`WAVE_POSE.forward` when left out).
    */
-  straightPose?: { lift: number; curl: number; reach: number; twist: number };
+  straightPose?: { lift: number; curl: number; reach: number; twist: number; ahead?: number };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */

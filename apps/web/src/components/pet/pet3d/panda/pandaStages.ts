@@ -76,6 +76,8 @@ const BABY = {
   waveReach: 0,
   // How far a waving arm's wrist turns about the forearm as it rises (radians).
   waveTwist: 0,
+  // How far a waving arm tips forward as it rises (negative: back), as a share of its rise.
+  waveAhead: 0.4,
   // Whether a tap waves the arms. Only arms that hang clear of the body below the shoulder can lift
   // away: an arm lying on the belly would drag the belly's skin up with it.
   waves: false,
@@ -351,13 +353,15 @@ const ADULT: PandaShape = {
   collarGap: 0.2,
   collarDip: 0.22,
   grown: true,
-  // Its left arm waves up and well out from the sloping shoulder, clear of the head, stretching
-  // so its paw rises to about its brow, palm to the viewer, while the other rests at its side.
-  // (The stretch is short because the hugging arm is long from its deep pivot to its elbow.)
-  waveLift: 1.05,
+  // Its left arm waves up and well out from the sloping shoulder, clear of the head and ear, so
+  // its paw rises beside its brow, palm to the viewer, while the other rests at its side. The
+  // hugging arm is long from its deep pivot, so it rises at a low slant and hardly stretches, and
+  // it tips a little back so from the side it rises behind the face, not across it.
+  waveLift: 0.75,
   waveCurl: 0.25,
-  waveReach: 0.6,
+  waveReach: 0.15,
   waveTwist: 0.8,
+  waveAhead: -0.1,
   oneHand: true,
   // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay
   // round; the back, hips, and flanks are black down into the legs. The black rises up the nape
