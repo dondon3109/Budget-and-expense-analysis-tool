@@ -6,6 +6,7 @@ All notable product changes are documented here.
 
 ### Added
 
+- New workspaces, guest workspaces, and existing personal workspaces get a default Clothing expense category.
 - Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
 - The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
 - Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now. After one Not now it asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
