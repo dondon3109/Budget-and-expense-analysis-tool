@@ -310,16 +310,16 @@ const ADULT: PigShape = {
   tummyRy: 0.66,
   tummyRz: 0.67,
   shoulderX: 0.98,
-  shoulderZ: 0.25,
+  shoulderZ: 0.34,
   yoke: [0.5, 0.5, 0.22, 0.3],
   shoulderY: 1.76,
   elbowX: 1.25,
   elbowY: 1.25,
   elbowZ: 0.47,
-  // Short, thick arms from the shoulders below the chin stand clear of the belly's sides, the small
-  // hooves resting on its sides above its lower edge.
-  wristX: 1.05,
-  wristY: 1.04,
+  // Short, thick arms from the shoulders below the chin bow round the belly's curve, the small
+  // hooves pointing down just inside its outline, above its lower edge.
+  wristX: 0.95,
+  wristY: 1.12,
   wristZ: 0.6,
   armR: 0.32,
   handR: 0.17,
@@ -351,12 +351,12 @@ const ADULT: PigShape = {
   yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
   armRest: 0.35,
-  restOut: 0.5,
+  restOut: 0.2,
   // The chin melts into the chest in a soft fold, not a crease under the jaw.
   chinBlend: 0.25,
   // The back of the head runs into the back in one curve, with no step at the nape.
   neckBack: 0.5,
-  armBow: 0.08,
+  armBow: 0.2,
   tummyBlend: 0.45,
   restFrom: 0.15,
   restOver: 0.4,
@@ -365,7 +365,7 @@ const ADULT: PigShape = {
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
-  legBlend: 0.18,
+  legBlend: 0.14,
   // The waving arm swings out clear of the head and stretches so its hoof rises just above the
   // ear, the wrist turned so the hoof faces the viewer.
   waveReach: 0.6,
