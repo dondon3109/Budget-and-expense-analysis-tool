@@ -7,9 +7,7 @@ All notable product changes are documented here.
 ### Added
 
 - New workspaces, guest workspaces, and existing personal workspaces get a default Clothing expense category.
-- Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
-- The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
-- Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now. After one Not now it asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
+- Android: after one Not now on the Google Play update prompt, Zoption asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
 - Android: create a Zoption account with your email and a password from the sign-in screen, with a confirmation email when one is needed.
 - On Android, tapping Not now during setup leaves a Resume setup card on Home until your currency and starting cash are saved.
 - Receipt scanning on Android has an editable Receipt total on itemized receipts, so a misread total no longer blocks saving.
@@ -119,12 +117,6 @@ All notable product changes are documented here.
 - Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
 - Two Zoption accounts can now pay with the same PayPal account or Dodo Payments customer. Before, a plan bought for a second account with a payer already used by another account never turned on.
 - A fully refunded or reversed plan payment, or a lost dispute, through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. A partial refund leaves your plan as it is, and an opened dispute no longer ends access while it is still undecided.
-- On Android, editing an income entry no longer fails with an "Unrecognized key: debtId" error.
-- Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
-- Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.
-- Mobile: leaving first-run setup after saving starting cash (for example with Android Back) no longer leaves "Finish setting up your workspace" stuck on Home, tapping Resume setup or returning to the app reconciles setup completed elsewhere instead of failing, Home shows your saved starting cash balance above the empty-state guide, and signing in from guest mode or pulling synced records refreshes your workspace cleanly.
-- Mobile and web: dismissing the Quick start guide now syncs to your account instead of staying only on one device, existing accounts older than 7 days or with established activity skip it automatically, and Android session refreshes write atomically so an interrupted refresh does not drop your sign-in.
-- Mobile: signing into an existing account on a freshly installed app now stays on the loading screen until the first sync finishes, instead of flashing new-user setup and tutorial steps while records are still downloading, and hides the Quick start guide on returning accounts.
 - New workspaces on web and mobile keep showing the empty-state guide and goal suggestions after entering starting cash, until you log a real transaction. The opening cash entry no longer ticks off "Log your first expense" or adds an empty month to the trend charts.
 - Mobile setup no longer skips the goal and money habit questions when they load after setup opens.
 - Web: if your workspace cannot load, you see a Try again screen instead of being sent back to first-run setup.
@@ -160,6 +152,23 @@ All notable product changes are documented here.
 - Mobile Bills: the cash flow forecast starts from your balance in the workspace currency, instead of adding balances in different currencies together.
 - Android: sharing a photo or screenshot to Zoption no longer freezes the screen while the file is copied.
 - Mobile: Zoption opens faster, and the first sync after launch no longer starts over while the phone's connection is still being checked.
+
+## 4.11.0 — 2026-11-30
+
+### Added
+
+- Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
+- The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
+- Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now.
+
+### Fixed
+
+- On Android, editing an income entry no longer fails with an "Unrecognized key: debtId" error.
+- Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
+- Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.
+- Mobile: leaving first-run setup after saving starting cash (for example with Android Back) no longer leaves "Finish setting up your workspace" stuck on Home, tapping Resume setup or returning to the app reconciles setup completed elsewhere instead of failing, Home shows your saved starting cash balance above the empty-state guide, and signing in from guest mode or pulling synced records refreshes your workspace cleanly.
+- Mobile and web: dismissing the Quick start guide now syncs to your account instead of staying only on one device, existing accounts older than 7 days or with established activity skip it automatically, and Android session refreshes write atomically so an interrupted refresh does not drop your sign-in.
+- Mobile: signing into an existing account on a freshly installed app now stays on the loading screen until the first sync finishes, instead of flashing new-user setup and tutorial steps while records are still downloading, and hides the Quick start guide on returning accounts.
 
 ## 3.10.0 — 2026-10-10
 
