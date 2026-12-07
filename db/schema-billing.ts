@@ -24,6 +24,7 @@ export const billingCustomers = sqliteTable(
     email: text("email"),
     ...timestamps,
   },
+  // No unique index on (provider, provider_customer_id): two tenants may share a payer.
   (table) => [primaryKey({ columns: [table.tenantId, table.provider] })],
 );
 
