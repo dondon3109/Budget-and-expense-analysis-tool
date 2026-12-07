@@ -317,14 +317,14 @@ const ADULT: PigShape = {
   // wide at the belly, which ends above the legs, so the body alone makes the outline. From the
   // side the back slopes gently and the round tummy hangs low and forward, so the body is one
   // convex pear rather than a top bulging both ways.
-  bodyY: 1.72,
-  bodyRx: 1.15,
+  bodyY: 1.6,
+  bodyRx: 1.08,
   bodyRy: 1.12,
   bodyRz: 0.95,
   bodyTaper: 0.56,
   tummyY: 1.03,
   tummyZ: 0.62,
-  tummyRx: 1.36,
+  tummyRx: 1.28,
   tummyRy: 0.52,
   tummyRz: 0.67,
   shoulderX: 0.98,
@@ -390,7 +390,7 @@ const ADULT: PigShape = {
   legBlend: 0.34,
   // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
   // no notch over the legs, while from the front the legs stay as wide as before.
-  haunch: [0.72, 0.18, 0.36, 0.48, 0.75],
+  haunch: [0.8, 0.15, 0.4, 0.5, 0.95],
   // The waving arm rises up and out to the side, as thick as at rest, its forearm bent gently on
   // up so the hoof stands well out beside the head at about ear height, the wrist turned so the
   // hoof faces the viewer. It tips a little back (`waveAhead`), since the arm hangs forward of
