@@ -22,28 +22,38 @@ overrides:
   "puppeteer-core>@puppeteer/browsers": 3.2.1
   "js-yaml@3": 3.15.2
   "js-yaml@4": 4.3.2
-  "sharp": 0.35.5
+  "sharp": ^0.35.6 # floor, not an exact pin, so patch releases install
+  "cross-spawn@7": 7.1.2
   "undici@6": 6.29.1
   "undici@7": 7.30.1
   "undici@8": 8.12.3
   "brace-expansion@1": 1.1.21
   "brace-expansion@2": 2.1.7
   "brace-expansion@5": 5.0.12
-  "qs": 6.16.0
   "ip-address": 10.7.4
-  "dompurify": 3.4.17
-  "node-forge": 1.4.3
+  "dompurify": ^3.5.0
   "handlebars": 4.7.10
-  "basic-ftp": 6.2.1
   "source-map-js": 1.2.2
   "proxy-addr": 2.0.8
   "body-parser@1": 1.20.9
   "compression": 1.8.2
   "shell-quote": 1.11.0
   "http-cache-semantics": 4.3.0
+  "ws@8": 8.23.0
   # Tailwind 3 (under nativewind) still asks for ^6, and the 6.x line has no fix for
   # GHSA-rj75-hqrm-r3gf. 7.x keeps the API Tailwind 3 uses; the mobile CSS output is identical.
   "postcss-selector-parser@6": 7.1.6
+  # Security floors: a caret range instead of an exact pin, so later patch releases install
+  # without editing this file and Dependabot can still raise them.
+  "qs": ^6.16.1 # GHSA-6pq8-jhm2-2vcw
+  "basic-ftp": ^6.2.4 # GHSA-5pm8-86m8-9m6r
+  "node-forge": ^1.4.4 # GHSA-w73w-hhm4-q25p
+  # @expo/config-plugins still asks for ^13; 13.0.7 fixes GHSA-3g3m-2fjr-6pw4 but every 13.x
+  # release is open to GHSA-qxr8-q827-836c. 14.x keeps the globSync API it calls.
+  "glob@13": ^14.0.6
+  # @expo/fingerprint still asks for ^10, and the 10.x line has no fix for GHSA-g3hv-75wg-m249
+  # or GHSA-c859-jr93-m5j4. 11.x keeps the Minimatch class fingerprint uses.
+  "minimatch@10": ^11.0.9
 
 auditConfig:
   ignoreGhsas:

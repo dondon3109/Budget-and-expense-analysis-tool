@@ -24,6 +24,7 @@ export const billingCustomers = sqliteTable(
     email: text("email"),
     ...timestamps,
   },
+  // No unique index on (provider, provider_customer_id): two tenants may share a payer.
   (table) => [primaryKey({ columns: [table.tenantId, table.provider] })],
 );
 
@@ -100,6 +101,10 @@ export const billingSubscriptions = sqliteTable(
     entitledUntil: text("entitled_until"),
     pendingPlan: text("pending_plan", { enum: ["budget", "pro", "family_budget", "family_pro"] }),
     pendingInterval: text("pending_interval", { enum: ["month", "year"] }),
+    // When a refund, reversal, or dispute ended it; a revoked row never entitles again (0095).
+    revokedAt: text("revoked_at"),
+    // When the daily pass saw a revoked row's provider subscription ended (0096).
+    providerCancelConfirmedAt: text("provider_cancel_confirmed_at"),
     ...timestamps,
   },
   (table) => [
@@ -112,6 +117,9 @@ export const billingSubscriptions = sqliteTable(
     index("billing_subscriptions_google_play_recheck_idx")
       .on(table.lastProviderOccurredAt)
       .where(sql`${table.provider} = 'google_play'`),
+    index("billing_subscriptions_revoked_cancel_idx")
+      .on(table.revokedAt)
+      .where(sql`${table.revokedAt} IS NOT NULL AND ${table.providerCancelConfirmedAt} IS NULL`),
   ],
 );
 

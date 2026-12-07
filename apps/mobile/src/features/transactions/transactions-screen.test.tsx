@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import { TransactionsScreen } from "./TransactionsScreen";
@@ -116,8 +116,32 @@ describe("TransactionsScreen month totals", () => {
       selected: true,
     });
 
-    await fireEvent.press(screen.getByRole("tab", { name: "Daily" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "All" }));
     expect(screen.getByText("salary")).toBeTruthy();
+  });
+
+  it("orders the tabs All, Monthly, Calendar, Summary", async () => {
+    await render(<TransactionsScreen />);
+
+    const labels = screen
+      .getAllByRole("tab")
+      .map((tab) => within(tab).getByText(/^(All|Monthly|Calendar|Summary)$/).props.children);
+    expect(labels).toEqual(["All", "Monthly", "Calendar", "Summary"]);
+  });
+
+  it("reads every month in the All view and one month elsewhere", async () => {
+    await render(<TransactionsScreen />);
+
+    expect(jest.mocked(useLocalTransactions)).toHaveBeenLastCalledWith("", "all", undefined);
+    expect(screen.queryByRole("button", { name: "Previous month" })).toBeNull();
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Monthly" }));
+    expect(jest.mocked(useLocalTransactions)).toHaveBeenLastCalledWith(
+      "",
+      "all",
+      expect.stringMatching(/^\d{4}-\d{2}-01$/),
+    );
+    expect(screen.getByRole("button", { name: "Previous month" })).toBeTruthy();
   });
 });
 

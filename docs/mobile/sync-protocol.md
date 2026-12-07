@@ -172,6 +172,12 @@ client.
 5. Applies safe operations in a D1 transaction and assigns revisions/change sequences/server timestamps.
 6. Returns one result per operation: acknowledged, conflict, retryable rejection, or permanent rejection.
 
+Transaction, transfer, and remittance arrival amounts above `TRANSACTION_MAX_MINOR`
+(`packages/shared/src/limits.ts`) are refused as that one operation (`invalid_operation`, "The amount
+is too large."), not as a `400` for the batch. The push contract therefore keeps those amounts
+uncapped (`mobileSyncTransactionPayloadSchemas`) while the REST schemas cap them, and the pull
+snapshots stay uncapped so rows stored before the cap still sync.
+
 The first implementation should use atomic batches for one dependency graph. It must not acknowledge a dependent child if its parent failed. A transfer is one command whose two legs and change-log entries commit in one D1 transaction.
 
 The implemented server slice accepts dependency-free account, category, and non-transfer transaction

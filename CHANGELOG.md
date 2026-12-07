@@ -6,9 +6,12 @@ All notable product changes are documented here.
 
 ### Added
 
+- New workspaces, guest workspaces, and existing personal workspaces get a default Clothing expense category.
+- Android: after one Not now on the Google Play update prompt, Zoption asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
 - Android: create a Zoption account with your email and a password from the sign-in screen, with a confirmation email when one is needed.
 - On Android, tapping Not now during setup leaves a Resume setup card on Home until your currency and starting cash are saved.
 - Receipt scanning on Android has an editable Receipt total on itemized receipts, so a misread total no longer blocks saving.
+- Zoption Budget now has a weekly plan at ₱35 a week. Subscribe by December 3, 2027 to get the ₱27 launch price, which you keep for as long as your weekly plan renews.
 
 - Personalized onboarding, on web and mobile: setup now asks how often you get paid (including twice a month), how you like to budget (category limits, 50/30/20, or every peso a job), and up to three kinds of spending to watch. Zoption uses your answers for a "Suggested for you" card on the dashboard and Home (for example, budget for each payday, build a buffer for lean months, or add your bills), a matching first question for the AI Assistant, and to tailor the assistant's advice. Every question is optional, and you can change your answers in Account Settings on the web or More on the phone.
 - zoption.site/delete-account explains how to delete your Zoption account from the Android app, the web app, or by email, and what is deleted or kept. It is linked from the site footer.
@@ -59,6 +62,8 @@ All notable product changes are documented here.
 
 ### Changed
 
+- One transaction or transfer can be at most 100,000,000,000.00 in any currency, on web, mobile, imports, and voice entry. Entries saved before this limit still show as before.
+- Android/iOS: the Transactions tab opens on a new All view that lists every transaction across all months, grouped by day. The tabs are now All, Monthly, Calendar, and Summary.
 - First-run setup runs in the same order on web and mobile: base currency, starting cash, your goal, your money habits, then Make it yours (theme and streak pet). Zoption suggests a currency from your browser or phone settings, and leaving the starting cash blank counts as zero. Mobile setup drops from up to 8 steps to 5 or 6.
 - Workspaces in a currency other than PHP no longer start with GCash and Maya accounts, and setup wording that only fits the Philippines is shown only in PHP workspaces.
 - Mobile asks for notification permission, and shows the "Help us improve Zoption" prompt, only after setup closes instead of during sign-in or setup.
@@ -108,6 +113,9 @@ All notable product changes are documented here.
 
 ### Fixed
 
+- Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
+- Two Zoption accounts can now pay with the same PayPal account or Dodo Payments customer. Before, a plan bought for a second account with a payer already used by another account never turned on.
+- A fully refunded or reversed plan payment, or a lost dispute, through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. A partial refund leaves your plan as it is, and an opened dispute no longer ends access while it is still undecided.
 - New workspaces on web and mobile keep showing the empty-state guide and goal suggestions after entering starting cash, until you log a real transaction. The opening cash entry no longer ticks off "Log your first expense" or adds an empty month to the trend charts.
 - Mobile setup no longer skips the goal and money habit questions when they load after setup opens.
 - Web: if your workspace cannot load, you see a Try again screen instead of being sent back to first-run setup.

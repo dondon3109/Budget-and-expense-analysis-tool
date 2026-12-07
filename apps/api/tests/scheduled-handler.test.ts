@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bindings } from "../src/types";
 
 const reconcileDueBillingCheckouts = vi.hoisted(() => vi.fn());
+const retryRevokedSubscriptionCancels = vi.hoisted(() => vi.fn());
 const cleanupExpired = vi.hoisted(() => vi.fn());
 const reconcileAccountDeletions = vi.hoisted(() => vi.fn());
 const creditDueInterest = vi.hoisted(() => vi.fn());
@@ -15,7 +16,10 @@ const sendDueTrialEmails = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/app", () => ({ createApp: () => ({ fetch: vi.fn() }) }));
 vi.mock("../src/readiness", () => ({ validateRequiredApiBindings }));
-vi.mock("../src/billing/scheduled-reconciliation", () => ({ reconcileDueBillingCheckouts }));
+vi.mock("../src/billing/scheduled-reconciliation", () => ({
+  reconcileDueBillingCheckouts,
+  retryRevokedSubscriptionCancels,
+}));
 vi.mock("../src/billing/trial-emails", () => ({
   trialEmailService: { sendDue: sendDueTrialEmails },
 }));
@@ -69,6 +73,12 @@ beforeEach(() => {
     pending: 0,
     failed: 0,
   });
+  retryRevokedSubscriptionCancels.mockResolvedValue({
+    checked: 0,
+    cancelled: 0,
+    alreadyEnded: 0,
+    failed: 0,
+  });
   cleanupExpired.mockResolvedValue(0);
   reconcileAccountDeletions.mockResolvedValue(0);
   creditDueInterest.mockResolvedValue({ checked: 0, credited: 0, skipped: 0 });
@@ -87,6 +97,7 @@ describe("scheduled worker handler", () => {
     expect(retryPendingBugReportNotifications).toHaveBeenCalledWith(environment, 25);
     expect(sendDueTrialEmails).toHaveBeenCalledWith(environment, 50);
     expect(cleanupExpired).not.toHaveBeenCalled();
+    expect(retryRevokedSubscriptionCancels).not.toHaveBeenCalled();
     expect(reconcileAccountDeletions).not.toHaveBeenCalled();
     expect(creditDueInterest).not.toHaveBeenCalled();
   });
@@ -106,10 +117,35 @@ describe("scheduled worker handler", () => {
     await worker.scheduled(controller("17 3 * * *"), environment);
 
     expect(cleanupExpired).toHaveBeenCalledTimes(2);
+    expect(retryRevokedSubscriptionCancels).toHaveBeenCalledWith(
+      billingRepository,
+      environment,
+      25,
+    );
     expect(reconcileAccountDeletions).toHaveBeenCalledWith(environment, 25);
     expect(cleanupExpiredBugReports).toHaveBeenCalledWith(environment, 100);
     expect(reconcileDueBillingCheckouts).not.toHaveBeenCalled();
     expect(creditDueInterest).not.toHaveBeenCalled();
+  });
+
+  it("logs a failing job and still runs the jobs after it", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    reconcileDueBillingCheckouts.mockRejectedValueOnce(new RangeError("integer overflow"));
+    cleanupExpired.mockRejectedValueOnce(new RangeError("integer overflow"));
+
+    await worker.scheduled(controller("*/5 * * * *"), environment);
+    await worker.scheduled(controller("17 3 * * *"), environment);
+
+    expect(retryPendingBugReportNotifications).toHaveBeenCalledWith(environment, 25);
+    expect(sendDueTrialEmails).toHaveBeenCalledWith(environment, 50);
+    expect(reconcileAccountDeletions).toHaveBeenCalledWith(environment, 25);
+    expect(cleanupExpiredBugReports).toHaveBeenCalledWith(environment, 100);
+    const failures = errors.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(failures).toEqual([
+      { message: "Scheduled job failed", job: "billing-checkouts", errorCode: "RangeError" },
+      { message: "Scheduled job failed", job: "assistant-cleanup", errorCode: "RangeError" },
+    ]);
+    errors.mockRestore();
   });
 
   it("credits interest on the daily interest cron", async () => {

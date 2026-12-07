@@ -54,12 +54,13 @@ import { ViewSwitchReveal } from "./ViewSwitchReveal";
 import { withTapSound } from "@/features/sounds/sound-effects";
 import { openAddTransaction } from "./AddTransactionPicker";
 
-type ViewMode = "daily" | "calendar" | "monthly" | "summary";
+// "all" spans every month, so it hides the month switcher; the other views read one month.
+type ViewMode = "all" | "monthly" | "calendar" | "summary";
 
 const viewTabs: Array<{ key: ViewMode; label: string }> = [
-  { key: "daily", label: "Daily" },
-  { key: "calendar", label: "Calendar" },
+  { key: "all", label: "All" },
   { key: "monthly", label: "Monthly" },
+  { key: "calendar", label: "Calendar" },
   { key: "summary", label: "Summary" },
 ];
 
@@ -108,7 +109,7 @@ export function TransactionsScreen() {
   const [search, setSearch] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
   const [kind, setKind] = useState<TransactionKindFilter>("all");
-  const [view, setView] = useState<ViewMode>("daily");
+  const [view, setView] = useState<ViewMode>("all");
   const [viewDirection, setViewDirection] = useState<-1 | 0 | 1>(0);
   const [selectedDate, setSelectedDate] = useState(() => todayIso());
   const [smsQuickPasteVisible, setSmsQuickPasteVisible] = useState(false);
@@ -126,7 +127,8 @@ export function TransactionsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search);
-  const local = useLocalTransactions(deferredSearch, kind, month);
+  const showAll = view === "all";
+  const local = useLocalTransactions(deferredSearch, kind, showAll ? undefined : month);
   const workspace = useLocalWorkspace().workspace;
   const sync = useSyncState();
   const theme = useZoptionTheme();
@@ -158,12 +160,12 @@ export function TransactionsScreen() {
   const items = local.items ?? EMPTY_ITEMS;
   const totals = useMemo(() => summarizeTransactions(items), [items]);
   const dateGroups = useMemo(
-    () => (view === "daily" || view === "calendar" ? groupTransactionsByDate(items) : []),
+    () => (view === "all" || view === "calendar" ? groupTransactionsByDate(items) : []),
     [items, view],
   );
   const dailySections = useMemo(
-    () => (view === "daily" ? dateGroups.map((group) => ({ ...group, data: group.items })) : []),
-    [dateGroups, view],
+    () => (showAll ? dateGroups.map((group) => ({ ...group, data: group.items })) : []),
+    [dateGroups, showAll],
   );
   const calendarCells = useMemo(
     () => (view === "calendar" ? calendarCellsFromTransactions(dateGroups) : EMPTY_CALENDAR_CELLS),
@@ -285,7 +287,7 @@ export function TransactionsScreen() {
     <TransactionsEmptyView
       filtering={filtering}
       kind={kind}
-      month={month}
+      month={showAll ? null : month}
       onGoToCurrentMonth={() => setMonth(monthStartForDate(new Date()))}
       onResetFilters={() => {
         setSearch("");
@@ -443,21 +445,26 @@ export function TransactionsScreen() {
         </View>
       ) : null}
 
-      <View style={styles.monthNav}>
-        <HeaderIcon
-          icon="chevron-left"
-          label="Previous month"
-          onPress={() => setMonth((value) => shiftMonthStart(value, -1))}
-        />
-        <Text accessibilityRole="header" style={[styles.monthTitle, { color: theme.colors.text }]}>
-          {monthLabel(month)}
-        </Text>
-        <HeaderIcon
-          icon="chevron-right"
-          label="Next month"
-          onPress={() => setMonth((value) => shiftMonthStart(value, 1))}
-        />
-      </View>
+      {showAll ? null : (
+        <View style={styles.monthNav}>
+          <HeaderIcon
+            icon="chevron-left"
+            label="Previous month"
+            onPress={() => setMonth((value) => shiftMonthStart(value, -1))}
+          />
+          <Text
+            accessibilityRole="header"
+            style={[styles.monthTitle, { color: theme.colors.text }]}
+          >
+            {monthLabel(month)}
+          </Text>
+          <HeaderIcon
+            icon="chevron-right"
+            label="Next month"
+            onPress={() => setMonth((value) => shiftMonthStart(value, 1))}
+          />
+        </View>
+      )}
 
       <View
         accessibilityLabel="Transaction views"
@@ -537,7 +544,7 @@ export function TransactionsScreen() {
             <Skeleton height={72} />
             <Skeleton height={72} />
           </View>
-        ) : view === "daily" ? (
+        ) : showAll ? (
           <SectionList
             alwaysBounceVertical
             contentContainerStyle={[
@@ -660,8 +667,9 @@ export function TransactionsScreen() {
       >
         <View style={styles.netInfoBody}>
           <Text style={[typography.body, { color: theme.colors.text }]}>
-            Net is income minus expenses for {monthLabel(month)}. It shows how much this month
-            changed your money, not how much you have.
+            {showAll
+              ? "Net is income minus expenses across every transaction recorded. It shows how much they changed your money, not how much you have."
+              : `Net is income minus expenses for ${monthLabel(month)}. It shows how much this month changed your money, not how much you have.`}
           </Text>
           <Text style={[typography.body, { color: theme.colors.textMuted }]}>
             Total Balance on Home is a different figure. It adds up every transaction ever recorded

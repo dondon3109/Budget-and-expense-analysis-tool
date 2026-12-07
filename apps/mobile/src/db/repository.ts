@@ -387,8 +387,9 @@ export class LocalWorkspaceRepository {
   }
 
   async queryTransactions(query: TransactionQuery = {}): Promise<LocalTransactionItem[]> {
-    // A month filter already bounds the query to one calendar month; without a month, cap the read.
-    const limit = query.limit ?? (query.month ? null : 100);
+    // A month filter already bounds the query to one calendar month; without a month, cap the read
+    // unless the caller explicitly asks for every row with `limit: null`.
+    const limit = query.limit !== undefined ? query.limit : query.month ? null : 100;
     if (limit !== null && (!Number.isSafeInteger(limit) || limit < 1 || limit > 200)) {
       throw new Error("Choose a transaction page size from 1 to 200.");
     }
