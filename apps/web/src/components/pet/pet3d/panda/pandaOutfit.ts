@@ -21,6 +21,9 @@ const LEAF = "#6DB54A";
 
 type Vec3 = readonly [number, number, number];
 
+/** How far the sash sinks into the body over the shoulder. */
+const SHOULDER_SINK = 0.035;
+
 /** A matte material for the straw and the sash, with a soft cloth sheen. */
 function cloth(color: string, sheen: string, roughness = 0.78) {
   return new THREE.MeshPhysicalMaterial({
@@ -177,7 +180,11 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
       const start = center.clone().addScaledVector(across, off);
       const at = exit(model.torso, [start.x, start.y, start.z], [dir.x, dir.y, dir.z]);
       const normal = gradient(model.torso, at);
-      at.addScaledVector(normal, up + lift * 0.4);
+      // Over the shoulder (the loop's top, half a turn from the hip) the band sinks into the
+      // body, so from behind it passes over the shoulder's outline instead of standing proud of
+      // it with its edge showing as an end.
+      const top = Math.max(0, Math.cos(angle - Math.PI)) ** 12;
+      at.addScaledVector(normal, up + lift * 0.4 - SHOULDER_SINK * top);
       positions.push(at.x, at.y, at.z);
     }
     // The medallion sits where the band crosses the upper chest, on the viewer's left.
