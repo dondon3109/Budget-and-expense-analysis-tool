@@ -43,6 +43,7 @@ export const DEFAULT_CATEGORY_EMOJIS: Readonly<Record<string, string>> = {
   bills: "💡",
   leisure: "🎁",
   shopping: "🎁",
+  clothing: "👕",
   gifts: "🎁",
   healthcare: "💊",
   health: "💊",

@@ -330,8 +330,8 @@ function installPageStructuredData(): StructuredDataGraph {
 // <lastmod> and WebPage dateModified, so a stale value misrepresents freshness to
 // crawlers. Update the constant whenever the corresponding page copy changes, and
 // keep it in sync with sitemap.lastModified — seo-metadata.test.ts enforces both.
-const LANDING_LAST_MODIFIED = "2026-12-03";
-const PRICING_LAST_MODIFIED = "2026-12-03";
+const LANDING_LAST_MODIFIED = "2026-12-07";
+const PRICING_LAST_MODIFIED = "2026-12-07";
 const GUIDES_LAST_MODIFIED = "2026-11-25";
 
 function guidesIndexPageStructuredData(): StructuredDataGraph {
@@ -365,7 +365,7 @@ function guidePageStructuredData(guide: FinanceGuide): StructuredDataGraph {
 }
 const FAQ_LAST_MODIFIED = "2026-12-03";
 const CHANGELOG_LAST_MODIFIED = "2026-11-30";
-const TERMS_LAST_MODIFIED = "2026-12-03";
+const TERMS_LAST_MODIFIED = "2026-12-07";
 const PRIVACY_LAST_MODIFIED = "2026-12-03";
 const COOKIE_POLICY_LAST_MODIFIED = "2026-10-22";
 const DELETE_ACCOUNT_LAST_MODIFIED = "2026-11-20";
