@@ -184,8 +184,6 @@ const BABY = {
   // A grown panda's white belly seen from the front: an oval's middle height, half width, and
   // half height, black outside it below the shawl (all 0: the shawl alone bounds the white).
   bellyOval: [0, 0, 0] as readonly [number, number, number],
-  // The white on a grown panda's back, as an oval the same way.
-  backOval: [0, 0, 0] as readonly [number, number, number],
   // Whether it shows two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
 };
@@ -349,11 +347,10 @@ const ADULT: PandaShape = {
   waveReach: 2.5,
   waveTwist: 0.8,
   oneHand: true,
-  // White ovals on the belly and the back, clear of the arms and wholly below the shawl so their
-  // edges stay round; the hips and flanks are black down into the legs. The black rises up the
-  // nape in an arch.
+  // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay
+  // round; the back, hips, and flanks are black down into the legs. The black rises up the nape
+  // in an arch.
   bellyOval: [1.5, 0.86, 0.8],
-  backOval: [1.36, 0.61, 0.38],
   nape: [0.45, 0.3],
   // Big round ears facing forward, so they read as discs from the front.
   earR: 0.4,
