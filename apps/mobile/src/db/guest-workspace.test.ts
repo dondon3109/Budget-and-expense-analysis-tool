@@ -23,7 +23,7 @@ describe("guest workspace", () => {
 
     expect(database.withTransactionAsync).toHaveBeenCalledTimes(1);
     expect(statements.filter((sql) => sql.includes("INTO accounts"))).toHaveLength(4);
-    expect(statements.filter((sql) => sql.includes("INTO categories"))).toHaveLength(7);
+    expect(statements.filter((sql) => sql.includes("INTO categories"))).toHaveLength(8);
     expect(statements.some((sql) => sql.includes("sync_outbox"))).toBe(false);
   });
 });
