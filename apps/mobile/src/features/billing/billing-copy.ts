@@ -5,11 +5,12 @@ import {
   TIER_NAMES,
   billingIntervals,
   isBudgetWeeklyPromoActive,
-  planPriceMinor,
+  subscriberPlanPriceMinor,
   type BillingInterval,
   type BillingPlanKey,
   type BillingSummary,
   type BillingUsage,
+  type SubscribedPlan,
 } from "@zoption/shared";
 
 // Plan names and prices shown next to checkout choices. The Worker remains the source of truth
@@ -32,11 +33,17 @@ function pesos(amountMinor: number): string {
 }
 
 /**
- * What a new checkout pays, as "₱149 / month" or "₱1,490 / year": the weekly Budget promo price
- * while it runs. Plan prices are whole pesos, so the division is exact.
+ * A plan's price as "₱149 / month" or "₱1,490 / year". A new checkout gets the weekly Budget promo
+ * price while it runs; the plan someone already pays for (`current`) shows the price it renews at,
+ * which stays ₱27 for a promo subscriber. Plan prices are whole pesos, so the division is exact.
  */
-export function planPriceLabel(plan: BillingPlanKey, interval: BillingInterval, at?: Date): string {
-  return pesos(planPriceMinor(plan, interval, at)) + " / " + interval;
+export function planPriceLabel(
+  plan: BillingPlanKey,
+  interval: BillingInterval,
+  current: SubscribedPlan | null = null,
+  at?: Date,
+): string {
+  return pesos(subscriberPlanPriceMinor(plan, interval, current, at)) + " / " + interval;
 }
 
 /** The intervals any of these plans is sold at, shortest first. */
