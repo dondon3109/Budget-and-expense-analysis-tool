@@ -428,6 +428,8 @@ function waveArm(model: PigModel, i: number) {
     reach: 0,
     twist: 0,
     flex: 0,
+    grow: 0,
+    slim: 0,
   };
   const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
   const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
@@ -688,9 +690,15 @@ export function mountPigScene(
       );
       // Raised, the upper arm stretches by the pose's `reach`, so a short arm's hoof clears the
       // head, and the wrist turns about the forearm by its `twist`, so the hoof faces the viewer.
-      const { reach = 0, twist = 0 } = model.wavePose ?? {};
+      const { reach = 0, twist = 0, grow = 0, slim = 0 } = model.wavePose ?? {};
       const raised = Math.min(up, 1);
-      pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(1 + reach * raised);
+      // A raised arm slims by `slim`, so the thick root it swings out of the body shows no ball,
+      // and its forearm swells by `grow` past that, so the two read as one even limb and the hoof
+      // reads. The elbow is set back out by the slimming, so the arm keeps its length.
+      const thin = 1 - slim * raised;
+      arm.scale.setScalar(thin);
+      pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar((1 + reach * raised) / thin);
+      pet.forearms[i]!.scale.setScalar((1 + grow * raised) / thin);
       pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, raised);
       pet.forearms[i]!.quaternion.multiply(
         turn.setFromAxisAngle(waveArm.forearm, -side * twist * raised),

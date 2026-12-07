@@ -136,6 +136,10 @@ const BABY = {
   waveTwist: 0,
   // How far a raised arm's forearm tips toward the viewer, as a share of its length.
   waveFlex: 0,
+  // How much a raised arm's forearm swells, and how much its whole arm slims, as shares of its
+  // size: slimmed, the thick root it swings out of the body is no wider than the forearm.
+  waveGrow: 0,
+  waveSlim: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -348,7 +352,7 @@ const ADULT: PigShape = {
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
-  waveLean: 0.75,
+  waveLean: 0.8,
   waveCurl: 0.5,
   yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
@@ -363,7 +367,7 @@ const ADULT: PigShape = {
   restFrom: 0.15,
   restOver: 0.4,
   ballR: 1.0,
-  waveAhead: -1.2,
+  waveAhead: -2.5,
   // A rounder skull, so the crown arches instead of reading as a flat-topped block.
   headP: 2.0,
   // The belly's underside rounds into the thighs in one curve, not a shelf over the legs.
@@ -372,7 +376,9 @@ const ADULT: PigShape = {
   // tipped back behind the face (`waveAhead`), the wrist turned so the hoof faces the viewer.
   waveReach: 0.15,
   waveTwist: 1.6,
-  waveFlex: 0.3,
+  waveFlex: 0.5,
+  waveGrow: 0.3,
+  waveSlim: 0.3,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */
@@ -489,7 +495,8 @@ export interface PigModel {
    * curls back in toward upright (radians), so it waves in a soft curve rather than a rod, how
    * far it tips forward, how much longer its upper arm stretches while raised (a share of its
    * length), how far its wrist turns about the forearm (radians), and how far its forearm then
-   * tips toward the viewer (a share of its length), so the hoof's sole faces the camera.
+   * tips toward the viewer (a share of its length), so the hoof's sole faces the camera, and how
+   * much its forearm swells and its whole arm slims while raised (shares of their size).
    */
   wavePose?: {
     lean: number;
@@ -498,6 +505,8 @@ export interface PigModel {
     reach: number;
     twist: number;
     flex: number;
+    grow: number;
+    slim: number;
   };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
   hands: readonly { wrist: Vec3; front: Vec3 }[];
@@ -938,6 +947,8 @@ function buildModel(S: PigShape): PigModel {
       reach: S.waveReach,
       twist: S.waveTwist,
       flex: S.waveFlex,
+      grow: S.waveGrow,
+      slim: S.waveSlim,
     },
     hands: arms.map(({ wrist, front }) => ({ wrist, front })),
     outfit: S.outfit,
