@@ -805,16 +805,16 @@ function buildModel(S: PandaShape): PandaModel {
         band = onBody * smooth(-0.07, 0.07, y - edge);
         // Below the shawl it is black all round (the back, the hips, the flanks, and the legs one
         // solid mass) except a white oval on the belly (`bellyOval`: its middle height, half
-        // width, and half height). Its edge fades over a narrow band, softer than a print but not
-        // a smudge, except at its sides, where it fades over its outer quarter, so from
-        // three-quarters the white wraps gently into the black flank rather than ending in a line.
+        // width, and half height). Its edge fades over a band a tenth of its size, soft like fur
+        // but not a smudge, and at its sides over its outer quarter, so from three-quarters the
+        // white wraps gently into the black flank and its lower edge shows no cut line.
         const [ovalY, ovalX, ovalTall] = S.bellyOval;
         if (ovalX) {
           const front = Math.hypot(x / ovalX, (y - ovalY) / ovalTall);
           const white =
             smooth(0.2, 0.45, facing) *
             smooth(1, 0.72, Math.abs(x) / ovalX) *
-            smooth(1.03, 0.97, front);
+            smooth(1.06, 0.9, front);
           band = Math.max(band, onBody * (1 - white));
         }
       }
