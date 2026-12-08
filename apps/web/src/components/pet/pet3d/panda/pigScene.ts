@@ -742,6 +742,15 @@ export function mountPigScene(
       pet.head.rotation.z += -toward * bodyLean * 1.4 * eased;
       pet.root.position.y -= bodyLean * 0.12 * eased * Math.abs(wag);
     }
+    // The Legend's hat brim shows its underside past a thin edge once the head tips more than about
+    // 4 degrees, so its head (with the body's lean) never tips further either way.
+    if (outfit) {
+      const { clamp } = THREE.MathUtils;
+      const tip = 0.07;
+      pet.head.rotation.x = clamp(pet.head.rotation.x, -tip, tip);
+      const roll = clamp(pet.root.rotation.z + pet.head.rotation.z, -tip, tip);
+      pet.head.rotation.z = roll - pet.root.rotation.z;
+    }
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
