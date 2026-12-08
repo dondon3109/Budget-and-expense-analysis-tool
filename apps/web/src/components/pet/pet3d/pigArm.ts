@@ -76,11 +76,11 @@ export function pigArm(S: PigShape, torso: Field, side: number) {
   const guide = mirror(side, [S.wristX, S.wristY, S.wristZ]);
   const steps = S.pawR ? 16 : 12;
   // Thick at the shoulder, tapering evenly to the hand, like a drumstick. A mitten arm tapers to
-  // the wrist the same way and swells again into the round paw, with no corner anywhere.
+  // the wrist (spread by `armTaper`) and swells again into the round paw, with no corner anywhere.
   const radius = (t: number) => {
     if (!S.pawR) return armR + (handR - armR) * t;
     const neck = 1 - S.pawLen;
-    const taper = Math.min(t / neck, 1);
+    const taper = Math.min(t / neck, 1) ** S.armTaper;
     const swell = smoothstep01(Math.max((t - neck) / S.pawLen, 0));
     return armR + (handR - armR) * taper + (S.pawR - handR) * Math.sin((swell * Math.PI) / 2);
   };

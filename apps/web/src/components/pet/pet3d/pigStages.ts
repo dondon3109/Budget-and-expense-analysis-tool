@@ -130,6 +130,9 @@ const BABY = {
   // the wrist and swells again to `pawR` over its last `pawLen` (0: no mitten, the Baby's taper).
   pawR: 0,
   pawLen: 0.3,
+  // How the mitten arm's narrowing is spread along it: 1 evenly, 2 mostly past the elbow, so the
+  // upper arm stays full and the forearm narrows toward the wrist.
+  armTaper: 1,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
   // A mitten paw's trotter: two blunt toes side by side down its end, each `toeR` of the paw's
@@ -319,13 +322,15 @@ const ADULT: PigShape = {
   elbowZ: 0.35,
   // Plump arms start at the shoulders and rest against the sides of the belly (`hug`): from the
   // side each hangs at about the middle of the body's depth or a little forward, its hoof down
-  // on the side of the belly. Each is a round tube narrowing a little toward a short dark hoof
+  // on the side of the belly. Each is a round tube, full to the elbow, its forearm narrowing to
+  // about four fifths of that at the wrist so a raised arm reads as a limb, then a short dark hoof
   // cap (`hoofStart`).
   wristX: 0.88,
   wristY: 1.2,
   wristZ: 0.35,
   armR: 0.3,
-  handR: 0.26,
+  handR: 0.19,
+  armTaper: 2,
   pawR: 0.2,
   hoofStart: 0.12,
   hipX: 0.55,
@@ -386,16 +391,17 @@ const ADULT: PigShape = {
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
   // A lively wave: the shoulder barely rises and the upper arm stands about 50 degrees out from
-  // upright, tipped about 5 degrees back, and reaches about a quarter longer, so the hoof waves
-  // at eye height with the armpit under the chin. The forearm leans back too, so from the side
-  // the hoof stays half a head behind the eye, below the ear, never over the face. The forearm
+  // upright, tipped about 11 degrees back, and reaches about a quarter longer, so the hoof waves
+  // just under eye height with the armpit under the chin. The forearm leans well back too, so
+  // from the side the arm crosses only the back of the skull and the hoof sits behind the ear
+  // with a clear gap, never touching it or the face. The forearm
   // does the waving: it tips a little in over the head's side and opens about 35 degrees
   // outward. The hoof rolls its split outward, so from the side only the toes' rim shows, not
   // the dark sole. The upper arm sways only a little, and the body leans about 3 degrees toward it.
   waveLive: {
     rise: 36,
-    ahead: -0.09,
-    foreAhead: -0.55,
+    ahead: -0.2,
+    foreAhead: -1.2,
     bendIn: 62,
     bendOut: 22,
     reach: 0.55,

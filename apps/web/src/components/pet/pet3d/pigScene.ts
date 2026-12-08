@@ -88,6 +88,36 @@ function pigColors(regions: Float32Array, o: Palette) {
 }
 
 /**
+ * A raised arm shades the skin just behind it, the head or the body it passes in front of, the
+ * way it blocks the light around it there (each bone of the arm an occluding capsule, `ARM_SHADE`
+ * its strength), so from the side it reads as a limb held off the head rather than pressed flat
+ * on it. The arm's own surface faces away from its axis, so it never shades itself.
+ */
+const ARM_SHADE = { strength: 0.7, upperR: 0.4, foreR: 0.36 };
+const ARM_SHADE_GLSL = `uniform vec3 armA;
+uniform vec3 armB;
+uniform vec3 armC;
+uniform float armShade;
+float armCapsule( vec3 p, vec3 n, vec3 a, vec3 b, float r ) {
+	vec3 ab = b - a;
+	vec3 v = a + ab * clamp( dot( p - a, ab ) / dot( ab, ab ), 0.0, 1.0 ) - p;
+	float d = max( length( v ), r );
+	return saturate( dot( n, v / d ) ) * r * r / ( d * d );
+}
+float armOcclusion( vec3 p, vec3 n ) {
+	if ( armShade <= 0.0 ) return 1.0;
+	float o = armCapsule( p, n, armA, armB, ${ARM_SHADE.upperR.toFixed(3)} ) + armCapsule( p, n, armB, armC, ${ARM_SHADE.foreR.toFixed(3)} );
+	return 1.0 - armShade * saturate( o );
+}`;
+/** The uniforms that place a raised arm's shade: its shoulder, elbow, and wrist, and strength. */
+const armShadeUniforms = () => ({
+  armA: { value: new THREE.Vector3() },
+  armB: { value: new THREE.Vector3() },
+  armC: { value: new THREE.Vector3() },
+  armShade: { value: 0 },
+});
+
+/**
  * Soft matte clay with a velvet sheen, like a flocked vinyl toy: light rolls off its edges in a
  * pale glow instead of a shine, and some of the surface color is added back everywhere, as light
  * scattering inside soft material would. The squared term adds back more of the color's own hue
@@ -102,7 +132,12 @@ function softSkin(o: Palette, waves: boolean) {
     sheenRoughness: 0.5,
     sheenColor: new THREE.Color(mix(o.body, "#FFF4EE", 0.6)),
   });
+  // A raised arm's shade on what lies just behind it (see `ARM_SHADE`): its shoulder, elbow, and
+  // wrist in view space, and how strongly it shades (0 while the arm rests).
+  const armShade = armShadeUniforms();
+  material.userData.armShade = armShade;
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, armShade);
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
     // one pixel, so the edge is as crisp as the eyes' however coarse the mesh is there. Where an
     // arm or a leg meets the body, an ear meets the head, and the head sits on the body, and down
@@ -133,7 +168,7 @@ function softSkin(o: Palette, waves: boolean) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;",
+        `#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\n${ARM_SHADE_GLSL}`,
       )
       .replace(
         "#include <color_fragment>",
@@ -145,7 +180,7 @@ function softSkin(o: Palette, waves: boolean) {
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
-      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
+      "#include <aomap_fragment>\n\tcreaseOcclusion *= armOcclusion( -vViewPosition, normal );\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
     // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
@@ -329,7 +364,8 @@ function buildPig(model: PigModel, o: Palette) {
     bones[i]!.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
     if (parent >= 0) bones[parent]!.add(bones[i]!);
   });
-  const skin = new THREE.SkinnedMesh(geometry, softSkin(o, model.waves));
+  const material = softSkin(o, model.waves);
+  const skin = new THREE.SkinnedMesh(geometry, material);
   // It casts the floor shadow but takes none itself: a shadow map speckles a curved surface, and
   // the crease shading (`CREASE`) already darkens the folds more softly.
   skin.castShadow = true;
@@ -359,6 +395,7 @@ function buildPig(model: PigModel, o: Palette) {
     smile,
     open,
     grin,
+    armShade: material.userData.armShade as ReturnType<typeof armShadeUniforms>,
   };
 }
 
@@ -516,6 +553,7 @@ export function mountPigScene(
   const camera = new THREE.PerspectiveCamera(25, canvas.clientWidth / canvas.clientHeight, 0.1, 50);
   camera.position.set(0, 2.0 * model.view, 9.4 * model.view);
   camera.lookAt(0, 1.66 * model.view, 0.2);
+  camera.updateMatrixWorld();
 
   // Bright white studio lighting like a product shot: a strong key low from the right that leaves
   // the left side in warm shade, a rim behind, a glow along the right edge, and a little bounce
@@ -568,6 +606,10 @@ export function mountPigScene(
     : [];
   // Where each elbow rests along its upper arm; a raised arm reaches by sliding it out.
   const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
+  // Each wrist in its forearm's frame, for the raised arm's shade.
+  const wristFromElbow = model.hands.map(({ wrist }, i) =>
+    new THREE.Vector3(...wrist).sub(new THREE.Vector3(...model.bones[10 + i]!.at)),
+  );
   // A lively wave's arms follow their own path (liveWave.ts) instead of blending a raised pose in.
   const live = model.wavePose?.live;
   const liveArms = waveArms.map((waving, i) => {
@@ -761,6 +803,19 @@ export function mountPigScene(
         turn.setFromAxisAngle(waveArm.forearm, -side * twist * raised),
       );
     });
+
+    // A raised arm shades what lies just behind it, in view space, fading in as it rises.
+    const shading = waveArms.findIndex((waving) => waving);
+    const raisedBy = shading >= 0 && live ? Math.min(lastUp, 1) : 0;
+    pet.armShade.armShade.value = ARM_SHADE.strength * raisedBy;
+    if (raisedBy > 0) {
+      pet.root.updateMatrixWorld(true);
+      const view = camera.matrixWorldInverse;
+      const fore = pet.forearms[shading]!;
+      pet.arms[shading]!.getWorldPosition(pet.armShade.armA.value).applyMatrix4(view);
+      fore.getWorldPosition(pet.armShade.armB.value).applyMatrix4(view);
+      fore.localToWorld(pet.armShade.armC.value.copy(wristFromElbow[shading]!)).applyMatrix4(view);
+    }
 
     // The snout squishes on landing and twitches on its own every few seconds.
     if (t > twitchAt + 0.45) twitchAt = t + 2.5 + Math.random() * 4;
