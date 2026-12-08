@@ -369,9 +369,23 @@ function buildModel(S: PigShape): PigModel {
     const overBall = S.armR * S.ballR * S.yokeEnd;
     return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, overBall);
   });
-  /** The torso with its shoulders, which the sash is laid on. */
+  /**
+   * The torso with the head melted onto it. The chin sits on the body in a crease `chinBlend` wide;
+   * round the sides and back of a standing pig's neck it melts in over `neckBack`, so the nape and
+   * the slope down to the shoulders are one curve.
+   */
+  const trunk: Field = (x, y, z) => {
+    const neck = S.neckBack
+      ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
+      : S.chinBlend;
+    return smin(torso(x, y, z), head(x, y, z), neck);
+  };
+  /**
+   * The body with its shoulders, which the sash is laid on: the head's blend included, since a
+   * full neck swells over the top of the chest and would swallow a band laid on the torso alone.
+   */
   const shoulders: Field = (x, y, z) => {
-    let d = torso(x, y, z);
+    let d = trunk(x, y, z);
     if (S.waves) for (const cup of cups) d = smin(d, cup(x, y, z), S.shoulderBlend);
     return d;
   };
@@ -400,13 +414,7 @@ function buildModel(S: PigShape): PigModel {
    * waving pig's arms are pieces of their own (`waves`), meshed apart and left out `withArms` false.
    */
   function pigDistance(x: number, y: number, z: number, withArms = true) {
-    // The chin sits on the body in a crease `chinBlend` wide; round the sides and back of a standing
-    // pig's neck it melts in over `neckBack`, so the nape and the slope down to the shoulders are one
-    // curve.
-    const neck = S.neckBack
-      ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
-      : S.chinBlend;
-    let d = smin(torso(x, y, z), head(x, y, z), neck);
+    let d = trunk(x, y, z);
     for (let side = 0; side < 2; side += 1) {
       if (S.waves) d = smin(d, cups[side]!(x, y, z), S.shoulderBlend);
       if (withArms && outside(x, y, z, arms[side]!.bound) < d + 0.12)
