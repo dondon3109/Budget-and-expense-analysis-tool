@@ -787,13 +787,11 @@ export function mountPigScene(
       if (!waveArm) return;
       const liveArm = liveArms[i];
       if (liveArm) {
-        liveArm(up, wag, follow, fold, armTurn, foreTurn);
+        const raised = Math.min(liveArm(up, wag, follow, fold, armTurn, foreTurn), 1);
         arm.quaternion.premultiply(armTurn);
         arm.scale.setScalar(1);
-        arm.position.y += live!.lift * Math.min(up, 1);
-        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(
-          1 + live!.reach * Math.min(up, 1),
-        );
+        arm.position.y += live!.lift * raised;
+        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(1 + live!.reach * raised);
         pet.forearms[i]!.scale.setScalar(1);
         pet.forearms[i]!.quaternion.copy(foreTurn);
         return;
