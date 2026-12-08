@@ -21,10 +21,6 @@ const BABY = {
   // A grown pig's full cheeks, round back of the skull, and domed crown are drawn this way.
   headLobes: [] as readonly (readonly [number, number, number, number, number, number])[],
   lobeBlend: 0.2,
-  // A soft crease under the jaw (in head space): a groove along the face at height `y`, `z` in
-  // front of the middle, `half` long each way and curving up `bow` per unit squared toward its
-  // ends, carved `r` thick over a blend of `k` (`r` 0: none).
-  chinCrease: [0, 0, 0, 0, 0, 0] as readonly [number, number, number, number, number, number],
   // The head and everything on it (ears, snout, eyes, mouth, blush) is modeled at the Baby's size
   // around the head's middle (head space); an older pig's is scaled by `headScale` around `headY`.
   headScale: 1,
@@ -279,16 +275,19 @@ const ADULT: PigShape = {
   // A deeper jaw, so the chin sits about two fifths of the way down like the panda's and the
   // cheeks fill down to the shoulders.
   headRy: 1.12,
-  // A rounder head than a column's top: full cheeks swell past the jaw, the back of the skull
-  // rounds out behind the neck, and the crown domes between the ears.
+  // A narrower skull, its ears a little closer in, so the head is about as wide as the panda's.
+  headRx: 1.06,
+  earX: 0.66,
+  // The head is shaped by its form, not by lines: the jaw juts a little over the throat so a soft
+  // shadow falls under it, full low cheeks stand just past the neck so the outline dips in a soft
+  // notch under them, and the back of the skull and the crown round out a little.
   headLobes: [
-    [0.6, -0.2, 0.1, 0.7, 0.65, 0.7],
-    [0, 0.15, -0.47, 0.9, 0.75, 0.7],
-    [0, 0.7, -0.1, 0.6, 0.38, 0.6],
+    [0, 0.15, -0.4, 0.8, 0.6, 0.6],
+    [0, 0.78, -0.1, 0.55, 0.38, 0.55],
+    [0, -0.64, 0.42, 0.7, 0.38, 0.5],
+    [0.6, -0.3, 0.15, 0.52, 0.42, 0.5],
   ],
-  lobeBlend: 0.35,
-  // A soft crease under the jaw, so the chin reads as a line from the front.
-  chinCrease: [-0.8, 0.88, 0.6, 0.35, 0.065, 0.14],
+  lobeBlend: 0.3,
   // A chubby bean like the panda's: the torso stands upright and the belly swells to its widest
   // low down, just above short stubby legs with a clear gap between them from the front. From the
   // side it bulges neither far forward nor far back.
@@ -304,9 +303,8 @@ const ADULT: PigShape = {
   tummyRz: 0.5,
   shoulderX: 0.76,
   shoulderZ: 0.12,
-  yoke: [0.4, 0.35, 0.15, 0.35],
-  // The shoulders sit high enough that a raised arm's hoof reaches the brow without stretching.
-  shoulderY: 2.15,
+  yoke: [0.4, 0.15, 0.15, 0.28],
+  shoulderY: 2.0,
   elbowX: 0.98,
   elbowY: 1.5,
   elbowZ: 0.35,
@@ -351,9 +349,10 @@ const ADULT: PigShape = {
   armRest: 0.35,
   restOut: 0.2,
   // The jaw melts into the chest and the nape into the back (`neckBack`), so the cheeks round
-  // into the shoulders' slope with no neck between.
-  chinBlend: 0.85,
-  neckBack: 1.15,
+  // into the shoulders' slope with no neck between; the shoulders' slope (`yoke`) starts low
+  // enough that the cheeks stand just past it.
+  chinBlend: 0.46,
+  neckBack: 0.85,
   armBow: 0.2,
   tummyBlend: 0.5,
   restFrom: 0.15,

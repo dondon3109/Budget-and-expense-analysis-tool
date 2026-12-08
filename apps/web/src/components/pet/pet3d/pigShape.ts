@@ -382,17 +382,7 @@ function buildModel(S: PigShape): PigModel {
     const neck = S.neckBack
       ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
       : S.chinBlend;
-    const d = smin(torso(x, y, z), head(x, y, z), neck);
-    const [cy, cz, half, bow, r, k] = S.chinCrease;
-    if (!r) return d;
-    // The crease: a groove along x that curves up toward its rounded ends, carved under the jaw.
-    const hx = x / hs;
-    const along = Math.min(Math.abs(hx), half);
-    const groove =
-      Math.hypot(Math.abs(hx) - along, (y - S.headY) / hs - cy - bow * along * along, z / hs - cz) *
-        hs -
-      r * hs;
-    return smax(d, -groove, k * hs);
+    return smin(torso(x, y, z), head(x, y, z), neck);
   };
   /**
    * The body with its shoulders, which the sash is laid on: the head's blend included, since a
