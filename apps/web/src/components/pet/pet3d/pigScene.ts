@@ -2,7 +2,7 @@ import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { grinMesh, liveWave } from "./liveWave";
+import { grinMesh, liveWave, waveFold } from "./liveWave";
 import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -654,6 +654,8 @@ export function mountPigScene(
   let waveLength = WAVE;
   let upFrom = 0;
   let lastUp = 0;
+  let foldFrom = 0;
+  let lastFold = 0;
   // How high the pet was when a tap restarted its hop, so it hops on from there, not the floor.
   let liftFrom = 0;
   let lastLift = 0;
@@ -738,9 +740,11 @@ export function mountPigScene(
     let follow = 0;
     let hold = 0;
     let cheer = 0;
+    let fold = 0;
     if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
       up = Math.max(lifted(waving, 0.5, waveLength), upFrom * (1 - smoothstep(waving, 0, 0.3)));
+      fold = waveFold(waving, waveLength, foldFrom);
       const wagging =
         smoothstep(waving, 0.3, 0.55) *
         (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
@@ -757,6 +761,7 @@ export function mountPigScene(
         smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
     }
     lastUp = up;
+    lastFold = fold;
     const { bodyLean = 0 } = model.wavePose ?? {};
     // A lively wave leans the body and tilts the head toward the waving arm as it rises, the head
     // a little further and a moment later, and bobs the body down a touch on each swing; the
@@ -782,7 +787,7 @@ export function mountPigScene(
       if (!waveArm) return;
       const liveArm = liveArms[i];
       if (liveArm) {
-        liveArm(up, wag, follow, armTurn, foreTurn);
+        liveArm(up, wag, follow, fold, armTurn, foreTurn);
         arm.quaternion.premultiply(armTurn);
         arm.scale.setScalar(1);
         arm.position.y += live!.lift * Math.min(up, 1);
@@ -904,6 +909,7 @@ export function mountPigScene(
       if (waving < waveLength - 0.5) waveLength = waving + WAVE - 0.3;
       else {
         upFrom = waving < waveLength ? lastUp : 0;
+        foldFrom = waving < waveLength ? lastFold : 0;
         waveStart = now;
         waveLength = WAVE;
       }

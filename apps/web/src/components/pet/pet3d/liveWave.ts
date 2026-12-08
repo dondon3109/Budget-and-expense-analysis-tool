@@ -22,8 +22,6 @@ export interface LiveWavePose {
   lift: number;
   /** How far the upper arm sways each way with the swing. */
   sway: number;
-  /** How far the hand hangs below the upper arm's line while the elbow is below the shoulder. */
-  trail: number;
   /**
    * How far the raised palm turns from the viewer toward the arm's outer side (0: to the viewer,
    * 1: straight out), rolling a hoof so its split faces out rather than showing from the side.
@@ -34,21 +32,50 @@ export interface LiveWavePose {
 const DEG = Math.PI / 180;
 
 /**
- * The lift (`up`) over which the forearm folds from hanging to raised. Below `from` it hangs as
- * at rest while the elbow leads; at `to` and above it is wholly the raised pose, so the wave
- * itself never changes.
+ * When the forearm folds up into the wave and back down: seconds from the wave's start (`up`) and
+ * before its end (`down`). It runs on the clock rather than on the lift, whose spring crosses the
+ * middle of its rise in a few frames: tied to the lift, the forearm would jump. The fold has a
+ * long way to turn (down, across the front of the shoulder, and up), so it takes most of the
+ * rise. `ease` above 1 holds it back while the lift's spring throws the elbow up fastest; below 1
+ * the drop folds the forearm down early, before the elbow comes down past the shoulder.
  */
-const FOLD = { from: 0.72, to: 0.87, bend: 45 * (Math.PI / 180) };
-/** The way the folding forearm passes: toward the viewer, so it never lies straight along the upper arm. */
-const FOLD_THROUGH = new THREE.Vector3(0, 0, 1);
+const FOLD = {
+  up: { from: 0, to: 0.48, ease: 1.25 },
+  down: { from: 0.58, to: 0.12, ease: 0.7 },
+} as const;
+
+/**
+ * How far a waving forearm has folded up (0: hanging as at rest, 1: in the wave) `waving` seconds
+ * into a wave `length` seconds long. A wave started again on the way down starts from `from`, the
+ * fold it had reached, so the forearm never snaps back down.
+ */
+export function waveFold(waving: number, length: number, from = 0) {
+  const { up, down } = FOLD;
+  const rise = Math.max(cruise(waving, up.from, up.to) ** up.ease, from);
+  return Math.min(rise, 1 - cruise(waving, length - down.from, length - down.to) ** down.ease);
+}
+
+/**
+ * 0 to 1 as `x` runs from `a` to `b`, speeding up over the first quarter, steady through the
+ * middle half, and slowing over the last quarter: its top speed is a third over the average,
+ * where a smoothstep's is half over.
+ */
+function cruise(x: number, a: number, b: number) {
+  const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  const v = 4 / 3;
+  if (k < 0.25) return 2 * v * k * k;
+  if (k > 0.75) return 1 - 2 * v * (1 - k) * (1 - k);
+  return v * (k - 0.125);
+}
 
 /**
  * A waving arm's rig for a lively wave: each frame it turns the upper arm and the forearm
  * straight to where the path puts them, rather than blending a raised pose in. The arm rises
- * forward and out with the elbow leading and the hand trailing below it until the elbow passes
- * the shoulder; then the forearm folds up and swings side to side from the elbow, a beat behind
- * the upper arm's smaller sway, and the palm (or the hoof's front) turns to the viewer. It comes
- * down the same way. Directions are in the arm's parent frame, which the arm's rest turn is not.
+ * forward and out with the elbow leading and the forearm hanging below it; the forearm folds up
+ * across the front of the shoulder (`waveFold`) and swings side to side from the elbow, a beat
+ * behind the upper arm's smaller sway, and the palm (or the hoof's front) turns to the viewer. It
+ * comes down the reverse way, the forearm folding down first. Directions are in the arm's parent
+ * frame, which the arm's rest turn is not.
  */
 export function liveWave(
   side: number,
@@ -71,9 +98,7 @@ export function liveWave(
     out.set(side * Math.cos(a), Math.sin(a), ahead).normalize();
   const upperAt = angle(upper);
   const upperLean = lean(upper);
-  const foreAt = angle(forearm);
   const foreLean = lean(forearm);
-  const restBend = foreAt - upperAt;
 
   const u = new THREE.Vector3();
   const f = new THREE.Vector3();
@@ -82,7 +107,32 @@ export function liveWave(
   const basis = new THREE.Matrix4();
   const restBasis = new THREE.Matrix4();
   const third = new THREE.Vector3();
-  const hinge = new THREE.Vector3();
+  const hang = forearm.clone();
+  // Halfway through its fold the forearm lies level across the front of the shoulder, pointing
+  // in and a little toward the viewer. Passing there, it is never straight out at shoulder height
+  // (a stiff T), at the viewer (a stump seen from 35 degrees), or level forward (a handshake seen
+  // from the side).
+  const through = new THREE.Vector3(-side * 0.94, 0, 0.34).normalize();
+  // Then it stands up over the elbow, leaning toward the viewer, before it opens out, so the hand
+  // comes up beside the face rather than across it.
+  const rising = new THREE.Vector3(0, 0.82, 0.57).normalize();
+  // The fold's first half turns the forearm level; its second half rises and opens it into the
+  // wave's middle pose, its two turns sharing that half by size.
+  const raised = toward(
+    (pose.rise + (pose.bendIn + pose.bendOut) / 2) * DEG,
+    pose.foreAhead,
+    new THREE.Vector3(),
+  );
+  const turns = [hang.angleTo(through), through.angleTo(rising), rising.angleTo(raised)];
+  const level = 0.5;
+  const risen = level + (0.5 * turns[1]!) / (turns[1]! + turns[2]!);
+  const turnBy = new THREE.Quaternion();
+  const still = new THREE.Quaternion();
+  /** The direction a share `k` of the way along the great circle from `from` to `to`. */
+  const arc = (from: THREE.Vector3, to: THREE.Vector3, k: number, out: THREE.Vector3) => {
+    turnBy.setFromUnitVectors(from, to).slerp(still, 1 - k);
+    return out.copy(from).applyQuaternion(turnBy);
+  };
 
   /** A frame whose x is `along` and whose y is `facing` made square to it. */
   const frame = (along: THREE.Vector3, facing: THREE.Vector3, out: THREE.Matrix4) => {
@@ -95,13 +145,14 @@ export function liveWave(
 
   /**
    * Sets the arm's and the forearm's turns (each relative to its rest) for a lift `up` (0 at
-   * rest, about 1 raised) and the swing's phase for the upper arm and the forearm (-1 at the
-   * inner end, 1 at the outer).
+   * rest, about 1 raised), the swing's phase for the upper arm and the forearm (-1 at the
+   * inner end, 1 at the outer), and how far the forearm has folded up (`waveFold`).
    */
   return (
     up: number,
     swing: number,
     follow: number,
+    fold: number,
     arm: THREE.Quaternion,
     fore: THREE.Quaternion,
   ) => {
@@ -112,40 +163,22 @@ export function liveWave(
     const a =
       upperAt + (pose.rise * DEG - upperAt) * raise - pose.sway * DEG * swing * Math.min(raise, 1);
     toward(a, upperLean + (pose.ahead - upperLean) * ahead, u);
-    // The hand trails below the elbow until the elbow passes the shoulder, then folds up.
-    const fold = smoothstep(raise, FOLD.from, FOLD.to);
-    // Below the raised pose it folds toward the raised bend whatever the upper arm's angle, so the
-    // fold below never passes through the straight arm.
-    const folded = 1 - (1 - smoothstep(a, -0.15, 0.35)) * fold;
-    const low = restBend + (-pose.trail * DEG - restBend) * smoothstep(raise, 0, 0.35);
     const middle = ((pose.bendIn + pose.bendOut) / 2) * DEG;
     const half = ((pose.bendIn - pose.bendOut) / 2) * DEG;
-    const bend = low + (middle - half * follow - low) * folded;
-    toward(a + bend, foreLean + (pose.foreAhead - foreLean) * ahead, f);
-    // Low, the forearm hangs as at rest while the elbow leads it up (or down), then folds up
-    // through pointing at the viewer: folding in the picture's plane, it would pass straight out
-    // along the upper arm, a stiff T at shoulder height.
+    toward(a + middle - half * follow, foreLean + (pose.foreAhead - foreLean) * ahead, f);
+    // Until it has folded, the forearm hangs as at rest while the elbow leads it up, then swings
+    // up across the front of the shoulder into the wave; coming down it folds down first the same
+    // way. Each leg turns at an even rate, so the hand never jumps.
     if (fold < 1) {
-      const o = 1 - fold;
-      f.multiplyScalar(fold * fold)
-        .addScaledVector(forearm, o * o)
-        .addScaledVector(FOLD_THROUGH, 2 * fold * o)
-        .normalize();
-      // Nor does it straighten past `FOLD.bend` once the arm is well off its rest, wherever the
-      // two paths meet; the limit eases off toward the rest and as the raised pose takes over.
-      const least = FOLD.bend * Math.min(1, 4 * o) * smoothstep(raise, 0.1, 0.35);
-      const bent = u.angleTo(f);
-      if (bent < least) {
-        hinge.crossVectors(u, f);
-        if (hinge.lengthSq() < 1e-8) hinge.crossVectors(u, FOLD_THROUGH);
-        f.applyAxisAngle(hinge.normalize(), least - bent);
-      }
+      if (fold < level) arc(hang, through, fold / level, f);
+      else if (fold < risen) arc(through, rising, (fold - level) / (risen - level), f);
+      else arc(rising, f.clone(), (fold - risen) / (1 - risen), f);
     }
     arm.setFromUnitVectors(upper, u);
     // The palm turns from where the turn carries it at rest toward the viewer (or partly out, by
     // palmOut) as the arm folds up.
     p.copy(rest).applyQuaternion(carry.setFromUnitVectors(forearm, f));
-    p.lerp(palmFacing, folded * fold);
+    p.lerp(palmFacing, fold);
     frame(f, p, basis).multiply(restInverse);
     fore.setFromRotationMatrix(basis).premultiply(carry.copy(arm).invert());
   };

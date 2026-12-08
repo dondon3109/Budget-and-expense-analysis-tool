@@ -407,7 +407,6 @@ const ADULT: PigShape = {
     reach: 0.55,
     lift: 0.15,
     sway: 4,
-    trail: 30,
     palmOut: 0.6,
   },
   waveBodyLean: 0.06,
