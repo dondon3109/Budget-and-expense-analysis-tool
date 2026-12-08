@@ -284,7 +284,7 @@ const ADULT: PigShape = {
   headLobes: [
     [0.6, -0.2, 0.1, 0.7, 0.65, 0.7],
     [0, 0.15, -0.47, 0.9, 0.75, 0.7],
-    [0, 0.75, -0.1, 0.6, 0.45, 0.6],
+    [0, 0.7, -0.1, 0.6, 0.38, 0.6],
   ],
   lobeBlend: 0.35,
   // A soft crease under the jaw, so the chin reads as a line from the front.
