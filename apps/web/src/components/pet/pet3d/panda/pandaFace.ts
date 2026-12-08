@@ -96,8 +96,13 @@ export function smileMiddle(smile: PigModel["face"]["smile"], scale: number) {
   return smile.y + 0.006 * scale - 0.2 * smile.halfWidth;
 }
 
-/** How far a closed smile's corners turn up from level: about 19 degrees. */
-const SMILE_CORNER = Math.tan((19 * Math.PI) / 180);
+/**
+ * A closed smile's corners rise `SMILE_RISE` of its half width above its middle along `|u|^SMILE_POWER`.
+ * A parabola deep enough to dip 12% of the width turns its corners up past 25 degrees; the lower
+ * power puts more of the bend near the middle so the corners read about 20 degrees in the render.
+ */
+const SMILE_RISE = 0.27;
+const SMILE_POWER = 1.7;
 
 /** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
 export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3, line: string) {
@@ -105,7 +110,7 @@ export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vecto
   const { y, halfWidth, lineHalfWidth } = model.face.smile;
   const points: THREE.Vector3[] = [];
   // A wide line (`lineHalfWidth`) curves up from its middle on the grin's top edge to corners
-  // turned up `SMILE_CORNER`; a narrow one dips in a U below `y`.
+  // turned up (`SMILE_RISE`); a narrow one dips in a U below `y`.
   const wide = lineHalfWidth ?? 0;
   const half = wide || halfWidth;
   for (let i = 0; i <= 12; i += 1) {
@@ -114,7 +119,7 @@ export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vecto
     const { point, normal } = model.onSurface(
       x,
       wide
-        ? smileMiddle(model.face.smile, scale) + ((SMILE_CORNER * half) / 2) * u * u
+        ? smileMiddle(model.face.smile, scale) + SMILE_RISE * half * Math.abs(u) ** SMILE_POWER
         : y - 0.034 * scale * (1 - u * u),
     );
     points.push(
