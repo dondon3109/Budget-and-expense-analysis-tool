@@ -356,21 +356,23 @@ const ADULT: PigShape = {
   waveSlim: 0.1,
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
-  // A lively wave: the arm rises forward and out, its elbow bent well up and the hoof out in
-  // front of the face, so from the side it covers neither ear nor skull; the forearm swings wide
-  // from the elbow and the whole arm sways with it, so the hoof travels about a sixth of the
-  // frame. The body leans about 7 degrees toward it.
+  // A lively wave: the shoulder rises and the upper arm stands about 55 degrees out from upright,
+  // leaning a little forward, so the hoof waves at ear-tip height, clear of the face from the
+  // front and at 35 degrees. The forearm does the waving: it folds to about 80 degrees at the
+  // head's side and opens to about 35 at the outer end, while the upper arm sways only a little.
+  // The body leans about 3 degrees toward it.
   waveLive: {
     rise: 34,
-    ahead: 0.5,
-    foreAhead: 1.1,
-    bendIn: 105,
-    bendOut: 35,
-    reach: 0.3,
-    sway: 24,
+    ahead: 0.18,
+    foreAhead: -0.2,
+    bendIn: 78,
+    bendOut: 33,
+    reach: 0.4,
+    lift: 0.4,
+    sway: 7,
     trail: 30,
   },
-  waveBodyLean: 0.12,
+  waveBodyLean: 0.06,
 };
 
 /** The Legend: the Adult in its outfit, framed taller for the top hat. */

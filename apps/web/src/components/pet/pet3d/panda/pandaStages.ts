@@ -381,6 +381,7 @@ const ADULT: PandaShape = {
     bendIn: 60,
     bendOut: 35,
     reach: 0.15,
+    lift: 0,
     sway: 8,
     trail: 30,
   },

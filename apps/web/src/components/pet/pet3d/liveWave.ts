@@ -15,6 +15,11 @@ export interface LiveWavePose {
   bendOut: number;
   /** How much longer the upper arm reaches while raised (a share of its length). */
   reach: number;
+  /**
+   * How far the shoulder rises while the arm is raised, so a short arm's hand reaches the ears
+   * without stretching the upper arm into a pole.
+   */
+  lift: number;
   /** How far the upper arm sways each way with the swing. */
   sway: number;
   /** How far the hand hangs below the upper arm's line while the elbow is below the shoulder. */

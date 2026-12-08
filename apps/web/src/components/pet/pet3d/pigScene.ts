@@ -737,6 +737,7 @@ export function mountPigScene(
         liveArm(up, wag, follow, armTurn, foreTurn);
         arm.quaternion.premultiply(armTurn);
         arm.scale.setScalar(1);
+        arm.position.y += live!.lift * Math.min(up, 1);
         pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(
           1 + live!.reach * Math.min(up, 1),
         );
