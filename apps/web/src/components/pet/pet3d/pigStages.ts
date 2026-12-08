@@ -292,13 +292,13 @@ const ADULT: PigShape = {
   elbowZ: 0.35,
   // Plump arms start at the shoulders and rest against the sides of the belly (`hug`): from the
   // side each hangs at about the middle of the body's depth or a little forward, its hoof down
-  // on the side of the belly. Each is a round tube of even thickness ending in a short dark hoof
+  // on the side of the belly. Each is a round tube narrowing a little toward a short dark hoof
   // cap (`hoofStart`).
   wristX: 0.88,
   wristY: 1.2,
   wristZ: 0.35,
   armR: 0.3,
-  handR: 0.28,
+  handR: 0.26,
   pawR: 0.2,
   hoofStart: 0.12,
   hipX: 0.55,
