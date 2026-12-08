@@ -120,7 +120,7 @@ function egg(
  * leaning out at the bottom by `tilt` (radians), and `drop` wider at the bottom than the top, so
  * it reads as a panda's tear-drop patch.
  */
-const PATCH = { x: 0.43, y: -0.04, rx: 0.25, ry: 0.33, tilt: 0.6, drop: 0.3 };
+const PATCH = { x: 0.44, y: -0.06, rx: 0.25, ry: 0.35, tilt: 0.72, drop: 0.4 };
 
 // The muzzle sits low between the eyes (in head space), soft and round, with the nose on its top.
 const SNOUT_UP = -0.27;

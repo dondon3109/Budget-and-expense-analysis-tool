@@ -80,7 +80,7 @@ function teeth(model: PandaModel, open: THREE.Object3D) {
 /**
  * The nose as a glossy black bead laid just over the clay's own, riding the snout bone (so it
  * squishes with the muzzle). The clay's velvet sheen turns a dark surface grey when seen from the
- * side; this one stays deep black from every side with one small clear highlight.
+ * side; this one stays deep black from every side with a clear, wet-looking highlight on its top.
  */
 function nose(model: PandaModel, snout: THREE.Object3D) {
   if (!model.nose) return;
@@ -89,10 +89,10 @@ function nose(model: PandaModel, snout: THREE.Object3D) {
     new THREE.SphereGeometry(1, 40, 24),
     new THREE.MeshPhysicalMaterial({
       color: "#0B0909",
-      roughness: 0.5,
+      roughness: 0.4,
       clearcoat: 1,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 0.3,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 0.7,
     }),
   );
   bead.scale.set(radii[0] * 1.04, radii[1] * 1.06, radii[2] * 1.06);
@@ -100,12 +100,43 @@ function nose(model: PandaModel, snout: THREE.Object3D) {
   snout.add(bead);
 }
 
-/** Adds a grown panda's claws, nose, and teeth to its rig (the teeth inside its open mouth). */
+/**
+ * A short dark line down the muzzle from the nose to the middle of the smile, like a plush bear's
+ * stitching, in the smile's color and a little finer. It lies on the muzzle's surface, so it never
+ * stands out of the outline.
+ */
+function philtrum(model: PandaModel, head: THREE.Object3D, color: string) {
+  if (!model.nose) return;
+  const { scale, smile } = model.face;
+  const top = model.nose.at[1] - model.nose.radii[1] * 0.8;
+  const bottom = smile.y - 0.034 * scale;
+  const headAt = new THREE.Vector3(...model.bones[2]!.at);
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= 6; i += 1) {
+    const { point, normal } = model.onSurface(0, top + ((bottom - top) * i) / 6);
+    points.push(
+      new THREE.Vector3(...point).addScaledVector(new THREE.Vector3(...normal), 0.002).sub(headAt),
+    );
+  }
+  head.add(
+    new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, 0.009 * scale, 8, false),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
+    ),
+  );
+}
+
+/**
+ * Adds a grown panda's claws, nose, and the line under it to its rig, and its teeth inside its
+ * open mouth.
+ */
 export function dressDetails(
   model: PandaModel,
   rig: { open: THREE.Object3D; bones: readonly THREE.Object3D[] },
+  mouthLine: string,
 ) {
   claws(model, rig.bones);
   nose(model, rig.bones[5]!);
+  philtrum(model, rig.bones[2]!, mouthLine);
   if (model.teeth) teeth(model, rig.open);
 }

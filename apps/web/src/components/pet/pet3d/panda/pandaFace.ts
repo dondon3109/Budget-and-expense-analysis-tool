@@ -16,7 +16,8 @@ function facing(object: THREE.Object3D, normal: readonly [number, number, number
 
 /**
  * An eye: a glossy dark-brown bead with a lighter brown rim, set into the face along its surface
- * normal, with one bright highlight to the upper right, sized with the head. The bead scales on y to
+ * normal, with one bright highlight to the upper right and a faint one low on the left, sized with
+ * the head. The bead scales on y to
  * blink. Shut tight with joy it gives way to an arch of the `lid` color, so a happy squint reads as
  * ^ ^ rather than as a sleepy, flattened bead.
  */
@@ -44,15 +45,27 @@ export function eye(
     });
   const iris = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy(o.iris));
   iris.scale.set(0.2, 0.21, 0.075);
+  // The pupil leaves a ring of warm brown iris round it, like the plush toy's glass eye.
   const pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy("#140907"));
-  pupil.scale.set(0.176, 0.186, 0.073);
+  pupil.scale.set(0.145, 0.153, 0.073);
   pupil.position.z = 0.008;
-  const spark = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 20, 10),
-    new THREE.MeshBasicMaterial({ color: "#ffffff" }),
-  );
-  spark.scale.set(0.05, 0.054, 0.02);
-  spark.position.set(0.06, 0.068, 0.075);
+  // One bright catchlight to the upper right and a faint small one opposite, low on the left.
+  const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  const spark = new THREE.Group();
+  for (const [x, y, r, opacity] of [
+    [0.06, 0.068, 0.054, 1],
+    [-0.07, -0.07, 0.024, 0.7],
+  ] as const) {
+    const glint = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 10),
+      opacity < 1
+        ? new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity })
+        : white,
+    );
+    glint.scale.set(r * 0.93, r, 0.02);
+    glint.position.set(x, y, 0.075);
+    spark.add(glint);
+  }
   const bead = new THREE.Group();
   bead.scale.setScalar(size);
   bead.add(iris, pupil, spark);
@@ -76,7 +89,7 @@ export function eye(
 }
 
 /** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
-export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
+export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3, line: string) {
   const { scale } = model.face;
   const { y, halfWidth } = model.face.smile;
   const points: THREE.Vector3[] = [];
@@ -90,7 +103,7 @@ export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vecto
   }
   const smile = new THREE.Mesh(
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.012 * scale, 8, false),
-    new THREE.MeshStandardMaterial({ color: "#6E3029", roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ color: line, roughness: 0.7 }),
   );
   head.add(smile);
 

@@ -58,6 +58,8 @@ export interface Palette {
   eyeSize: number;
   /** The color of a happy, shut eye's arch: dark on the pig, light on the panda's black patch. */
   lid: string;
+  /** The closed smile's color. */
+  mouthLine: string;
   /**
    * How much the fur ruffles the surface's shading (0 none): a fine, soft variation of its normal,
    * so a panda's white and black fur read as flocked fur rather than smooth plastic. It changes
@@ -151,6 +153,7 @@ export function pigPalette(body: string): Palette {
     iris: "#4B2418",
     eyeSize: 1,
     lid: "#3A1A14",
+    mouthLine: "#6E3029",
     fur: 0,
   };
 }
@@ -167,7 +170,8 @@ export function pandaPalette(body: string, patch: string): Palette {
     snout: mix(body, "#FFF6E8", 0.5),
     nostril: mix(patch, "#000000", 0.4),
     hoof: patch,
-    blush: mix(body, "#F08C96", 0.7),
+    // A faint blush, just warming the cheek, like the fur toy's.
+    blush: mix(body, "#F08C96", 0.4),
     crease: [0.5, 0.48, 0.5],
     groove: false,
     hoofSheen: 0.15,
@@ -176,9 +180,11 @@ export function pandaPalette(body: string, patch: string): Palette {
     hoofSoft: 0.3,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
-    iris: "#3A1D14",
+    iris: "#40200F",
     eyeSize: 0.85,
     lid: body,
+    // A fine dark line, like the stitched mouth of a plush bear, rather than a red lip.
+    mouthLine: mix(patch, "#000000", 0.2),
     fur: 0.12,
   };
 }
@@ -367,7 +373,7 @@ function buildPig(model: PigModel, o: Palette) {
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const eyes = [eye(-1, model, head, headAt, o), eye(1, model, head, headAt, o)];
-  const { smile, open, grin } = mouth(model, head, headAt);
+  const { smile, open, grin } = mouth(model, head, headAt, o.mouthLine);
 
   return {
     root,
@@ -618,8 +624,8 @@ export function mountPigScene(
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
   scene.add(pet.root);
-  // A grown panda's claws and teeth (pandaDetails.ts); the teeth ride the open mouth.
-  if (panda) dressDetails(panda, { open: pet.open, bones: pet.bones });
+  // A grown panda's claws, nose line, and teeth (pandaDetails.ts); the teeth ride the open mouth.
+  if (panda) dressDetails(panda, { open: pet.open, bones: pet.bones }, palette.mouthLine);
   const outfit = panda?.outfit
     ? dressPanda(
         panda,
