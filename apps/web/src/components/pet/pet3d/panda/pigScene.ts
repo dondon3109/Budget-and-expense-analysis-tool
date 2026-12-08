@@ -600,7 +600,7 @@ export function mountPigScene(
       new THREE.Vector3(...model.bones[6 + i]!.at),
       new THREE.Vector3(...model.bones[10 + i]!.at),
       new THREE.Vector3(...model.hands[i]!.wrist),
-      new THREE.Vector3(...model.hands[i]!.front),
+      new THREE.Vector3(...model.hands[i]!.palm),
       live,
     );
   });

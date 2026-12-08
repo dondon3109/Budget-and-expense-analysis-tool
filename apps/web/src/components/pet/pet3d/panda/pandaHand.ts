@@ -205,6 +205,8 @@ export function pandaHand(
   return {
     distance,
     pad,
+    /** Which way the palm faces, square to the forearm. */
+    palm,
     staff,
     // Every finger's far points, for the arm's bounding sphere.
     tips: fingers.flatMap(({ points }) => points),

@@ -951,7 +951,7 @@ function buildModel(S: PandaShape): PandaModel {
       live: S.waveLive ?? undefined,
       bodyLean: S.waveBodyLean,
     },
-    hands: arms.map(({ wrist, front }) => ({ wrist, front })),
+    hands: arms.map(({ wrist, front, hand }) => ({ wrist, front, palm: hand?.palm ?? front })),
     outfit: S.outfit,
     torso: trunk,
     skull: inHead(skull),

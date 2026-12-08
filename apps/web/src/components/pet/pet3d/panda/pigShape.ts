@@ -375,7 +375,8 @@ export interface PigModel {
     bodyLean?: number;
   };
   /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
-  hands: readonly { wrist: Vec3; front: Vec3 }[];
+  /** Each hand's wrist, its front, and which way its palm faces (a hoof's palm is its front). */
+  hands: readonly { wrist: Vec3; front: Vec3; palm: Vec3 }[];
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */
   view: number;
   shadow: Vec3;
@@ -881,7 +882,7 @@ function buildModel(S: PigShape): PigModel {
     ],
     face,
     waves: S.waves,
-    hands: arms.map(({ wrist, front }) => ({ wrist, front })),
+    hands: arms.map(({ wrist, front }) => ({ wrist, front, palm: front })),
     view: S.view,
     shadow: S.shadow,
     mesh,
