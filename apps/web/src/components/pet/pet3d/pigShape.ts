@@ -230,9 +230,13 @@ function buildModel(S: PigShape): PigModel {
       0.16,
     );
 
-  /** The skull, in head space. */
-  const skull = (x: number, y: number, z: number) =>
-    egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
+  /** The skull, in head space, with its lobes melted on. */
+  const skull = (x: number, y: number, z: number) => {
+    let d = egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
+    for (const [lx, ly, lz, rx, ry, rz] of S.headLobes)
+      d = smin(d, ellipsoid(lx ? Math.abs(x) - lx : x, y - ly, z - lz, rx, ry, rz), S.lobeBlend);
+    return d;
+  };
 
   /**
    * A leg on `side`: a short thick stump from the hip, either stretched forward to a flat round
@@ -378,7 +382,17 @@ function buildModel(S: PigShape): PigModel {
     const neck = S.neckBack
       ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
       : S.chinBlend;
-    return smin(torso(x, y, z), head(x, y, z), neck);
+    const d = smin(torso(x, y, z), head(x, y, z), neck);
+    const [cy, cz, half, bow, r, k] = S.chinCrease;
+    if (!r) return d;
+    // The crease: a groove along x that curves up toward its rounded ends, carved under the jaw.
+    const hx = x / hs;
+    const along = Math.min(Math.abs(hx), half);
+    const groove =
+      Math.hypot(Math.abs(hx) - along, (y - S.headY) / hs - cy - bow * along * along, z / hs - cz) *
+        hs -
+      r * hs;
+    return smax(d, -groove, k * hs);
   };
   /**
    * The body with its shoulders, which the sash is laid on: the head's blend included, since a
