@@ -562,12 +562,7 @@ export function mountPigScene(
 
   const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
-  if (model.outfit)
-    dressPig(
-      model,
-      { head: pet.head, body: pet.body, forearm: pet.forearms[1]! },
-      scene.environment,
-    );
+  if (model.outfit) dressPig(model, { head: pet.head, body: pet.body }, scene.environment);
   const waveArms = model.waves
     ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
     : [];

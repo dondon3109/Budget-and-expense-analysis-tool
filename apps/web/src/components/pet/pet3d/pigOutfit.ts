@@ -3,10 +3,10 @@ import * as THREE from "three";
 import type { Field, PigModel } from "./pigShape";
 
 // The Legend pig's outfit, after the SVG figure's (figures.ts): a little charcoal top hat with a
-// gold band, a purple satin sash from the left shoulder to the right hip with a gold medallion on
-// the chest, and a gold coin held in the right hand. Each piece is a rigid mesh riding one bone
-// (the hat the head, the sash the body, the coin the right forearm), so it moves with the part it
-// sits on, hop and wave included. The sash is fitted to the body's own distance field, so it lies
+// gold band, and a purple satin sash from the left shoulder to the right hip with a gold medallion
+// on the chest. No coin hangs from the resting hoof: at the hip it stood outside the outline. Each
+// piece is a rigid mesh riding one bone (the hat the head, the sash the body), so it moves with
+// the part it sits on, hop and wave included. The sash is fitted to the body's own distance field, so it lies
 // on the belly however the body is shaped.
 
 const GOLD = "#E9B53F";
@@ -188,7 +188,7 @@ function sash(model: PigModel, environment: THREE.Texture | null) {
 
 /**
  * A round gold piece facing +z: a disc with a raised rim and a raised inner ring, for the sash's
- * medallion and the coin.
+ * medallion.
  */
 function medallion(radius: number, environment: THREE.Texture | null) {
   const metal = gold(environment);
@@ -211,13 +211,12 @@ function medallion(radius: number, environment: THREE.Texture | null) {
 }
 
 /**
- * Dresses the Legend pig: the hat on its head, the sash on its body, and the coin in its right
- * hand, pinched in the hoof and facing the viewer. Each piece is placed at rest in
- * figure space and then hung on its bone, so it rides that bone from there.
+ * Dresses the Legend pig: the hat on its head and the sash on its body. Each piece is placed at
+ * rest in figure space and then hung on its bone, so it rides that bone from there.
  */
 export function dressPig(
   model: PigModel,
-  bones: { head: THREE.Object3D; body: THREE.Object3D; forearm: THREE.Object3D },
+  bones: { head: THREE.Object3D; body: THREE.Object3D },
   environment: THREE.Texture | null,
 ) {
   const hang = (piece: THREE.Object3D, bone: THREE.Object3D, boneAt: Vec3) => {
@@ -226,11 +225,4 @@ export function dressPig(
   };
   hang(topHat(model, environment), bones.head, model.bones[2]!.at);
   hang(sash(model, environment), bones.body, model.bones[1]!.at);
-  const { wrist } = model.hands[1]!;
-  const coin = medallion(0.15, environment);
-  // Pinched in the trotter: its upper half sits inside the hoof's two toes, which close over it
-  // in front, and the rest shows below their tips, so the hoof grips it rather than hiding behind it.
-  coin.position.set(wrist[0], wrist[1] - 0.22, wrist[2] + 0.14);
-  coin.rotation.set(0.05, -0.2, 0);
-  hang(coin, bones.forearm, model.bones[11]!.at);
 }
