@@ -265,38 +265,39 @@ const JUVENILE: PigShape = {
 const ADULT: PigShape = {
   ...JUVENILE,
   // An upright bean in the panda's proportions: the head is a little over a third of its height.
-  headY: 3.2,
+  headY: 3.03,
   headScale: 0.78,
-  // A skull a little narrower than a younger pig's, so the head is about as wide as the panda's.
-  headRx: 1.06,
-  // A chubby bean like the panda's: the head sits straight on the shoulders with no neck, and the
-  // body swells to its widest low on the belly, just above short stubby legs with a clear gap
-  // between them from the front. From the side it bulges neither far forward nor far back.
-  bodyY: 1.8,
-  bodyRx: 0.7,
-  bodyRy: 1.1,
+  // A deeper jaw, so the chin sits about two fifths of the way down like the panda's and the
+  // cheeks fill down to the shoulders.
+  headRy: 1.12,
+  // A chubby bean like the panda's: the torso stands upright and the belly swells to its widest
+  // low down, just above short stubby legs with a clear gap between them from the front. From the
+  // side it bulges neither far forward nor far back.
+  bodyY: 1.82,
+  bodyRx: 0.9,
+  bodyRy: 1.02,
   bodyRz: 0.76,
-  bodyTaper: 0.35,
-  tummyY: 0.98,
+  bodyTaper: 0.45,
+  tummyY: 1.12,
   tummyZ: 0.42,
-  tummyRx: 1.15,
-  tummyRy: 0.7,
-  tummyRz: 0.55,
-  shoulderX: 0.78,
+  tummyRx: 1.2,
+  tummyRy: 0.5,
+  tummyRz: 0.5,
+  shoulderX: 0.76,
   shoulderZ: 0.12,
-  yoke: [0.35, 0.5, 0.1, 0.45],
-  shoulderY: 2.2,
-  elbowX: 0.72,
-  elbowY: 1.2,
-  elbowZ: 0.5,
+  yoke: [0.4, 0.35, 0.15, 0.35],
+  shoulderY: 2.0,
+  elbowX: 0.98,
+  elbowY: 1.5,
+  elbowZ: 0.35,
   // Plump arms start at the shoulders and rest against the sides of the belly (`hug`): from the
   // side each hangs at about the middle of the body's depth or a little forward, its hoof down
   // on the side of the belly. Each is a round tube of even thickness ending in a short dark hoof
   // cap (`hoofStart`).
-  wristX: 0.58,
-  wristY: 1.05,
-  wristZ: 0.7,
-  armR: 0.28,
+  wristX: 0.88,
+  wristY: 1.2,
+  wristZ: 0.35,
+  armR: 0.3,
   handR: 0.28,
   pawR: 0.2,
   hoofStart: 0.12,
@@ -325,12 +326,12 @@ const ADULT: PigShape = {
   breath: [0.005, 0.005, 0.025],
   waveLean: 0.75,
   waveCurl: 0.95,
-  yokeEnd: 1.0,
+  yokeEnd: 0.92,
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
-  armRest: 0.2,
+  armRest: 0.35,
   restOut: 0.2,
-  // The jaw melts into the chest and the nape into the back (`neckBack`), so the cheeks run
-  // straight down into the shoulders' slope with no neck between.
+  // The jaw melts into the chest and the nape into the back (`neckBack`), so the cheeks round
+  // into the shoulders' slope with no neck between.
   chinBlend: 0.55,
   neckBack: 0.85,
   armBow: 0.2,
