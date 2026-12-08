@@ -58,6 +58,12 @@ export interface Palette {
   eyeSize: number;
   /** The color of a happy, shut eye's arch: dark on the pig, light on the panda's black patch. */
   lid: string;
+  /**
+   * How much the fur ruffles the surface's shading (0 none): a fine, soft variation of its normal,
+   * so a panda's white and black fur read as flocked fur rather than smooth plastic. It changes
+   * only the light, never the outline.
+   */
+  fur: number;
 }
 
 /** The 3D species. */
@@ -94,6 +100,36 @@ const CREASE = {
 };
 
 /**
+ * The fur's ruffle (see the palette's `fur`): soft value noise in the rest pose's space, so it sticks
+ * to the surface as it moves, about `FUR_TUFT` across, tilting the normal by up to `fur`. It fades
+ * out where a tuft would cover less than about two pixels, so it never sparkles when small.
+ */
+const FUR_TUFT = 0.05;
+const FUR_GLSL = `float furHash( vec3 p ) {
+	return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 );
+}
+float furNoise( vec3 p ) {
+	vec3 i = floor( p );
+	vec3 f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix(
+		mix( mix( furHash( i ), furHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( furHash( i + vec3( 0, 1, 0 ) ), furHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+		mix( mix( furHash( i + vec3( 0, 0, 1 ) ), furHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( furHash( i + vec3( 0, 1, 1 ) ), furHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ),
+		f.z );
+}
+vec3 furNormal( vec3 n, vec3 rest ) {
+	if ( FUR <= 0.0 ) return n;
+	vec3 q = rest / ${FUR_TUFT.toFixed(3)};
+	float fade = 1.0 - smoothstep( 0.25, 0.5, length( fwidth( q ) ) );
+	// Two octaves, the finer turned off the grid, so no square cells show.
+	vec3 r = mat3( 0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6 ) * q * 2.1;
+	vec3 g = vec3( furNoise( q ), furNoise( q + 17.3 ), furNoise( q + 41.9 ) ) - 0.5;
+	g = 0.6 * g + 0.4 * ( vec3( furNoise( r ), furNoise( r + 7.7 ), furNoise( r + 29.1 ) ) - 0.5 );
+	g -= n * dot( g, n );
+	return normalize( n + g * ( FUR * 2.0 * fade ) );
+}`;
+
+/**
  * The pig's palette from its (tinted) body color. Each part keeps the same relation to the body as
  * on the reference clay toy: a slightly deeper snout, deep rose nostrils and blush, and rose-brown
  * hooves, so a tinted pig stays consistent.
@@ -115,6 +151,7 @@ export function pigPalette(body: string): Palette {
     iris: "#4B2418",
     eyeSize: 1,
     lid: "#3A1A14",
+    fur: 0,
   };
 }
 
@@ -142,6 +179,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     iris: "#3A1D14",
     eyeSize: 0.85,
     lid: body,
+    fur: 0.12,
   };
 }
 
@@ -203,22 +241,27 @@ function softSkin(o: Palette, waves: boolean) {
       HOOF_GLOSS: o.hoofGloss.toFixed(3),
       HOOF_MATTE: o.hoofMatte.toFixed(3),
       HOOF_SOFT: o.hoofSoft.toFixed(3),
+      FUR: o.fur.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec3 hoof;\nattribute vec3 crease;\nvarying vec3 vHoof;\nvarying vec3 vCrease;",
+        "#include <common>\nattribute vec3 hoof;\nattribute vec3 crease;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\nvarying vec3 vRest;",
       )
       .replace(
         "#include <color_vertex>",
-        "#include <color_vertex>\n\tvHoof = hoof;\n\tvCrease = crease;",
+        "#include <color_vertex>\n\tvHoof = hoof;\n\tvCrease = crease;\n\tvRest = position;",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;",
+        `#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\nvarying vec3 vRest;\n${FUR_GLSL}`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        "#include <normal_fragment_maps>\n\tnormal = furNormal( normal, vRest );",
       )
       .replace(
         "#include <color_fragment>",
