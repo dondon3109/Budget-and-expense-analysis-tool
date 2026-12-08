@@ -371,23 +371,25 @@ const ADULT: PandaShape = {
   waveTwist: 0.8,
   waveAhead: -0.1,
   oneHand: true,
-  // A lively wave: the shoulder rises and the upper arm stands about 55 degrees out from upright,
-  // leaning a little forward, so the paw waves at ear height, clear of the face from the front
-  // and at 35 degrees, its palm to the viewer. The forearm does the waving: it folds to about 70
-  // degrees at the head's side and opens to about 35 at the outer end, while the upper arm sways
-  // only a little. The body leans about 3 degrees toward it.
+  // A lively wave: the shoulder barely rises and the upper arm stands about 55 to 60 degrees out
+  // from upright, leaning about 12 degrees forward, so the armpit stays under the chin and the
+  // paw waves about level with the ears' tops, palm to the viewer, its edge outside the ear from
+  // the front and at 35 degrees and clear of the frame's top. The forearm does the waving from the
+  // elbow: it stands about upright at the head's side and opens about 40 degrees outward, while
+  // the upper arm barely sways. The body leans about 1 degree toward it, so the head does not tip
+  // its ear into the paw.
   waveLive: {
-    rise: 33,
-    ahead: 0.18,
+    rise: 30,
+    ahead: 0.22,
     foreAhead: 0,
-    bendIn: 72,
-    bendOut: 33,
-    reach: 0.5,
-    lift: 0.5,
-    sway: 7,
+    bendIn: 43,
+    bendOut: 2,
+    reach: 0.34,
+    lift: 0.15,
+    sway: 1,
     trail: 30,
   },
-  waveBodyLean: 0.06,
+  waveBodyLean: 0.02,
   // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay
   // round; the back, hips, and flanks are black down into the legs. The black rises up the nape
   // in an arch.
