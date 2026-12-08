@@ -219,16 +219,16 @@ function buildModel(S: PigShape): PigModel {
   /** A head-space point placed on the figure. */
   const fromHead = (p: Vec3): Vec3 => [p[0] * hs, S.headY + p[1] * hs, p[2] * hs];
 
-  const torso = (x: number, y: number, z: number) =>
-    smax(
-      smin(
-        egg(x, y - S.bodyY, z - 0.02, S.bodyRx, S.bodyRy, S.bodyRz, S.bodyTaper, S.bodyP),
-        ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
-        S.tummyBlend,
-      ),
-      0.03 - y,
-      0.16,
+  const [by, bz, brx, bry, brz] = S.back;
+  const torso = (x: number, y: number, z: number) => {
+    let d = smin(
+      egg(x, y - S.bodyY, z - 0.02, S.bodyRx, S.bodyRy, S.bodyRz, S.bodyTaper, S.bodyP),
+      ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
+      S.tummyBlend,
     );
+    if (brx) d = smin(d, ellipsoid(x, y - by, z - bz, brx, bry, brz), S.tummyBlend);
+    return smax(d, 0.03 - y, 0.16);
+  };
 
   /** The skull, in head space, with its lobes melted on. */
   const skull = (x: number, y: number, z: number) => {

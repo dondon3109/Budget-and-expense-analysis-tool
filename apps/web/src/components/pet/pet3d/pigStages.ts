@@ -37,6 +37,9 @@ const BABY = {
   tummyRy: 0.55,
   tummyRz: 0.6,
   tummyBlend: 0.3,
+  // A swelling of the back melted in like the tummy: its middle height and depth (z) and its half
+  // width, height, and depth (all 0: none).
+  back: [0, 0, 0, 0, 0] as readonly [number, number, number, number, number],
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
   // A standing pig's arm that hugs the body's side (see `pigArm`): how far off the body it lies, as
@@ -275,9 +278,12 @@ const ADULT: PigShape = {
   // A deeper jaw, so the chin sits about two fifths of the way down like the panda's and the
   // cheeks fill down to the shoulders.
   headRy: 1.12,
-  // A narrower skull, its ears a little closer in, so the head is about as wide as the panda's.
+  // A narrower skull, so the head is about as wide as the panda's. The ears sit a little higher
+  // and fold outward, so from behind they stand clear of the skull rather than hugging it.
   headRx: 1.06,
-  earX: 0.66,
+  earX: 0.74,
+  earUp: 0.3,
+  earFoldX: 0.22,
   // The head is shaped by its form, not by lines: the jaw juts a little over the throat so a soft
   // shadow falls under it, full low cheeks stand just past the neck so the outline dips in a soft
   // notch under them, and the back of the skull and the crown round out a little.
@@ -290,7 +296,7 @@ const ADULT: PigShape = {
   lobeBlend: 0.3,
   // A chubby bean like the panda's: the torso stands upright and the belly swells to its widest
   // low down, just above short stubby legs with a clear gap between them from the front. From the
-  // side it bulges neither far forward nor far back.
+  // side the belly bulges a little forward.
   bodyY: 1.82,
   bodyRx: 0.9,
   bodyRy: 1.02,
@@ -301,6 +307,9 @@ const ADULT: PigShape = {
   tummyRx: 1.2,
   tummyRy: 0.5,
   tummyRz: 0.5,
+  // A rounded back low down, so from the side the body bulges well behind the skull, like the
+  // panda's, rather than running flush with it in one slab.
+  back: [1.6, -0.48, 0.65, 0.6, 0.45],
   shoulderX: 0.76,
   shoulderZ: 0.12,
   yoke: [0.4, 0.15, 0.15, 0.28],
@@ -348,11 +357,11 @@ const ADULT: PigShape = {
   // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
   armRest: 0.35,
   restOut: 0.2,
-  // The jaw melts into the chest and the nape into the back (`neckBack`), so the cheeks round
-  // into the shoulders' slope with no neck between; the shoulders' slope (`yoke`) starts low
-  // enough that the cheeks stand just past it.
-  chinBlend: 0.46,
-  neckBack: 0.85,
+  // The jaw melts into the chest and the nape into the back (`neckBack`) over narrow blends, so
+  // the outline dips in a soft neck under the cheeks and behind the skull, one smooth curve with
+  // no crease; the shoulders' slope (`yoke`) starts low enough that the cheeks stand past it.
+  chinBlend: 0.42,
+  neckBack: 0.45,
   armBow: 0.2,
   tummyBlend: 0.5,
   restFrom: 0.15,
