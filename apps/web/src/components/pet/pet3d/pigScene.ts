@@ -89,11 +89,13 @@ function pigColors(regions: Float32Array, o: Palette) {
 
 /**
  * A raised arm shades the skin just behind it, the head or the body it passes in front of, the
- * way it blocks the light around it there (each bone of the arm an occluding capsule, `ARM_SHADE`
- * its strength), so from the side it reads as a limb held off the head rather than pressed flat
- * on it. The arm's own surface faces away from its axis, so it never shades itself.
+ * way it blocks the light around it there (each bone of the arm an occluding capsule), so from the
+ * side it reads as a limb held off the head rather than pressed flat on it. The shade is a deeper
+ * tone of the skin's own color, never grey, `strength` strong and darkening at most `cap` of the
+ * brightness, and it fades in softly, so from the front it leaves no band beside the arm. The
+ * arm's own surface faces away from its axis, so it never shades itself.
  */
-const ARM_SHADE = { strength: 0.7, upperR: 0.4, foreR: 0.36 };
+const ARM_SHADE = { strength: 0.32, cap: 0.12, upperR: 0.4, foreR: 0.36 };
 const ARM_SHADE_GLSL = `uniform vec3 armA;
 uniform vec3 armB;
 uniform vec3 armC;
@@ -104,10 +106,15 @@ float armCapsule( vec3 p, vec3 n, vec3 a, vec3 b, float r ) {
 	float d = max( length( v ), r );
 	return saturate( dot( n, v / d ) ) * r * r / ( d * d );
 }
-float armOcclusion( vec3 p, vec3 n ) {
-	if ( armShade <= 0.0 ) return 1.0;
+vec3 armShading( vec3 p, vec3 n, vec3 color ) {
+	if ( armShade <= 0.0 ) return vec3( 1.0 );
 	float o = armCapsule( p, n, armA, armB, ${ARM_SHADE.upperR.toFixed(3)} ) + armCapsule( p, n, armB, armC, ${ARM_SHADE.foreR.toFixed(3)} );
-	return 1.0 - armShade * saturate( o );
+	float drop = min( armShade * smoothstep( 0.0, 1.0, saturate( o ) ), ${ARM_SHADE.cap.toFixed(3)} );
+	// Deepen toward the skin's own hue, then scale so the brightness falls by exactly \`drop\`.
+	const vec3 luma = vec3( 0.2126, 0.7152, 0.0722 );
+	float lum = max( dot( color, luma ), 1e-4 );
+	vec3 tint = mix( vec3( 1.0 ), color / lum, 0.35 * drop / ${ARM_SHADE.cap.toFixed(3)} );
+	return tint * ( 1.0 - drop ) * lum / max( dot( color * tint, luma ), 1e-4 );
 }`;
 /** The uniforms that place a raised arm's shade: its shoulder, elbow, and wrist, and strength. */
 const armShadeUniforms = () => ({
@@ -175,12 +182,16 @@ function softSkin(o: Palette, waves: boolean) {
         "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + CREASE_BASE;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight *= armShading( -vViewPosition, normal, diffuseColor.rgb );\n\t#include <opaque_fragment>",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.08 + diffuseColor.rgb * diffuseColor.rgb * 0.56;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
-      "#include <aomap_fragment>\n\tcreaseOcclusion *= armOcclusion( -vViewPosition, normal );\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
+      "#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= creaseOcclusion;\n\treflectedLight.indirectSpecular *= creaseOcclusion;\n\treflectedLight.directDiffuse *= mix( vec3( 1.0 ), creaseOcclusion, CREASE_DIRECT );\n\treflectedLight.directSpecular *= creaseOcclusion;\n\ttotalEmissiveRadiance *= creaseOcclusion;",
     );
     // Wrapped light: each light reaches a little past the side facing it and fades out flat, the
     // way it scatters into soft material, so its edge never draws a hard line across a curve. On a
