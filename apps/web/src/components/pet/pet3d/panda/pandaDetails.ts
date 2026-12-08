@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { smileMiddle } from "./pandaFace";
 import type { PandaModel } from "./pandaShape";
 
 // A grown panda's small details, as rigid meshes riding their bones like the Legend's outfit
@@ -102,14 +103,15 @@ function nose(model: PandaModel, snout: THREE.Object3D) {
 
 /**
  * A short dark line down the muzzle from the nose to the middle of the smile, like a plush bear's
- * stitching, in the smile's color and a little finer. It lies on the muzzle's surface, so it never
+ * stitching, in the smile's color and a little finer. It stops on the happy grin's top edge, so it
+ * never runs into the open grin. It lies on the muzzle's surface, so it never
  * stands out of the outline.
  */
 function philtrum(model: PandaModel, head: THREE.Object3D, color: string) {
   if (!model.nose) return;
   const { scale, smile } = model.face;
   const top = model.nose.at[1] - model.nose.radii[1] * 0.8;
-  const bottom = smile.y - 0.034 * scale;
+  const bottom = smileMiddle(smile, scale);
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const points: THREE.Vector3[] = [];
   for (let i = 0; i <= 6; i += 1) {

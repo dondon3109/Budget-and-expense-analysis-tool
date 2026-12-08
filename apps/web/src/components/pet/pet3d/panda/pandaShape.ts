@@ -645,7 +645,12 @@ function buildModel(S: PandaShape): PandaModel {
 
   const face = {
     eye: { x: 0.4 * hs, y: S.headY + 0.03 * hs },
-    smile: { y: S.headY + (SNOUT_UP - 0.1) * hs, halfWidth: 0.09 * hs },
+    // The closed smile is a wide line, about 1.7 times the nose's width.
+    smile: {
+      y: S.headY + (SNOUT_UP - 0.1) * hs,
+      halfWidth: 0.09 * hs,
+      lineHalfWidth: 1.65 * 0.125 * S.noseSize * hs,
+    },
     blush: { x: 0.7 * hs, y: S.headY - 0.36 * hs, radius: 0.2 * hs },
     scale: hs,
   };

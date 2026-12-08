@@ -88,15 +88,35 @@ export function eye(
   return { bead, spark, arch, size };
 }
 
+/**
+ * Where the middle of the closed smile sits: on the happy grin's top edge (liveWave.ts's
+ * `grinMesh`), so the line down from the nose meets both and never crosses into the grin.
+ */
+export function smileMiddle(smile: PigModel["face"]["smile"], scale: number) {
+  return smile.y + 0.006 * scale - 0.2 * smile.halfWidth;
+}
+
+/** How far a closed smile's corners turn up from level: about 19 degrees. */
+const SMILE_CORNER = Math.tan((19 * Math.PI) / 180);
+
 /** The mouth: a thin U smile that gives way to an open, happy mouth (with a tongue) on a tap. */
 export function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3, line: string) {
   const { scale } = model.face;
-  const { y, halfWidth } = model.face.smile;
+  const { y, halfWidth, lineHalfWidth } = model.face.smile;
   const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= 8; i += 1) {
-    const x = -halfWidth + (2 * halfWidth * i) / 8;
-    const u = x / halfWidth;
-    const { point, normal } = model.onSurface(x, y - 0.034 * scale * (1 - u * u));
+  // A wide line (`lineHalfWidth`) curves up from its middle on the grin's top edge to corners
+  // turned up `SMILE_CORNER`; a narrow one dips in a U below `y`.
+  const wide = lineHalfWidth ?? 0;
+  const half = wide || halfWidth;
+  for (let i = 0; i <= 12; i += 1) {
+    const x = -half + (2 * half * i) / 12;
+    const u = x / half;
+    const { point, normal } = model.onSurface(
+      x,
+      wide
+        ? smileMiddle(model.face.smile, scale) + ((SMILE_CORNER * half) / 2) * u * u
+        : y - 0.034 * scale * (1 - u * u),
+    );
     points.push(
       new THREE.Vector3(...point).addScaledVector(new THREE.Vector3(...normal), 0.004).sub(headAt),
     );

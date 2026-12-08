@@ -340,7 +340,11 @@ export interface PigModel {
   /** Where the face details sit on the head in its rest position, and the head's scale. */
   face: {
     eye: { x: number; y: number };
-    smile: { y: number; halfWidth: number };
+    /**
+     * The mouth: where the happy grin's top edge sits and its half width, and the closed smile
+     * line's own half width when it is wider than the grin (a panda's, set by its nose).
+     */
+    smile: { y: number; halfWidth: number; lineHalfWidth?: number };
     blush: { x: number; y: number; radius: number };
     scale: number;
   };
