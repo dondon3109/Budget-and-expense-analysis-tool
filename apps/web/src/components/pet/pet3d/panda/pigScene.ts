@@ -103,10 +103,15 @@ const CREASE = {
 
 /**
  * The fur's ruffle (see the palette's `fur`): soft value noise in the rest pose's space, so it sticks
- * to the surface as it moves, about `FUR_TUFT` across, tilting the normal by up to `fur`. It fades
- * out where a tuft would cover less than about two pixels, so it never sparkles when small.
+ * to the surface as it moves, tilting the normal by up to `fur`. On the black fur it is soft tufts
+ * about `FUR_TUFT` across; on the white fur, where tufts that size show as blotches, only a fine
+ * grain about `FUR_GRAIN` across (two pixels at full size). Each fades out where it would cover
+ * less than about a pixel, so it never sparkles when small.
  */
 const FUR_TUFT = 0.05;
+const FUR_GRAIN = 0.016;
+/** How strong the white fur's grain is, as a share of the black fur's tufts. */
+const FUR_GRAIN_AMOUNT = 0.4;
 const FUR_GLSL = `float furHash( vec3 p ) {
 	return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 );
 }
@@ -119,18 +124,22 @@ float furNoise( vec3 p ) {
 		mix( mix( furHash( i + vec3( 0, 0, 1 ) ), furHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( furHash( i + vec3( 0, 1, 1 ) ), furHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ),
 		f.z );
 }
-vec3 furNormal( vec3 n, vec3 rest ) {
+vec3 furTilt( vec3 q ) {
+	return vec3( furNoise( q ), furNoise( q + 17.3 ), furNoise( q + 41.9 ) ) - 0.5;
+}
+vec3 furNormal( vec3 n, vec3 rest, float black ) {
 	if ( FUR <= 0.0 ) return n;
+	// The black fur's tufts: two octaves, the finer turned off the grid, so no square cells show.
 	vec3 q = rest / ${FUR_TUFT.toFixed(3)};
-	float fade = 1.0 - smoothstep( 0.25, 0.5, length( fwidth( q ) ) );
-	// Two octaves, the finer turned off the grid, so no square cells show.
 	vec3 r = mat3( 0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6 ) * q * 2.1;
-	vec3 g = vec3( furNoise( q ), furNoise( q + 17.3 ), furNoise( q + 41.9 ) ) - 0.5;
-	g = 0.6 * g + 0.4 * ( vec3( furNoise( r ), furNoise( r + 7.7 ), furNoise( r + 29.1 ) ) - 0.5 );
+	vec3 tufts = ( 0.6 * furTilt( q ) + 0.4 * furTilt( r ) ) * ( 1.0 - smoothstep( 0.25, 0.5, length( fwidth( q ) ) ) );
+	// The white fur's grain.
+	vec3 p = rest / ${FUR_GRAIN.toFixed(3)};
+	vec3 grain = furTilt( p ) * ( 1.0 - smoothstep( 0.6, 1.0, length( fwidth( p ) ) ) ) * FUR_GRAIN_AMOUNT;
+	vec3 g = mix( grain, tufts, black );
 	g -= n * dot( g, n );
-	return normalize( n + g * ( FUR * 2.0 * fade ) );
+	return normalize( n + g * FUR * 2.0 );
 }`;
-
 /**
  * The pig's palette from its (tinted) body color. Each part keeps the same relation to the body as
  * on the reference clay toy: a slightly deeper snout, deep rose nostrils and blush, and rose-brown
@@ -248,6 +257,7 @@ function softSkin(o: Palette, waves: boolean) {
       HOOF_MATTE: o.hoofMatte.toFixed(3),
       HOOF_SOFT: o.hoofSoft.toFixed(3),
       FUR: o.fur.toFixed(3),
+      FUR_GRAIN_AMOUNT: FUR_GRAIN_AMOUNT.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
     };
@@ -267,7 +277,7 @@ function softSkin(o: Palette, waves: boolean) {
       )
       .replace(
         "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\n\tnormal = furNormal( normal, vRest );",
+        "#include <normal_fragment_maps>\n\tnormal = furNormal( normal, vRest, onHoof );",
       )
       .replace(
         "#include <color_fragment>",
