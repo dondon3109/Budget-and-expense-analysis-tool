@@ -24,10 +24,14 @@ export interface LiveWavePose {
   sway: number;
   /** How far the hand hangs below the upper arm's line while the elbow is below the shoulder. */
   trail: number;
+  /**
+   * How far the raised palm turns from the viewer toward the arm's outer side (0: to the viewer,
+   * 1: straight out), rolling a hoof so its split faces out rather than showing from the side.
+   */
+  palmOut?: number;
 }
 
 const DEG = Math.PI / 180;
-const VIEWER = new THREE.Vector3(0, 0, 1);
 
 /**
  * A waving arm's rig for a lively wave: each frame it turns the upper arm and the forearm
@@ -48,6 +52,8 @@ export function liveWave(
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = wrist.clone().sub(elbow).normalize();
   const rest = palm.clone().normalize();
+  const palmOut = pose.palmOut ?? 0;
+  const palmFacing = new THREE.Vector3(side * palmOut, 0, 1 - palmOut).normalize();
   // A direction as its front-view angle (from out to the side, up positive) and its lean toward
   // the viewer as a share of its front-view length.
   const angle = (v: THREE.Vector3) => Math.atan2(v.y, side * v.x);
@@ -104,9 +110,10 @@ export function liveWave(
     const bend = low + (middle - half * follow - low) * folded;
     toward(a + bend, foreLean + (pose.foreAhead - foreLean) * ahead, f);
     arm.setFromUnitVectors(upper, u);
-    // The palm turns from where the turn carries it at rest toward the viewer as the arm folds up.
+    // The palm turns from where the turn carries it at rest toward the viewer (or partly out, by
+    // palmOut) as the arm folds up.
     p.copy(rest).applyQuaternion(carry.setFromUnitVectors(forearm, f));
-    p.lerp(VIEWER, folded);
+    p.lerp(palmFacing, folded);
     frame(f, p, basis).multiply(restInverse);
     fore.setFromRotationMatrix(basis).premultiply(carry.copy(arm).invert());
   };

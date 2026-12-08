@@ -377,21 +377,23 @@ const ADULT: PigShape = {
   // The hooves' split faces the body, so from behind no two prongs show.
   hoofIn: 1,
   // A lively wave: the shoulder barely rises and the upper arm stands about 50 degrees out from
-  // upright, tipped a little back, and reaches about a quarter longer, so the hoof waves at brow
-  // height with the armpit under the chin; from the side the hoof stays back over the ear, never
-  // over the face. The forearm does the waving: it stands upright at the head's side and opens
-  // about 45 degrees outward, never folding over the head. The upper arm sways only a little,
-  // and the body leans about 3 degrees toward it.
+  // upright, tipped about 5 degrees back, and reaches about a quarter longer, so the hoof waves
+  // at eye height with the armpit under the chin. The forearm leans back too, so from the side
+  // the hoof stays half a head behind the eye, below the ear, never over the face. The forearm
+  // does the waving: it tips a little in over the head's side and opens about 35 degrees
+  // outward. The hoof rolls its split outward, so from the side only the toes' rim shows, not
+  // the dark sole. The upper arm sways only a little, and the body leans about 3 degrees toward it.
   waveLive: {
     rise: 36,
-    ahead: -0.05,
-    foreAhead: -0.2,
-    bendIn: 48,
-    bendOut: 8,
+    ahead: -0.09,
+    foreAhead: -0.55,
+    bendIn: 62,
+    bendOut: 22,
     reach: 0.55,
     lift: 0.15,
     sway: 4,
     trail: 30,
+    palmOut: 0.6,
   },
   waveBodyLean: 0.06,
 };
