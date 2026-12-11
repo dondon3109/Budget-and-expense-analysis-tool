@@ -502,8 +502,8 @@ async function createPostHogTransport(config: TelemetryConfig): Promise<Telemetr
   const client = new posthog.default(config.apiKey, createPostHogOptions(config.host));
 
   let gateListener: ((allowed: boolean) => void) | undefined;
-  client.onFeatureFlags((flags) => {
-    gateListener?.(flags[REMOTE_KILL_SWITCH_FLAG] === true);
+  client.onFeatureFlags(({ variants }) => {
+    gateListener?.(variants[REMOTE_KILL_SWITCH_FLAG] === true);
   });
 
   return {
@@ -528,7 +528,9 @@ async function createPostHogTransport(config: TelemetryConfig): Promise<Telemetr
       gateListener = listener;
       // Resolve immediately from cached state when available. Undefined is
       // deliberately closed until the current flag request completes.
-      listener(client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, { sendEvent: false }) === true);
+      listener(
+        client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, { sendFeatureFlagEvent: false }) === true,
+      );
     },
   };
 }
