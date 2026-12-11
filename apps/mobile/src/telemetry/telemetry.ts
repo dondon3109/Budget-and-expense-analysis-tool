@@ -528,7 +528,9 @@ async function createPostHogTransport(config: TelemetryConfig): Promise<Telemetr
       gateListener = listener;
       // Resolve immediately from cached state when available. Undefined is
       // deliberately closed until the current flag request completes.
-      listener(client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, { sendFeatureFlagEvent: false }) === true);
+      listener(
+        client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, { sendFeatureFlagEvent: false }) === true,
+      );
     },
   };
 }
