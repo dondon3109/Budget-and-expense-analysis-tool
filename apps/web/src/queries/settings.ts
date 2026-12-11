@@ -1,4 +1,4 @@
-import type { MonthlyReportSettings, WorkspaceSettings } from "@zoption/shared";
+import type { MonthlyReportSettingsInput, WorkspaceSettings } from "@zoption/shared";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -48,17 +48,22 @@ export function useUpdateWorkspaceSettings(workspace: AuthenticatedWorkspace) {
   });
 }
 
-export function useMonthlyReportSettings(workspace: AuthenticatedWorkspace) {
+export function useMonthlyReportSettings(
+  workspace: AuthenticatedWorkspace,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: queryKeys.monthlyReportSettings(workspace),
     queryFn: () => getMonthlyReportSettings(workspace),
+    enabled: options.enabled ?? true,
   });
 }
 
 export function useUpdateMonthlyReportSettings(workspace: AuthenticatedWorkspace) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: MonthlyReportSettings) => updateMonthlyReportSettings(workspace, input),
+    mutationFn: (input: MonthlyReportSettingsInput) =>
+      updateMonthlyReportSettings(workspace, input),
     onSuccess: (settings) => {
       queryClient.setQueryData(queryKeys.monthlyReportSettings(workspace), settings);
     },

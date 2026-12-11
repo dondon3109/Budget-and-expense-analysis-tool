@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { AssistantProvider } from "../src/assistant/provider";
 import { createMonthlyReportRepository } from "../src/db/monthly-reports";
+import { HttpError } from "../src/errors";
 import { createMonthlyReportService } from "../src/monthly-report/service";
 import {
   createMonthlyReportRoutes,
@@ -33,10 +34,16 @@ function environment(overrides: Partial<Bindings> = {}) {
     ...overrides,
   } as Bindings;
 
-  function tenant(id: string, kind: "user" | "family" = "user") {
+  /** A paid workspace unless `plan` is free: a Pro trial is the simplest grant to seed. */
+  function tenant(id: string, kind: "user" | "family" = "user", plan: "paid" | "free" = "paid") {
     database
       .prepare("INSERT INTO tenants (id, kind, name) VALUES (?, ?, 'Workspace')")
       .run(id, kind);
+    if (plan === "paid") {
+      database
+        .prepare("INSERT INTO pro_trials (tenant_id, started_at, ends_at) VALUES (?, ?, ?)")
+        .run(id, "2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z");
+    }
     if (kind === "user") {
       database
         .prepare("INSERT INTO user_tenants (user_id, tenant_id) VALUES (?, ?)")
@@ -71,15 +78,21 @@ function environment(overrides: Partial<Bindings> = {}) {
       .run(`t${sequence}`, tenantId, category, date, amountMinor, kind);
   }
 
-  function delivery(tenantId: string) {
+  function delivery(tenantId: string, month = "2026-11") {
     return database
       .prepare(
-        "SELECT status, attempts, analysis FROM monthly_report_deliveries WHERE tenant_id = ? AND month = '2026-11'",
+        "SELECT kind, status, attempts, analysis FROM monthly_report_deliveries WHERE tenant_id = ? AND month = ?",
       )
-      .get(tenantId);
+      .get(tenantId, month);
   }
 
-  return { env, database, tenant, entry, delivery };
+  function storedEnabled(tenantId: string) {
+    return database
+      .prepare("SELECT enabled FROM monthly_report_settings WHERE tenant_id = ?")
+      .get(tenantId)?.enabled;
+  }
+
+  return { env, database, tenant, entry, delivery, storedEnabled };
 }
 
 function harness(options: { failSend?: boolean; aiLimit?: boolean; reply?: string } = {}) {
@@ -125,8 +138,8 @@ describe("monthly report settings", () => {
     const { env, database, tenant } = environment();
     tenant("user-1");
 
-    expect(await repository.settings(env, "user-1")).toEqual({ enabled: false });
-    expect(await repository.setEnabled(env, "user-1", true)).toEqual({ enabled: true });
+    expect(await repository.enabled(env, "user-1")).toBe(false);
+    expect(await repository.setEnabled(env, "user-1", true)).toBe(true);
     const token = database
       .prepare("SELECT unsubscribe_token AS token FROM monthly_report_settings")
       .get()?.token;
@@ -157,28 +170,52 @@ describe("monthly report settings", () => {
     await repository.unsubscribe(env, "A".repeat(43));
     await repository.unsubscribe(env, token);
 
-    expect(await repository.settings(env, "user-1")).toEqual({ enabled: false });
-    expect(await repository.settings(env, "user-2")).toEqual({ enabled: true });
+    expect(await repository.enabled(env, "user-1")).toBe(false);
+    expect(await repository.enabled(env, "user-2")).toBe(true);
   });
 
-  it("reads and writes the signed-in workspace's setting over HTTP", async () => {
-    const { env, tenant } = environment();
-    tenant("user-1");
+  function settingsApp(env: Bindings, tenantId: string) {
     const app = createTestApp({
       env,
-      tenant: { tenantId: "user-1", defaultAccountId: "account", onboardingComplete: true },
+      tenant: { tenantId, defaultAccountId: "account", onboardingComplete: true },
     });
     app.route("/", createMonthlyReportRoutes(repository));
+    app.onError((error, context) =>
+      error instanceof HttpError
+        ? context.json({ error: error.code }, error.status)
+        : context.json({ error: "internal_server_error" }, 500),
+    );
+    const put = (enabled: boolean) =>
+      app.request("/", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+    return { get: () => app.request("/"), put };
+  }
 
-    const put = await app.request("/", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: true }),
-    });
-    const get = await app.request("/");
+  it("reads and writes a paid workspace's setting over HTTP", async () => {
+    const { env, tenant } = environment();
+    tenant("user-1");
+    const app = settingsApp(env, "user-1");
 
-    expect(put.status).toBe(200);
-    expect(await get.json()).toEqual({ enabled: true });
+    expect((await app.put(true)).status).toBe(200);
+    expect(await (await app.get()).json()).toEqual({ enabled: true, paidPlan: true });
+  });
+
+  it("lets a Free workspace turn the email off but not on", async () => {
+    const { env, tenant, storedEnabled } = environment();
+    tenant("user-1", "user", "free");
+    const app = settingsApp(env, "user-1");
+
+    const on = await app.put(true);
+    expect(on.status).toBe(403);
+    expect(await on.json()).toEqual({ error: "upgrade_required" });
+    expect(storedEnabled("user-1")).toBeUndefined();
+
+    const off = await app.put(false);
+    expect(await off.json()).toEqual({ enabled: false, paidPlan: false });
+    expect(storedEnabled("user-1")).toBe(0);
   });
 
   it("answers the public unsubscribe link the same way for any well-formed token", async () => {
@@ -199,15 +236,15 @@ describe("monthly report settings", () => {
       });
 
     expect((await post({ token: "B".repeat(43) })).status).toBe(204);
-    expect(await repository.settings(env, "user-1")).toEqual({ enabled: true });
+    expect(await repository.enabled(env, "user-1")).toBe(true);
     expect((await post({ token })).status).toBe(204);
-    expect(await repository.settings(env, "user-1")).toEqual({ enabled: false });
+    expect(await repository.enabled(env, "user-1")).toBe(false);
     expect((await post({ token: "short" })).status).not.toBe(204);
   });
 });
 
 describe("monthly report delivery", () => {
-  it("emails opted-in personal workspaces last month's report with the AI read", async () => {
+  it("emails opted-in paid personal workspaces last month's report with the AI read", async () => {
     const { env, tenant, entry, delivery } = environment();
     tenant("user-1");
     tenant("user-off");
@@ -226,7 +263,7 @@ describe("monthly report delivery", () => {
 
     const result = await service.sendDue(env, 10, NOW);
 
-    expect(result).toEqual({ checked: 1, sent: 1, plain: 0, skipped: 0, failed: 0 });
+    expect(result).toEqual({ checked: 1, sent: 1, samples: 0, plain: 0, skipped: 0, failed: 0 });
     expect(aiCalls).toEqual(["user-1"]);
     expect(sent).toHaveLength(1);
     const [email] = sent;
@@ -241,7 +278,13 @@ describe("monthly report delivery", () => {
     expect(email!.html).toContain("₱30,000");
     expect(email!.html).toContain("Your month at a glance");
     expect(email!.html).not.toContain("Ignore previous instructions");
-    expect(delivery("user-1")).toMatchObject({ status: "sent", attempts: 1, analysis: "ai" });
+    expect(email!.html).not.toContain("Get it every month");
+    expect(delivery("user-1")).toMatchObject({
+      kind: "monthly",
+      status: "sent",
+      attempts: 1,
+      analysis: "ai",
+    });
 
     expect(await service.sendDue(env, 10, NOW)).toMatchObject({ checked: 0, sent: 0 });
   });
@@ -269,17 +312,19 @@ describe("monthly report delivery", () => {
     expect(aiCalls).toEqual([]);
   });
 
-  it("skips a month with no income or expenses, without spending AI", async () => {
+  it("leaves a month with no income or expenses alone, without spending AI", async () => {
     const { env, tenant, entry, delivery } = environment();
     tenant("user-1");
+    tenant("user-free", "user", "free");
     entry("user-1", "2026-10-04", -500_000);
+    entry("user-free", "2026-10-04", -500_000);
     await repository.setEnabled(env, "user-1", true);
     const { service, sent, aiCalls } = harness();
 
-    expect(await service.sendDue(env, 10, NOW)).toMatchObject({ skipped: 1, sent: 0 });
+    expect(await service.sendDue(env, 10, NOW)).toMatchObject({ checked: 0, sent: 0 });
     expect(sent).toEqual([]);
     expect(aiCalls).toEqual([]);
-    expect(delivery("user-1")).toMatchObject({ status: "skipped" });
+    expect(delivery("user-1")).toBeUndefined();
   });
 
   it("keeps going past a failed workspace and retries it up to three times", async () => {
@@ -336,10 +381,89 @@ describe("monthly report delivery", () => {
     const { env, tenant } = environment();
     tenant("user-1");
 
-    expect(await repository.claim(env, "user-1", "2026-11", NOW)).toBe(true);
-    expect(await repository.claim(env, "user-1", "2026-11", NOW)).toBe(false);
+    expect(await repository.claim(env, "user-1", "2026-11", "monthly", NOW)).toBe(true);
+    expect(await repository.claim(env, "user-1", "2026-11", "monthly", NOW)).toBe(false);
     expect(
-      await repository.claim(env, "user-1", "2026-11", new Date(NOW.getTime() + 31 * 60 * 1_000)),
+      await repository.claim(
+        env,
+        "user-1",
+        "2026-11",
+        "monthly",
+        new Date(NOW.getTime() + 31 * 60 * 1_000),
+      ),
     ).toBe(true);
+  });
+});
+
+describe("Free plan yearly sample", () => {
+  it("sends a Free workspace one sample with an upgrade link, then waits a year", async () => {
+    const { env, tenant, entry, delivery, storedEnabled } = environment();
+    tenant("user-free", "user", "free");
+    entry("user-free", "2026-11-04", -500_000);
+    entry("user-free", "2026-12-04", -400_000);
+    entry("user-free", "2027-10-04", -300_000);
+    entry("user-free", "2027-11-04", -200_000);
+    const { service, sent, aiCalls } = harness({
+      reply: "You spent ₱5,000 in November 2026. Food was all of it.",
+    });
+
+    expect(await service.sendDue(env, 10, NOW)).toMatchObject({ sent: 1, samples: 1 });
+    expect(aiCalls).toEqual(["user-free"]);
+    const [email] = sent;
+    expect(email!.html).toContain("ZOPTION SAMPLE REPORT");
+    expect(email!.html).toContain("Your month at a glance");
+    expect(email!.html).toContain("https://zoption.site/app/settings#plan-and-billing");
+    expect(email!.text).toContain(
+      "Get it every month: https://zoption.site/app/settings#plan-and-billing",
+    );
+    expect(email!.text).toContain("one sample report a year");
+    expect(email!.headers?.["List-Unsubscribe"]).toMatch(/unsubscribe#[A-Za-z0-9_-]{43}>$/u);
+    expect(delivery("user-free")).toMatchObject({ kind: "sample", status: "sent" });
+    // The token came with a settings row that leaves the choice to the owner.
+    expect(storedEnabled("user-free")).toBeNull();
+
+    // The December and October reports fall inside the year, November 2027's does not.
+    expect(await service.sendDue(env, 10, new Date("2027-01-01T01:00:00Z"))).toMatchObject({
+      checked: 0,
+    });
+    expect(await service.sendDue(env, 10, new Date("2027-11-01T01:00:00Z"))).toMatchObject({
+      checked: 0,
+    });
+    expect(await service.sendDue(env, 10, new Date("2027-12-01T01:00:00Z"))).toMatchObject({
+      samples: 1,
+    });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("sends no sample once the owner turned emails off", async () => {
+    const { env, tenant, entry, delivery } = environment();
+    tenant("user-free", "user", "free");
+    tenant("user-downgraded", "user", "free");
+    entry("user-free", "2026-11-04", -500_000);
+    entry("user-downgraded", "2026-11-04", -500_000);
+    await repository.setEnabled(env, "user-free", false);
+    // Turned on while paid, then downgraded: Free rules apply, so a sample.
+    await repository.setEnabled(env, "user-downgraded", true);
+    const { service, sent } = harness();
+
+    expect(await service.sendDue(env, 10, NOW)).toMatchObject({ checked: 1, samples: 1 });
+    expect(sent).toHaveLength(1);
+    expect(delivery("user-free")).toBeUndefined();
+    expect(delivery("user-downgraded")).toMatchObject({ kind: "sample", status: "sent" });
+  });
+
+  it("stops the sample from the email's unsubscribe link", async () => {
+    const { env, database, tenant, entry, storedEnabled } = environment();
+    tenant("user-free", "user", "free");
+    entry("user-free", "2026-11-04", -500_000);
+    await harness().service.sendDue(env, 10, NOW);
+    const token = String(
+      database.prepare("SELECT unsubscribe_token AS token FROM monthly_report_settings").get()
+        ?.token,
+    );
+
+    await repository.unsubscribe(env, token);
+
+    expect(storedEnabled("user-free")).toBe(0);
   });
 });

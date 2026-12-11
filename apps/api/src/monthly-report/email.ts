@@ -1,4 +1,5 @@
 import { escapeHtml } from "../account-email";
+import type { MonthlyReportKind } from "../db/monthly-reports";
 import {
   formatReportMoney,
   percentChange,
@@ -24,6 +25,8 @@ const FONT = "Geist, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-s
 
 export interface MonthlyReportLinks {
   appUrl: string;
+  /** Plan and billing in settings, for the Free sample's upgrade button. */
+  upgradeUrl: string;
   unsubscribeUrl: string;
 }
 
@@ -53,15 +56,24 @@ function categoryChange(expenseMinor: number, previousMinor: number): string {
   return change > 0 ? `+${change}%` : `${change}%`;
 }
 
+const SAMPLE_UPGRADE_TEXT =
+  "This is your free sample report for the year. Zoption Budget and Pro send it every month.";
+
 /**
  * The report email. Every value that came from the workspace (category names) or the model (the
- * analysis) is escaped; the analysis is already plain text without links (`cleanAnalysis`).
+ * analysis) is escaped; the analysis is already plain text without links (`cleanAnalysis`). A
+ * Free workspace's yearly `sample` adds an upgrade offer and says why it arrived.
  */
 export function renderMonthlyReportEmail(
   summary: MonthlyReportSummary,
   analysis: string | null,
   links: MonthlyReportLinks,
+  kind: MonthlyReportKind = "monthly",
 ): RenderedReport {
+  const sample = kind === "sample";
+  const reason = sample
+    ? "You get one sample report a year on the Zoption Free plan."
+    : "You get this email because you turned on monthly reports in Zoption.";
   const money = (minor: number) => formatReportMoney(minor, summary.currency);
   const net = summary.incomeMinor - summary.expenseMinor;
   const month = summary.period.label;
@@ -113,9 +125,10 @@ export function renderMonthlyReportEmail(
           "",
         ]
       : []),
+    ...(sample ? [SAMPLE_UPGRADE_TEXT, `Get it every month: ${links.upgradeUrl}`, ""] : []),
     `Open Zoption: ${links.appUrl}`,
     "",
-    "You get this email because you turned on monthly reports in Zoption.",
+    reason,
     `Stop these emails: ${links.unsubscribeUrl}`,
   ].join("\n");
 
@@ -169,6 +182,18 @@ export function renderMonthlyReportEmail(
           </td></tr>`
       : "";
 
+  const primaryButton = `display:inline-block;background:${COLOR.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:10px;`;
+  const secondaryButton = `display:inline-block;background:${COLOR.surface};color:${COLOR.brand};border:1px solid ${COLOR.border};text-decoration:none;font-weight:700;font-size:15px;padding:11px 21px;border-radius:10px;`;
+  const upgradeHtml = sample
+    ? `
+          <tr><td style="padding:24px 32px 0;">
+            <div style="border:1px solid ${COLOR.border};border-radius:12px;padding:18px 20px;">
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${COLOR.ink};">${escapeHtml(SAMPLE_UPGRADE_TEXT)}</p>
+              <a href="${escapeHtml(links.upgradeUrl)}" style="${primaryButton}">Get it every month</a>
+            </div>
+          </td></tr>`
+    : "";
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title></head>
@@ -177,19 +202,19 @@ export function renderMonthlyReportEmail(
     <tr><td align="center" style="padding:24px 12px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${COLOR.surface};border:1px solid ${COLOR.border};border-radius:16px;">
           <tr><td style="padding:28px 32px 0;">
-            <div style="font-size:13px;font-weight:700;color:${COLOR.brand};letter-spacing:0.02em;">ZOPTION MONTHLY REPORT</div>
+            <div style="font-size:13px;font-weight:700;color:${COLOR.brand};letter-spacing:0.02em;">${sample ? "ZOPTION SAMPLE REPORT" : "ZOPTION MONTHLY REPORT"}</div>
             <h1 style="margin:6px 0 0;font-size:24px;line-height:1.25;color:${COLOR.ink};">Your ${escapeHtml(month)} spending</h1>
           </td></tr>
           <tr><td style="padding:20px 32px 0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="6"><tr>${stat("Spent", money(summary.expenseMinor), COLOR.expenseText)}${stat("Earned", money(summary.incomeMinor), COLOR.incomeText)}${stat(net >= 0 ? "Left over" : "Overspent", money(Math.abs(net)), net >= 0 ? COLOR.ink : COLOR.expenseText)}
             </tr></table>
             <p style="margin:12px 0 0;font-size:14px;color:${COLOR.muted};">${escapeHtml(change)}</p>
-          </td></tr>${analysisHtml}${categoriesHtml}
+          </td></tr>${analysisHtml}${categoriesHtml}${upgradeHtml}
           <tr><td style="padding:28px 32px;">
-            <a href="${escapeHtml(links.appUrl)}" style="display:inline-block;background:${COLOR.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:10px;">Open Zoption</a>
+            <a href="${escapeHtml(links.appUrl)}" style="${sample ? secondaryButton : primaryButton}">Open Zoption</a>
           </td></tr>
       </table>
-      <p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;color:${COLOR.muted};">You get this email because you turned on monthly reports in Zoption. <a href="${escapeHtml(links.unsubscribeUrl)}" style="color:${COLOR.muted};">Stop these emails</a></p>
+      <p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;color:${COLOR.muted};">${escapeHtml(reason)} <a href="${escapeHtml(links.unsubscribeUrl)}" style="color:${COLOR.muted};">Stop these emails</a></p>
     </td></tr>
   </table>
 </body>

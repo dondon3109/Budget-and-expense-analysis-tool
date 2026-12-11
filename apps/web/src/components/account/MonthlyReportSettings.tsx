@@ -1,8 +1,13 @@
+import { Link } from "react-router-dom";
+
 import type { AuthenticatedWorkspace } from "../../lib/workspace";
 import { useMonthlyReportSettings, useUpdateMonthlyReportSettings } from "../../queries/settings";
 import "./SoundAndMotionSettings.css";
 
-/** The opt-in for last month's report by email, sent in the first days of each month. */
+/**
+ * The opt-in for last month's report by email, sent in the first days of each month. Budget and
+ * Pro get the switch; Free is told the report comes with them and gets one sample a year.
+ */
 export function MonthlyReportSettings({ workspace }: { workspace: AuthenticatedWorkspace }) {
   const settingsQuery = useMonthlyReportSettings(workspace);
   const updateSettings = useUpdateMonthlyReportSettings(workspace);
@@ -29,6 +34,17 @@ export function MonthlyReportSettings({ workspace }: { workspace: AuthenticatedW
         <p className="form-error" role="alert">
           Your monthly report setting could not be loaded. Refresh the page to try again.
         </p>
+      ) : settingsQuery.data?.paidPlan === false ? (
+        <div className="settings-switch-row">
+          <div>
+            <strong>Get your spending report every month</strong>
+            <p>
+              Monthly report emails come with Zoption Budget and Pro: your totals, top categories,
+              and a short AI-written read of the month. On the Free plan you get one sample report a
+              year. <Link to="/app/settings#plan-and-billing">See plans</Link>
+            </p>
+          </div>
+        </div>
       ) : (
         <div className="settings-switch-row">
           <div>

@@ -221,6 +221,7 @@ describe("monthly report analysis", () => {
 describe("monthly report email", () => {
   const links = {
     appUrl: "https://zoption.site/app",
+    upgradeUrl: "https://zoption.site/app/settings#plan-and-billing",
     unsubscribeUrl: "https://zoption.site/email/monthly-report/unsubscribe#token",
   };
 
@@ -238,6 +239,21 @@ describe("monthly report email", () => {
     }
     expect(email.html).toContain("up 20%");
     expect(email.html).not.toMatch(/gradient/iu);
+  });
+
+  it("adds the upgrade offer only to the Free yearly sample", () => {
+    const monthly = renderMonthlyReportEmail(summary(), null, links);
+    const sample = renderMonthlyReportEmail(summary(), null, links, "sample");
+
+    expect(monthly.html).not.toContain(links.upgradeUrl);
+    expect(monthly.text).toContain("you turned on monthly reports");
+    for (const part of [sample.html, sample.text]) {
+      expect(part).toContain(links.upgradeUrl);
+      expect(part).toContain("Zoption Budget and Pro send it every month.");
+      expect(part).toContain("one sample report a year");
+      expect(part).toContain(links.unsubscribeUrl);
+    }
+    expect(sample.html).not.toMatch(/gradient/iu);
   });
 
   it("leaves the AI section out of a plain report", () => {

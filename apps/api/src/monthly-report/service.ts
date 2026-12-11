@@ -12,7 +12,9 @@ import { loadMonthlyReportSummary } from "./summary";
 
 export interface MonthlyReportSweepResult {
   checked: number;
+  /** Every email sent, Free samples included. */
   sent: number;
+  samples: number;
   /** Sent without the AI section: the AI pool was used up, the assistant is off, or it failed. */
   plain: number;
   skipped: number;
@@ -35,7 +37,13 @@ function reportLinks(env: Bindings, token: string): MonthlyReportLinks | null {
     // The token rides in the fragment, so it never reaches a server log or a Referer header.
     const unsubscribe = new URL("/email/monthly-report/unsubscribe", configured);
     unsubscribe.hash = token;
-    return { appUrl: new URL("/app", configured).href, unsubscribeUrl: unsubscribe.href };
+    const upgrade = new URL("/app/settings", configured);
+    upgrade.hash = "plan-and-billing";
+    return {
+      appUrl: new URL("/app", configured).href,
+      upgradeUrl: upgrade.href,
+      unsubscribeUrl: unsubscribe.href,
+    };
   } catch {
     return null;
   }
@@ -91,9 +99,10 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
 
   return {
     /**
-     * Sends last month's report to up to `limit` opted-in workspaces. Runs only in the first
-     * days of a Manila month; each workspace is claimed, built, and sent on its own, so one bad
-     * workspace (a failed query, a SUM overflow) never stops the others.
+     * Sends last month's report to up to `limit` workspaces: Budget and Pro ones that turned it
+     * on, and Free ones due their yearly sample. Runs only in the first days of a Manila month;
+     * each workspace is claimed, built, and sent on its own, so one bad workspace (a failed query,
+     * a SUM overflow) never stops the others.
      */
     async sendDue(
       env: Bindings,
@@ -103,6 +112,7 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
       const result: MonthlyReportSweepResult = {
         checked: 0,
         sent: 0,
+        samples: 0,
         plain: 0,
         skipped: 0,
         failed: 0,
@@ -110,10 +120,10 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
       if (!isReportWindow(now) || !emailConfigured(env, injected.sender)) return result;
 
       const period = previousReportPeriod(now);
-      const due = await repository.due(env, period.month, now, limit);
-      for (const { tenantId, unsubscribeToken } of due) {
+      const due = await repository.due(env, period, now, limit);
+      for (const { tenantId, kind } of due) {
         result.checked += 1;
-        if (!(await repository.claim(env, tenantId, period.month, now))) continue;
+        if (!(await repository.claim(env, tenantId, period.month, kind, now))) continue;
         try {
           const summary = await loadMonthlyReportSummary(env, tenantId, period);
           if (summary.entryCount === 0) {
@@ -121,13 +131,13 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
             result.skipped += 1;
             continue;
           }
-          const links = reportLinks(env, unsubscribeToken);
+          const links = reportLinks(env, await repository.unsubscribeToken(env, tenantId));
           if (!links) throw new Error("monthly_report_links_unavailable");
           const recipient = await recipientAddress(env, tenantId, injected.fetcher);
           if (!recipient) throw new Error("monthly_report_recipient_unavailable");
 
           const analysis = await analysisFor(env, tenantId, summary);
-          const email = renderMonthlyReportEmail(summary, analysis, links);
+          const email = renderMonthlyReportEmail(summary, analysis, links, kind);
           const sender = injected.sender ?? createResendSender(env.RESEND_API_KEY ?? "");
           await sender.send({
             to: recipient,
@@ -135,15 +145,16 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
             ...email,
             headers: { "List-Unsubscribe": `<${links.unsubscribeUrl}>` },
           });
-          const kind = analysis ? "ai" : "plain";
+          const analysisKind = analysis ? "ai" : "plain";
           await repository.finish(
             env,
             tenantId,
             period.month,
-            { status: "sent", analysis: kind },
+            { status: "sent", analysis: analysisKind },
             now,
           );
           result.sent += 1;
+          if (kind === "sample") result.samples += 1;
           if (!analysis) result.plain += 1;
         } catch (error) {
           result.failed += 1;

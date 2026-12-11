@@ -1,7 +1,8 @@
 import {
-  monthlyReportSettingsSchema,
+  monthlyReportSettingsResponseSchema,
   workspaceSettingsSchema,
   type MonthlyReportSettings,
+  type MonthlyReportSettingsInput,
   type WorkspaceSettings,
 } from "@zoption/shared";
 
@@ -30,14 +31,16 @@ export async function updateWorkspaceSettings(
 export async function getMonthlyReportSettings(
   workspace: AuthenticatedWorkspace,
 ): Promise<MonthlyReportSettings> {
-  return monthlyReportSettingsSchema.parse(await requestJson(workspace, "/api/app/monthly-report"));
+  return monthlyReportSettingsResponseSchema.parse(
+    await requestJson(workspace, "/api/app/monthly-report"),
+  );
 }
 
 export async function updateMonthlyReportSettings(
   workspace: AuthenticatedWorkspace,
-  input: MonthlyReportSettings,
+  input: MonthlyReportSettingsInput,
 ): Promise<MonthlyReportSettings> {
-  return monthlyReportSettingsSchema.parse(
+  return monthlyReportSettingsResponseSchema.parse(
     await requestJson(workspace, "/api/app/monthly-report", {
       method: "PUT",
       body: JSON.stringify(input),

@@ -11,21 +11,19 @@ import {
 
 import { tenants, timestamps } from "./schema-tenants";
 
-// Monthly spending report emails (0099_monthly_report_emails.sql). No settings row means off.
+// Monthly spending report emails (0099_monthly_report_emails.sql). `enabled` is NULL until the
+// owner chooses: Budget and Pro need 1 for the monthly email, and Free gets a yearly sample unless 0.
 export const monthlyReportSettings = sqliteTable(
   "monthly_report_settings",
   {
     tenantId: text("tenant_id")
       .primaryKey()
       .references(() => tenants.id, { onDelete: "cascade" }),
-    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    enabled: integer("enabled", { mode: "boolean" }),
     unsubscribeToken: text("unsubscribe_token").notNull(),
     ...timestamps,
   },
-  (table) => [
-    uniqueIndex("monthly_report_settings_token_unique").on(table.unsubscribeToken),
-    index("monthly_report_settings_enabled_idx").on(table.enabled),
-  ],
+  (table) => [uniqueIndex("monthly_report_settings_token_unique").on(table.unsubscribeToken)],
 );
 
 export const monthlyReportDeliveries = sqliteTable(
@@ -36,6 +34,7 @@ export const monthlyReportDeliveries = sqliteTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     /** The reported month, `YYYY-MM`. */
     month: text("month").notNull(),
+    kind: text("kind", { enum: ["monthly", "sample"] }).notNull(),
     status: text("status", { enum: ["claimed", "sent", "skipped", "failed"] }).notNull(),
     attempts: integer("attempts").notNull().default(0),
     analysis: text("analysis", { enum: ["ai", "plain"] }),
@@ -44,6 +43,13 @@ export const monthlyReportDeliveries = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.tenantId, table.month] }),
+    index("monthly_report_deliveries_sample_idx").on(
+      table.tenantId,
+      table.kind,
+      table.status,
+      table.month,
+    ),
+    check("monthly_report_deliveries_kind_check", sql`${table.kind} IN ('monthly', 'sample')`),
     check(
       "monthly_report_deliveries_status_check",
       sql`${table.status} IN ('claimed', 'sent', 'skipped', 'failed')`,

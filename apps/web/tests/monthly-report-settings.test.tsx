@@ -45,8 +45,8 @@ afterEach(() => {
 
 describe("MonthlyReportSettings", () => {
   it("turns the monthly report email on", async () => {
-    getMonthlyReportSettings.mockResolvedValue({ enabled: false });
-    updateMonthlyReportSettings.mockResolvedValue({ enabled: true });
+    getMonthlyReportSettings.mockResolvedValue({ enabled: false, paidPlan: true });
+    updateMonthlyReportSettings.mockResolvedValue({ enabled: true, paidPlan: true });
     renderWithQueries(<MonthlyReportSettings workspace={workspace} />);
 
     const toggle = screen.getByRole("switch", { name: "Email me a monthly spending report" });
@@ -60,7 +60,7 @@ describe("MonthlyReportSettings", () => {
   });
 
   it("says so when the setting cannot be saved", async () => {
-    getMonthlyReportSettings.mockResolvedValue({ enabled: true });
+    getMonthlyReportSettings.mockResolvedValue({ enabled: true, paidPlan: true });
     updateMonthlyReportSettings.mockRejectedValue(new Error("offline"));
     renderWithQueries(<MonthlyReportSettings workspace={workspace} />);
 
@@ -70,6 +70,18 @@ describe("MonthlyReportSettings", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be saved");
     expect(toggle).toBeChecked();
+  });
+
+  it("shows a Free workspace the upgrade notice instead of the switch", async () => {
+    getMonthlyReportSettings.mockResolvedValue({ enabled: false, paidPlan: false });
+    renderWithQueries(<MonthlyReportSettings workspace={workspace} />);
+
+    expect(await screen.findByText("Get your spending report every month")).toBeVisible();
+    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute(
+      "href",
+      "/app/settings#plan-and-billing",
+    );
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 });
 
