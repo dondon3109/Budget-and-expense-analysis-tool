@@ -1,7 +1,12 @@
-import type { WorkspaceSettings } from "@zoption/shared";
+import type { MonthlyReportSettings, WorkspaceSettings } from "@zoption/shared";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getWorkspaceSettings, updateWorkspaceSettings } from "../lib/api";
+import {
+  getMonthlyReportSettings,
+  getWorkspaceSettings,
+  updateMonthlyReportSettings,
+  updateWorkspaceSettings,
+} from "../lib/api";
 import { queryKeys } from "../lib/queryKeys";
 import type { AuthenticatedWorkspace } from "../lib/workspace";
 import { rememberedWorkspaceCurrency, rememberWorkspaceCurrency } from "../lib/workspaceCurrency";
@@ -39,6 +44,23 @@ export function useUpdateWorkspaceSettings(workspace: AuthenticatedWorkspace) {
       queryClient.setQueryData(queryKeys.workspaceSettings(workspace), settings);
       // Dashboard totals and balances are computed in the workspace currency on the server.
       await queryClient.invalidateQueries({ queryKey: queryKeys.workspace(workspace) });
+    },
+  });
+}
+
+export function useMonthlyReportSettings(workspace: AuthenticatedWorkspace) {
+  return useQuery({
+    queryKey: queryKeys.monthlyReportSettings(workspace),
+    queryFn: () => getMonthlyReportSettings(workspace),
+  });
+}
+
+export function useUpdateMonthlyReportSettings(workspace: AuthenticatedWorkspace) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: MonthlyReportSettings) => updateMonthlyReportSettings(workspace, input),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(queryKeys.monthlyReportSettings(workspace), settings);
     },
   });
 }

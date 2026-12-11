@@ -7,6 +7,8 @@ export interface EmailSender {
     subject: string;
     html: string;
     text: string;
+    /** Extra message headers, such as `List-Unsubscribe`. */
+    headers?: Record<string, string>;
   }): Promise<unknown>;
 }
 

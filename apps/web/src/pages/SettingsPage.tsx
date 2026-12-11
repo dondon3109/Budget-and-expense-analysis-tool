@@ -11,6 +11,7 @@ import { EmailSettings } from "../components/account/EmailSettings";
 import { HelpAndContactSettings } from "../components/account/HelpAndContactSettings";
 import { PasswordSettings } from "../components/account/PasswordSettings";
 import { GoalSettings } from "../components/account/GoalSettings";
+import { MonthlyReportSettings } from "../components/account/MonthlyReportSettings";
 import { ProfileSettings } from "../components/account/ProfileSettings";
 import { SoundAndMotionSettings } from "../components/account/SoundAndMotionSettings";
 import { VoiceLanguageSettings } from "../components/account/VoiceLanguageSettings";
@@ -39,6 +40,7 @@ const SETTINGS_SECTION_BY_HASH: Record<string, string> = {
   "#shared-links": "shared-links",
   "#workspace-currency": "workspace-currency",
   "#primary-goal": "primary-goal",
+  "#monthly-report": "monthly-report",
   "#voice-language": "voice-language",
   "#voice-settings": "voice-language",
   "#about": "about",
@@ -101,6 +103,8 @@ export function SettingsPage() {
           {user && <CurrencySettings workspace={userWorkspace(user)} />}
 
           {user && <GoalSettings workspace={userWorkspace(user)} />}
+
+          {user && <MonthlyReportSettings workspace={userWorkspace(user)} />}
 
           {user && <CustomerReviewSettings workspace={userWorkspace(user)} />}
 

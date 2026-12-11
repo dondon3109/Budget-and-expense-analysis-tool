@@ -14,6 +14,7 @@ import { googlePlayRepository } from "./db/google-play";
 import { compactMobileSyncChanges } from "./db/mobile-sync";
 import { familyAlerts } from "./family-alerts";
 import { refreshDailyFxRates } from "./fx/rates";
+import { monthlyReportService } from "./monthly-report/service";
 import { creditDueInterest } from "./interest/scheduled-credit";
 import { handleQueuedJob } from "./job-handler";
 import type { JobMessage } from "./jobs";
@@ -137,6 +138,18 @@ export default {
         const trialEmails = await trialEmailService.sendDue(env, 50);
         if (trialEmails.checked > 0) {
           console.log(JSON.stringify({ message: "Trial emails processed", ...trialEmails }));
+        }
+      });
+      // Returns at once outside the first mornings of a Manila month; a small batch per tick keeps
+      // a slow AI provider from holding up the next tick.
+      await runJob("monthly-reports", async () => {
+        const reports = await monthlyReportService.sendDue(
+          env,
+          10,
+          new Date(controller.scheduledTime),
+        );
+        if (reports.checked > 0) {
+          console.log(JSON.stringify({ message: "Monthly reports processed", ...reports }));
         }
       });
       await runJob("rate-limit-cleanup", async () => {

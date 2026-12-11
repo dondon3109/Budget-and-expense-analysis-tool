@@ -6,6 +6,7 @@ All notable product changes are documented here.
 
 ### Added
 
+- Monthly spending report email: turn it on in Account Settings on the web to get last month's totals, top categories, the change from the month before, and a short AI-written read of the month in the first days of each month. The AI sees only totals, never your notes or descriptions, and uses one AI request from your monthly allowance; when the allowance is used up, the email comes without the AI part. Every email has a link to stop them.
 - New workspaces, guest workspaces, and existing personal workspaces get a default Clothing expense category.
 - Android: after one Not now on the Google Play update prompt, Zoption asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
 - Android: create a Zoption account with your email and a password from the sign-in screen, with a confirmation email when one is needed.

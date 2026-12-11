@@ -1,0 +1,52 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import { tenants, timestamps } from "./schema-tenants";
+
+// Monthly spending report emails (0099_monthly_report_emails.sql). No settings row means off.
+export const monthlyReportSettings = sqliteTable(
+  "monthly_report_settings",
+  {
+    tenantId: text("tenant_id")
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    unsubscribeToken: text("unsubscribe_token").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("monthly_report_settings_token_unique").on(table.unsubscribeToken),
+    index("monthly_report_settings_enabled_idx").on(table.enabled),
+  ],
+);
+
+export const monthlyReportDeliveries = sqliteTable(
+  "monthly_report_deliveries",
+  {
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** The reported month, `YYYY-MM`. */
+    month: text("month").notNull(),
+    status: text("status", { enum: ["claimed", "sent", "skipped", "failed"] }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    analysis: text("analysis", { enum: ["ai", "plain"] }),
+    claimedAt: text("claimed_at").notNull(),
+    finishedAt: text("finished_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tenantId, table.month] }),
+    check(
+      "monthly_report_deliveries_status_check",
+      sql`${table.status} IN ('claimed', 'sent', 'skipped', 'failed')`,
+    ),
+  ],
+);

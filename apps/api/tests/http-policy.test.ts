@@ -10,12 +10,14 @@ import {
   supportBodyLimits,
 } from "../src/http/body-limits";
 import {
+  PUBLIC_MONTHLY_REPORT_RATE_LIMITS,
   PUBLIC_SHARE_RATE_LIMITS,
   SUPPORT_CHAT_RATE_LIMITS,
   appRateLimitFor,
   billingWebhookRateLimits,
   createAppRateLimit,
   createBillingWebhookRateLimit,
+  createPublicMonthlyReportRateLimit,
   createPublicShareRateLimit,
   createSupportRateLimit,
   type RateLimitIdentity,
@@ -378,6 +380,22 @@ describe("public rate limit policy", () => {
     expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
       ["192.0.2.7", "public-share-read-minute"],
       ["missing-cf-connecting-ip", "public-share-read-minute"],
+    ]);
+  });
+
+  it("keys monthly report unsubscribe posts by client IP", async () => {
+    expect(PUBLIC_MONTHLY_REPORT_RATE_LIMITS).toEqual([
+      { scope: "public-monthly-report-minute", limit: 10, windowSeconds: MINUTE },
+    ]);
+    const consumed: Consumed[] = [];
+    const app = appWith(createPublicMonthlyReportRateLimit(capturingRateLimiter(consumed)));
+
+    await send(app, "POST", "/api/public/monthly-report/unsubscribe", { clientIp: "192.0.2.8" });
+    await send(app, "POST", "/api/public/monthly-report/unsubscribe");
+
+    expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
+      ["192.0.2.8", "public-monthly-report-minute"],
+      ["missing-cf-connecting-ip", "public-monthly-report-minute"],
     ]);
   });
 
