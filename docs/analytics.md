@@ -6,11 +6,12 @@ Zoption consolidates its analytics and observability infrastructure into a singl
 
 Legacy third-party tracking mechanisms—specifically **Google Analytics 4** and the **Cloudflare Web Analytics** client beacon (`beacon.min.js`)—have been completely removed from the frontend application, dependencies, Content Security Policy (CSP), and documentation.
 
-PostHog serves three distinct, privacy-isolated telemetry channels:
+PostHog serves four distinct, privacy-isolated telemetry channels:
 
 1. **Public site pageviews, web app funnel and feature-usage events, Core Web Vitals, and web app error reports** (Client-side, memory-only; `$exception` in Error Tracking, sanitized like mobile)
 2. **AI Observability** (Server-side Worker metadata, `$ai_generation`)
 3. **Android crash telemetry and product events** (Client-side mobile, sanitized `$exception` in Error Tracking plus named feature events)
+4. **Billing subscription changes** (Server-side Worker, anonymous `billing_subscription_updated`, section 2.3.1)
 
 All telemetry is strictly bounded to protect financial privacy and operate within PostHog's generous Free Tier. The one personal data it carries is the signed-in account's identity (section 2.0), so the web and mobile app events read per account in PostHog's Persons view.
 
@@ -87,6 +88,14 @@ Server-side telemetry in `apps/api/src/assistant/posthog-ai.ts` records operatio
 - **Allowed Fields**: Random trace/generation IDs, model identifier (e.g., `deepseek-chat`), prompt token count, completion token count, latency (ms), HTTP response status, stop reason.
 - **Prohibited Fields**: No user prompts, no AI assistant answers, no tool arguments or outputs, no financial ledger context, no tenant/user identifiers.
 - **Person Profile Disabled**: `$process_person_profile: false` is attached to every event.
+
+### 2.3.1 Server-Side Billing Events (`billing_subscription_updated`)
+
+`apps/api/src/billing/posthog-billing.ts` sends one `billing_subscription_updated` event each time a PayPal or Dodo webhook changes a stored subscription (repository outcome `applied`; duplicate and stale deliveries send nothing). It runs only in production (`POSTHOG_AI_ENVIRONMENT=production`) with the same `POSTHOG_HOST` and `POSTHOG_PROJECT_TOKEN` as AI observability, and a failed or slow capture (2 s timeout) never changes the webhook's answer.
+
+- **Allowed Fields**: `provider` (`paypal` or `dodo`), `provider_event_type` (the provider's own event name, such as `BILLING.SUBSCRIPTION.ACTIVATED` or `subscription.renewed`), `plan` and `interval` (from `configuredPlan`, null for an unknown plan id), `status`, `cancel_at_period_end`, `revocation` (a refund or lost dispute).
+- **Not linked to a person**: the Worker cannot see a subscriber's Analytics choice, so each event has a random `distinct_id`, `$process_person_profile: false`, `$geoip_disable: true`, and `$ip: "0.0.0.0"`. No user, tenant, subscription, customer, or checkout ids, no email, and no amounts are sent. The events count plan starts, renewals, changes, and endings; they cannot be joined to a person's funnel.
+- **Not covered**: Google Play purchases, because the app re-reports a purchase and the daily recheck re-reads every token, so each read would count again.
 
 ### 2.4 Android Crash Telemetry (`$exception`)
 

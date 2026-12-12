@@ -9,6 +9,7 @@ import {
   normalizeDodoSubscriptionStatus,
   verifyDodoWebhook,
 } from "../billing/dodo";
+import { applySubscriptionEventAndRecord } from "../billing/posthog-billing";
 import type { BillingRepository } from "../db/billing";
 import { HttpError } from "../errors";
 import type { AppEnvironment, Bindings } from "../types";
@@ -145,7 +146,7 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       }
 
       const occurredAt = new Date().toISOString();
-      const applyOutcome = await repository.applySubscriptionEvent(context.env, {
+      const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
         provider: "dodo",
         providerEventId: eventId,
         type: eventType,
@@ -244,7 +245,7 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       throw pendingProvider("The billing provider has not confirmed the paid period yet.");
     }
 
-    const applyOutcome = await repository.applySubscriptionEvent(context.env, {
+    const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
       provider: "dodo",
       providerEventId: eventId,
       type: eventType,

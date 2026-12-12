@@ -10,6 +10,7 @@ import {
   normalizePayPalSubscriptionStatus,
   verifyPayPalWebhook,
 } from "../billing/paypal";
+import { applySubscriptionEventAndRecord } from "../billing/posthog-billing";
 import type { BillingRepository } from "../db/billing";
 import { HttpError } from "../errors";
 import type { AppEnvironment, Bindings } from "../types";
@@ -214,7 +215,7 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
         return context.json({ received: true });
       }
 
-      const applyOutcome = await repository.applySubscriptionEvent(context.env, {
+      const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
         provider: "paypal",
         providerEventId: eventId,
         type: eventType,
@@ -326,7 +327,7 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
       );
     }
 
-    const applyOutcome = await repository.applySubscriptionEvent(context.env, {
+    const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
       provider: "paypal",
       providerEventId: eventId,
       type: eventType,
