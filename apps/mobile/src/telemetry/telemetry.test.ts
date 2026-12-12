@@ -6,10 +6,12 @@ import {
   DEFAULT_POSTHOG_HOST,
   extractErrorName,
   forwardUncaughtErrors,
+  killSwitchAnswer,
   messageFreeFrames,
   normalizedStackShape,
   normalizeCrashToken,
   parseTelemetryConfig,
+  releaseAppProperties,
   REMOTE_KILL_SWITCH_FLAG,
   sanitizeError,
   type SanitizedCrashReport,
@@ -183,7 +185,7 @@ describe("createPostHogOptions", () => {
       captureAppLifecycleEvents: false,
       enableSessionReplay: false,
     });
-    expect(options.customAppProperties()).toEqual({});
+    expect(options.customAppProperties).toBe(releaseAppProperties);
     expect(options.errorTracking.autocapture).toEqual({
       uncaughtExceptions: false,
       unhandledRejections: false,
@@ -516,5 +518,60 @@ describe("forwardUncaughtErrors", () => {
   it("does nothing where no global handler mechanism exists", () => {
     delete (globalThis as { ErrorUtils?: unknown }).ErrorUtils;
     expect(() => forwardUncaughtErrors(() => undefined)).not.toThrow();
+  });
+});
+
+describe("releaseAppProperties", () => {
+  it("keeps the release and OS and drops the device details", () => {
+    expect(
+      releaseAppProperties({
+        $app_version: "0.2.70-beta",
+        $app_build: "20370",
+        $app_name: "Zoption",
+        $app_namespace: "site.zoption.app",
+        $os_name: "Android",
+        $os_version: "15",
+        $device_manufacturer: "Google",
+        $device_name: "Pixel 9",
+        $device_model: "GR1YH",
+        $device_type: "Mobile",
+        $locale: "en-PH",
+        $timezone: "Asia/Manila",
+        $is_emulator: false,
+      }),
+    ).toEqual({
+      $app_version: "0.2.70-beta",
+      $app_build: "20370",
+      $os_name: "Android",
+      $os_version: "15",
+    });
+  });
+
+  it("sends nothing for a value the SDK could not read", () => {
+    expect(releaseAppProperties({})).toEqual({
+      $app_version: null,
+      $app_build: null,
+      $os_name: null,
+      $os_version: null,
+    });
+  });
+});
+
+describe("killSwitchAnswer", () => {
+  it("opens only when the flag is on", () => {
+    expect(
+      killSwitchAnswer({ variants: { [REMOTE_KILL_SWITCH_FLAG]: true }, errorsLoading: false }),
+    ).toBe(true);
+    expect(
+      killSwitchAnswer({ variants: { [REMOTE_KILL_SWITCH_FLAG]: "on" }, errorsLoading: false }),
+    ).toBe(false);
+  });
+
+  it("reads a flag missing from a good load as off", () => {
+    expect(killSwitchAnswer({ variants: {}, errorsLoading: false })).toBe(false);
+  });
+
+  it("gives no answer when the flags failed to load", () => {
+    expect(killSwitchAnswer({ variants: {}, errorsLoading: true })).toBeUndefined();
   });
 });
