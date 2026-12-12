@@ -12,6 +12,7 @@ import {
   PostHogAnalytics,
   resetPostHogForTests,
   setAnalyticsAccount,
+  setAnalyticsPlan,
 } from "../src/analytics/PostHogAnalytics";
 import { createConsentRecord } from "@zoption/web-common/consent";
 import { persistConsentRecord } from "@zoption/web-common/consent-storage";
@@ -40,6 +41,7 @@ vi.mock("posthog-js", () => {
         initKey = null;
       }),
       identify: vi.fn(),
+      setPersonProperties: vi.fn(),
       __getCapturedEvents: () => capturedEvents,
       __getInitOptions: () => initOptions,
       __getInitKey: () => initKey,
@@ -51,6 +53,7 @@ interface MockPostHog {
   init: ReturnType<typeof vi.fn>;
   capture: ReturnType<typeof vi.fn>;
   identify: ReturnType<typeof vi.fn>;
+  setPersonProperties: ReturnType<typeof vi.fn>;
   reset: ReturnType<typeof vi.fn<() => void>>;
   __getCapturedEvents: () => Array<{ event: string; properties?: Record<string, unknown> }>;
   __getInitOptions: () => Record<string, unknown> | null;
@@ -259,6 +262,24 @@ describe("PostHog Web Analytics", () => {
     mockedPostHog.reset.mockClear();
     setAnalyticsAccount(null);
     expect(mockedPostHog.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the plan with the identity and again when it changes", async () => {
+    setAnalyticsAccount({ id: "user-1", email: "person@example.com" });
+    setAnalyticsPlan("free");
+    render(<AnalyticsApp initialEntry="/app" />);
+    await waitFor(() =>
+      expect(mockedPostHog.identify).toHaveBeenCalledWith("user-1", {
+        email: "person@example.com",
+        plan: "free",
+      }),
+    );
+
+    setAnalyticsPlan("free");
+    expect(mockedPostHog.setPersonProperties).not.toHaveBeenCalled();
+    setAnalyticsPlan("pro");
+    expect(mockedPostHog.setPersonProperties).toHaveBeenCalledWith({ plan: "pro" });
+    expect(mockedPostHog.identify).toHaveBeenCalledTimes(1);
   });
 
   it("clears the identity on revocation and identifies again when consent returns", async () => {

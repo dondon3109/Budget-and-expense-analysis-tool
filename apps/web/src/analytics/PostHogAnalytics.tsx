@@ -30,6 +30,10 @@ export interface AnalyticsAccount {
 // granted after sign-in, and identification has to wait for it.
 let currentAccount: AnalyticsAccount | null = null;
 let identifiedAccountId: string | null = null;
+// The billing tier (`free`, `budget`, `pro`, ...) as a person property, so funnels and retention
+// can be split by plan. It rides on the same consented identity as the email.
+let currentPlan: string | null = null;
+let identifiedPlan: string | null = null;
 
 /**
  * The stored analytics decision, read on every check rather than mirrored in
@@ -226,23 +230,35 @@ export function ensurePostHogInitialized(): boolean {
 
 /**
  * Identifies the consented, signed-in account by its Supabase user id with the
- * email as a person property, and drops the identity once nobody is signed in
- * so the next person in this tab starts anonymous.
+ * email and plan as person properties, updates the plan when it changes, and
+ * drops the identity once nobody is signed in so the next person in this tab
+ * starts anonymous.
  */
 function applyAnalyticsIdentity(): void {
   if (!isInitialized || !isAnalyticsConsented()) return;
   try {
     if (currentAccount && identifiedAccountId !== currentAccount.id) {
+      const properties = {
+        ...(currentAccount.email ? { email: currentAccount.email } : {}),
+        ...(currentPlan ? { plan: currentPlan } : {}),
+      };
       posthog.identify(
         currentAccount.id,
-        currentAccount.email ? { email: currentAccount.email } : undefined,
+        Object.keys(properties).length > 0 ? properties : undefined,
       );
       identifiedAccountId = currentAccount.id;
+      identifiedPlan = currentPlan;
+      return;
+    }
+    if (currentAccount && currentPlan && identifiedPlan !== currentPlan) {
+      posthog.setPersonProperties({ plan: currentPlan });
+      identifiedPlan = currentPlan;
       return;
     }
     if (!currentAccount && identifiedAccountId) {
       posthog.reset();
       identifiedAccountId = null;
+      identifiedPlan = null;
     }
   } catch {
     // Analytics must never reach the user.
@@ -252,6 +268,13 @@ function applyAnalyticsIdentity(): void {
 /** Records the signed-in account (or null after sign-out) for analytics. */
 export function setAnalyticsAccount(account: AnalyticsAccount | null): void {
   currentAccount = account;
+  if (!account) currentPlan = null;
+  applyAnalyticsIdentity();
+}
+
+/** Records the signed-in account's billing tier for analytics, once it is known. */
+export function setAnalyticsPlan(plan: string | null): void {
+  currentPlan = plan;
   applyAnalyticsIdentity();
 }
 
@@ -259,6 +282,8 @@ export function resetPostHogForTests(): void {
   isInitialized = false;
   currentAccount = null;
   identifiedAccountId = null;
+  currentPlan = null;
+  identifiedPlan = null;
   try {
     posthog.reset();
   } catch {
@@ -280,6 +305,7 @@ function startAnalytics(): (() => void) | undefined {
     try {
       posthog.reset();
       identifiedAccountId = null;
+      identifiedPlan = null;
     } catch {
       // Revoking consent must never surface an error to the visitor.
     }
