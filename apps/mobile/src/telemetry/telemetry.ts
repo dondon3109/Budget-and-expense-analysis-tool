@@ -32,6 +32,7 @@
  * docs/mobile/security-and-privacy.md.
  */
 
+import type PostHog from "posthog-react-native";
 import type { PostHogCustomAppProperties } from "posthog-react-native";
 import { LogBox } from "react-native";
 
@@ -521,7 +522,7 @@ export function releaseAppProperties(
   };
 }
 
-export async function createPostHogTransport(config: TelemetryConfig): Promise<TelemetryTransport> {
+async function createPostHogTransport(config: TelemetryConfig): Promise<TelemetryTransport> {
   // Lazy import keeps the library off the critical path: disabled builds
   // never execute it, and a failing load is caught by the service's init.
   if (!config.apiKey) {
@@ -535,8 +536,13 @@ export async function createPostHogTransport(config: TelemetryConfig): Promise<T
     // raises as a red error notice. A dropped flush is a network blip, not an app error.
     LogBox.ignoreLogs(["Error while flushing PostHog"]);
   }
-  const client = new posthog.default(config.apiKey, createPostHogOptions(config.host));
+  return postHogClientTransport(
+    new posthog.default(config.apiKey, createPostHogOptions(config.host)),
+  );
+}
 
+/** Wires a PostHog client to the telemetry service, kill switch included. */
+export function postHogClientTransport(client: PostHog): TelemetryTransport {
   let gateListener: ((allowed: boolean) => void) | undefined;
   client.onFeatureFlags((loaded) => {
     const allowed = killSwitchAnswer(loaded);
