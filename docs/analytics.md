@@ -387,3 +387,20 @@ Every crash panel has two series: `$exception` filtered to `$lib` = `posthog-rea
 3. Set the name to **`Zoption Overview`** and description to `Unified telemetry for Zoption Public Web, Assistant AI Observability, and Android Crash Diagnostics`.
 4. Click **Add insight** and configure each of the 20 panels described above using the respective event names (`$pageview`, `$web_vitals`, `$ai_generation`, `$exception`, `page_viewed`, and the feature write events).
 5. Organize the dashboard layout into 4 horizontal sections: **Website Traffic & Web Vitals**, **AI Assistant Observability**, **Mobile Diagnostics**, and **Feature Usage**.
+
+## 6. PostHog Project Settings
+
+These are set in the PostHog project (US cloud, project `549527`), not in code. Read them back with the PostHog API (`GET /api/projects/549527/`) or under **Settings > Project**.
+
+| Setting                                            | Value | Why                                                                                                                              |
+| :------------------------------------------------- | :---- | :------------------------------------------------------------------------------------------------------------------------------- |
+| Discard client IP data (`anonymize_ips`)           | On    | PostHog drops the IP from every event, so no country, city or coordinates are stored. The privacy policy does not list location. |
+| Session recording (`session_recording_opt_in`)     | Off   | Matches the SDKs, which never start replay (section 2.2).                                                                        |
+| Console log capture (`capture_console_log_opt_in`) | Off   | Only used with session replay.                                                                                                   |
+| Autocapture (`autocapture_opt_out`)                | Off   | Matches the SDKs, which turn autocapture off. Only the named events in section 2.1 are sent.                                     |
+| Web vitals (`autocapture_web_vitals_opt_in`)       | On    | Needed for `$web_vitals` (section 2.2).                                                                                          |
+| Filter out internal and test users by default      | On    | New insights start with the test account filter applied.                                                                         |
+
+The test account filter excludes the **Internal / Test users** cohort and the `zoption-site.pages.dev` preview host. The cohort matches people by `email`: the owner's accounts and the Google Play review account. The addresses are kept in PostHog, not in this public repository; edit the cohort there when an account is added or retired.
+
+The **Budget saved** action combines `budget_saved` (web) and `budget_limit_set` (Android) so one insight counts both platforms. Use it instead of either event name in insights and funnels.
