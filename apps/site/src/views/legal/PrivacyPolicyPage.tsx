@@ -130,18 +130,19 @@ export function PrivacyPolicyPage() {
             voice entry, receipt scan, SMS paste, import, assistant message, assistant-drafted
             transaction, or pet action succeeds. While you are signed in and have allowed it, these
             events, and the mobile app events described in section 4, are linked to your Zoption
-            account: PostHog receives your account&apos;s user ID and your email address and keeps
-            them on an analytics profile, so we can see how each account uses Zoption, find where
-            people get stuck, and answer support questions. Events sent before you sign in, on the
-            public site, or while using the mobile app without an account stay anonymous. Except as
-            described in section 5, the events carry no financial detail and write nothing to your
-            device: they never include an amount, category, financial-account name, tenant
-            identifier, free text, or page address with parameters. On the web they are sent only
-            after you allow Analytics, and turning Analytics off stops them and clears the link to
-            your account in that browser. The mobile app asks once per account whether to link its
-            events to your account; if you choose Not now they stay anonymous, and you can change
-            the choice any time in More, Usage analytics. Zoption does not send financial workspace
-            data, account credentials, or assistant conversations to the analytics platform.
+            account: PostHog receives your account&apos;s user ID and your email address (and, from
+            the web app, your plan, such as Free or Pro) and keeps them on an analytics profile, so
+            we can see how each account uses Zoption, find where people get stuck, and answer
+            support questions. Events sent before you sign in, on the public site, or while using
+            the mobile app without an account stay anonymous. Except as described in section 5, the
+            events carry no financial detail and write nothing to your device: they never include an
+            amount, category, financial-account name, tenant identifier, free text, or page address
+            with parameters. On the web they are sent only after you allow Analytics, and turning
+            Analytics off stops them and clears the link to your account in that browser. The mobile
+            app asks once per account whether to link its events to your account; if you choose Not
+            now they stay anonymous, and you can change the choice any time in More, Usage
+            analytics. Zoption does not send financial workspace data, account credentials, or
+            assistant conversations to the analytics platform.
           </li>
         </ul>
         <div className="legal-callout">
