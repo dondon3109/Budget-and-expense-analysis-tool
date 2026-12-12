@@ -275,7 +275,7 @@ jobs:
           # A -diff attribute in .gitattributes makes git treat a file as binary, which hides the
           # change from the human reading the pull request.
           # .claude/, .agents/, .mcp.json, and the CLAUDE.md and AGENTS.md instructions configure
-          # Claude Code, which PR Review runs on this checkout. Package manifests, the lockfile,
+          # Claude Code. Package manifests, the lockfile,
           # patches, and the test and lint configs decide what CI installs and runs. db/, supabase/,
           # and the wrangler configs change deployed infrastructure, and redaction.ts is the
           # scrubber's own rules.
