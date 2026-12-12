@@ -671,7 +671,10 @@
   .form-modal.pro-checkout-dialog,
   .pro-checkout-backdrop .pro-checkout-dialog {
     width: 100%;
-    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(
+      var(--visual-viewport-height, 100dvh) - 16px - env(safe-area-inset-top) -
+        env(safe-area-inset-bottom)
+    );
     padding: 20px 16px;
     border-radius: var(--radius-lg);
     overscroll-behavior: contain;
