@@ -14,7 +14,7 @@
     "@astrojs/react": "^7.1.4",
     "@zoption/shared": "workspace:*",
     "@zoption/web-common": "workspace:*",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "lucide-react": "^1.89.0",
     "posthog-js": "^1.457.14",
     "react": "^19.3.0",
