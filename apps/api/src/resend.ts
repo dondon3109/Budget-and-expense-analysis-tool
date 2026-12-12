@@ -20,7 +20,7 @@ function formatFrom(from: { email: string; name?: string }): string {
 export function createResendSender(apiKey: string, fetcher: typeof fetch = fetch): EmailSender {
   const key = apiKey.trim();
   return {
-    async send({ to, from, subject, html, text }): Promise<void> {
+    async send({ to, from, subject, html, text, headers }): Promise<void> {
       const response = await fetcher(RESEND_ENDPOINT, {
         method: "POST",
         headers: {
@@ -34,6 +34,7 @@ export function createResendSender(apiKey: string, fetcher: typeof fetch = fetch
           subject,
           html,
           text,
+          ...(headers ? { headers } : {}),
         }),
       });
 

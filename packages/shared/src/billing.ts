@@ -40,7 +40,8 @@ export type BillingCapability =
   | "category_management"
   | "account_interest"
   | "cashflow_analytics"
-  | "transaction_export";
+  | "transaction_export"
+  | "monthly_report";
 
 export const billingUsagePeriodKinds = ["calendar_month"] as const;
 export type BillingUsagePeriodKind = (typeof billingUsagePeriodKinds)[number];

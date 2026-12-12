@@ -12,11 +12,12 @@ import { MoneyPreferencesCard } from "@/features/primary-goal/MoneyPreferencesCa
 import { PetSettingsCard } from "@/features/pet/PetSettingsCard";
 import { UsageAnalyticsCard } from "@/features/usage-analytics/UsageAnalytics";
 import { DailyReminderCard } from "./DailyReminderCard";
+import { MonthlyReportCard } from "./MonthlyReportCard";
 import { ReduceMotionCard } from "./ReduceMotionCard";
 import { SoundEffectsCard } from "./SoundEffectsCard";
 import { WorkspaceCurrencyCard } from "./WorkspaceCurrencyCard";
 
-/** Currency, goal, money habits, theme, voice language, daily reminder, pet, sound, motion, and usage analytics pickers as one group, each folded to its current choice until opened. */
+/** Currency, goal, money habits, theme, voice language, daily reminder, monthly report email, pet, sound, motion, and usage analytics pickers as one group, each folded to its current choice until opened. */
 export function PreferenceCards() {
   const theme = useZoptionTheme();
   const themePreference = useThemeStore((state) => state.preference);
@@ -47,6 +48,7 @@ export function PreferenceCards() {
         <VoiceLanguagePicker />
       </CollapsibleCard>
       <DailyReminderCard />
+      <MonthlyReportCard />
       <PetSettingsCard />
       <SoundEffectsCard />
       <ReduceMotionCard />

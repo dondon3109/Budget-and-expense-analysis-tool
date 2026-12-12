@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="December 3, 2026"
+      lastUpdated="December 11, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -68,6 +68,15 @@ export function PrivacyPolicyPage() {
             source and data-quality metadata, compact sanitized run/tool audit snapshots, and
             metadata-only AI observability records such as random trace identifiers, provider/model,
             latency, token counts, call sequence, finish reasons, and error categories.
+          </li>
+          <li>
+            <strong>Monthly spending report email:</strong> on Zoption Budget and Pro, whether you
+            turned the monthly report email on; on the Free plan, whether you turned off the one
+            sample report a year. Zoption also keeps a random link token that turns the email off
+            without signing in, and a record of each month&apos;s report: the month, whether it was
+            the monthly report or the yearly sample, whether it was sent, skipped, or failed, and
+            whether it included the AI-written summary. The settings and records are deleted with
+            your account.
           </li>
           <li>
             <strong>Product support chat:</strong> questions you choose to send, bounded prior
@@ -215,13 +224,17 @@ export function PrivacyPolicyPage() {
               Configured AI provider (DeepSeek by default; OpenAI, Anthropic, Gemini, Meta, or Muse
               Spark when activated by the administrator)
             </strong>{" "}
-            for the separately enabled AI financial assistant and for a user-initiated
-            product-support chat. For the financial assistant, Zoption may send the current
-            question, bounded prior chat, assistant and user display-name profile, trusted policy
-            and date context, approved tool definitions, and only the tenant-scoped tool results
-            needed for the answer through Zoption&apos;s server. For product support, Zoption sends
-            only the support question, bounded support-chat history, the current product area, and
-            product-help instructions; it does not attach account or financial workspace data.
+            for the separately enabled AI financial assistant, for a user-initiated product-support
+            chat, and for the short summary in the monthly spending report email. For the financial
+            assistant, Zoption may send the current question, bounded prior chat, assistant and user
+            display-name profile, trusted policy and date context, approved tool definitions, and
+            only the tenant-scoped tool results needed for the answer through Zoption&apos;s server.
+            For product support, Zoption sends only the support question, bounded support-chat
+            history, the current product area, and product-help instructions; it does not attach
+            account or financial workspace data. For the monthly report, Zoption sends only last
+            month&apos;s totals: income, spending, the change from the month before, the number of
+            entries, and up to five spending category names with their totals. It does not send
+            transaction descriptions, notes, account names, your name, or your email address.
           </li>
           <li>
             <strong>PostHog</strong> for unified product analytics and observability across three
@@ -282,7 +295,9 @@ export function PrivacyPolicyPage() {
             <strong>Resend</strong> for operational email delivery, including notifying the Zoption
             team after a confirmed bug report is stored. The notification contains the reviewed
             report, reporter email when available, and safe diagnostics, but not financial workspace
-            data.
+            data. Resend also delivers the monthly spending report email to your account email
+            address, which contains last month&apos;s totals, top spending categories, and, when
+            included, the AI-written summary.
           </li>
         </ul>
         <p>

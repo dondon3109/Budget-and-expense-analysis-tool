@@ -38,6 +38,7 @@ import { BudgetProgress } from "../components/dashboard/BudgetProgress";
 import { DashboardTransactionHistory } from "../components/dashboard/DashboardTransactionHistory";
 import { GoalChecklist, GoalCtaButton } from "../components/dashboard/GoalChecklist";
 import { PreferenceSuggestions } from "../components/dashboard/PreferenceSuggestions";
+import { MonthlyReportUpsell } from "../components/dashboard/MonthlyReportUpsell";
 import { GoalsSubscriptionPanel } from "../components/dashboard/GoalsSubscriptionPanel";
 import {
   amountsLeadingWith,
@@ -485,6 +486,8 @@ export function DashboardPage() {
               month={monthStart(currentDashboardMonth)}
               onAction={runGoalAction}
             />
+
+            <MonthlyReportUpsell workspace={workspace} />
           </>
         )}
 
