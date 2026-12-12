@@ -266,6 +266,28 @@ export function createPublicShareRateLimit(
   };
 }
 
+export const PUBLIC_MONTHLY_REPORT_RATE_LIMITS = [
+  { scope: "public-monthly-report-minute", limit: 10, windowSeconds: MINUTE },
+] as const;
+
+/** The unsubscribe link in report emails, keyed by client IP; slows anyone guessing tokens. */
+export function createPublicMonthlyReportRateLimit(
+  rateLimiter: RateLimiter,
+): MiddlewareHandler<AppEnvironment> {
+  return async (context, next) => {
+    const clientIdentifier = context.req.header("CF-Connecting-IP")?.trim() || MISSING_CLIENT_IP;
+    const limited = await enforceRateLimits(
+      context,
+      rateLimiter,
+      clientIdentifier,
+      [...PUBLIC_MONTHLY_REPORT_RATE_LIMITS],
+      (seconds) => `Too many requests. Try again in ${seconds} seconds.`,
+    );
+    if (limited) return limited;
+    await next();
+  };
+}
+
 /** Billing provider webhooks, keyed by client IP; the route verifies the provider signature. */
 export function createBillingWebhookRateLimit(
   rateLimiter: RateLimiter,

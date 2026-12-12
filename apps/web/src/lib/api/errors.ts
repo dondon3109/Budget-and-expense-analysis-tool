@@ -42,6 +42,7 @@ const billingCapabilities = new Set<BillingCapability>([
   "account_interest",
   "cashflow_analytics",
   "transaction_export",
+  "monthly_report",
 ]);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
