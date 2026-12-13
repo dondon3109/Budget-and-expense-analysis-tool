@@ -189,7 +189,7 @@ describe("SpendingByCategory", () => {
     expect(onRangeChange).toHaveBeenLastCalledWith("month");
   });
 
-  it("reads the whole month, the calendar year, or everything up to the latest month", () => {
+  it("reads the whole month, the calendar year, or everything through the latest year", () => {
     expect(categoryRangePeriod("month", "2024-02", "2026-12")).toEqual({
       from: "2024-02-01",
       to: "2024-02-29",
@@ -198,8 +198,8 @@ describe("SpendingByCategory", () => {
       from: "2025-01-01",
       to: "2025-12-31",
     });
-    expect(categoryRangePeriod("all", "2025-07", "2026-12")).toEqual({
-      from: "1900-01-01",
+    expect(categoryRangePeriod("all", "2025-07", "2026-08")).toEqual({
+      from: "0000-01-01",
       to: "2026-12-31",
     });
   });

@@ -35,20 +35,24 @@ export function trendState(percentage: number, increaseIsPositive = true): Trend
 
 export type CategoryRange = "month" | "year" | "all";
 
-// Earlier than any transaction a workspace can hold, so "All time" needs no first-entry lookup.
-const ALL_TIME_START = "1900-01-01";
+// The earliest date the shared ISO date schema accepts, so "All time" covers every saved
+// transaction without a first-entry lookup.
+const ALL_TIME_START = "0000-01-01";
 
 function monthEnd(month: string): string {
   return `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
 }
 
-/** The dashboard period the Spending by category card reads. All time ends with the latest month allowed. */
+/**
+ * The dashboard period the Spending by category card reads. All time ends with the latest
+ * allowed year, like that year's Year view, so it never shows less than any single year.
+ */
 export function categoryRangePeriod(
   range: CategoryRange,
   month: string,
   maxMonth: string,
 ): { from: string; to: string } {
-  if (range === "all") return { from: ALL_TIME_START, to: monthEnd(maxMonth) };
+  if (range === "all") return { from: ALL_TIME_START, to: `${maxMonth.slice(0, 4)}-12-31` };
   if (range === "year") {
     const year = month.slice(0, 4);
     return { from: `${year}-01-01`, to: `${year}-12-31` };
