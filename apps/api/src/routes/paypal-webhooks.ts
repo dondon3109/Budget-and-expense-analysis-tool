@@ -14,6 +14,7 @@ import { applySubscriptionEventAndRecord } from "../billing/posthog-billing";
 import type { BillingRepository } from "../db/billing";
 import { HttpError } from "../errors";
 import type { AppEnvironment, Bindings } from "../types";
+import { afterResponse } from "./remittances";
 
 const SUBSCRIPTION_EVENT_TYPES = new Set([
   "BILLING.SUBSCRIPTION.ACTIVATED",
@@ -215,27 +216,32 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
         return context.json({ received: true });
       }
 
-      const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
-        provider: "paypal",
-        providerEventId: eventId,
-        type: eventType,
-        occurredAt,
-        providerSubscriptionId: subscription.providerSubscriptionId,
-        providerCustomerId: subscription.providerCustomerId,
-        providerProductId: null,
-        providerPlanId: subscription.providerPlanId,
-        providerStatus: revokedProviderStatus,
-        // Terminal immediately: the paid period is over at the moment the money was taken back.
-        // The plan may no longer be sellable, so the revocation skips the plan check and keeps
-        // the interval already recorded for this subscription.
-        status: "canceled",
-        interval: subscription.interval,
-        currentPeriodEndsAt: occurredAt,
-        scheduledChangeAt: null,
-        cancelAtPeriodEnd: false,
-        checkoutReference: null,
-        revocation: true,
-      });
+      const applyOutcome = await applySubscriptionEventAndRecord(
+        repository,
+        context.env,
+        (work) => afterResponse(context, work),
+        {
+          provider: "paypal",
+          providerEventId: eventId,
+          type: eventType,
+          occurredAt,
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          providerCustomerId: subscription.providerCustomerId,
+          providerProductId: null,
+          providerPlanId: subscription.providerPlanId,
+          providerStatus: revokedProviderStatus,
+          // Terminal immediately: the paid period is over at the moment the money was taken back.
+          // The plan may no longer be sellable, so the revocation skips the plan check and keeps
+          // the interval already recorded for this subscription.
+          status: "canceled",
+          interval: subscription.interval,
+          currentPeriodEndsAt: occurredAt,
+          scheduledChangeAt: null,
+          cancelAtPeriodEnd: false,
+          checkoutReference: null,
+          revocation: true,
+        },
+      );
       // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
       // again, so a cancel that failed the first time is retried with the webhook, and the
       // daily reconciliation retries one PayPal stopped redelivering.
@@ -327,23 +333,28 @@ export function createPayPalWebhookRoutes(repository: BillingRepository) {
       );
     }
 
-    const applyOutcome = await applySubscriptionEventAndRecord(repository, context.env, {
-      provider: "paypal",
-      providerEventId: eventId,
-      type: eventType,
-      occurredAt,
-      providerSubscriptionId: subscription.id,
-      providerCustomerId: subscription.payerId,
-      providerProductId: null,
-      providerPlanId: subscription.planId,
-      providerStatus: subscription.status,
-      status,
-      interval: null,
-      currentPeriodEndsAt: subscription.currentPeriodEndsAt,
-      scheduledChangeAt: null,
-      cancelAtPeriodEnd: status === "canceled",
-      checkoutReference: subscription.customId,
-    });
+    const applyOutcome = await applySubscriptionEventAndRecord(
+      repository,
+      context.env,
+      (work) => afterResponse(context, work),
+      {
+        provider: "paypal",
+        providerEventId: eventId,
+        type: eventType,
+        occurredAt,
+        providerSubscriptionId: subscription.id,
+        providerCustomerId: subscription.payerId,
+        providerProductId: null,
+        providerPlanId: subscription.planId,
+        providerStatus: subscription.status,
+        status,
+        interval: null,
+        currentPeriodEndsAt: subscription.currentPeriodEndsAt,
+        scheduledChangeAt: null,
+        cancelAtPeriodEnd: status === "canceled",
+        checkoutReference: subscription.customId,
+      },
+    );
     if (applyOutcome === "unmatched" || applyOutcome === "rejected_plan") {
       console.warn(
         JSON.stringify({

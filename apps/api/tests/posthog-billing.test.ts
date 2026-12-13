@@ -112,7 +112,9 @@ describe("billing analytics", () => {
       const repository = {
         applySubscriptionEvent: vi.fn(async () => outcome),
       } as unknown as BillingRepository;
-      await expect(applySubscriptionEventAndRecord(repository, env, event)).resolves.toBe(outcome);
+      await expect(
+        applySubscriptionEventAndRecord(repository, env, (work) => work, event),
+      ).resolves.toBe(outcome);
     }
     expect(fetcher).toHaveBeenCalledOnce();
   });

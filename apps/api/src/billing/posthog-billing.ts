@@ -93,14 +93,16 @@ export async function captureBillingEvent(
 
 /**
  * Applies a provider subscription event and, when it changed the stored subscription, records the
- * change in PostHog. Duplicate and stale deliveries are not counted twice.
+ * change in PostHog. Duplicate and stale deliveries are not counted twice. `defer` runs the capture
+ * after the response where the Worker allows it, so PostHog never slows a webhook answer.
  */
 export async function applySubscriptionEventAndRecord(
   repository: BillingRepository,
   env: Bindings,
+  defer: (work: Promise<void>) => Promise<void>,
   event: BillingSubscriptionEvent,
 ): Promise<BillingSubscriptionApplyOutcome> {
   const outcome = await repository.applySubscriptionEvent(env, event);
-  if (outcome === "applied") await captureBillingEvent(env, event);
+  if (outcome === "applied") await defer(captureBillingEvent(env, event));
   return outcome;
 }

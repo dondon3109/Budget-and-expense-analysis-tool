@@ -247,20 +247,19 @@ export function PrivacyPolicyPage() {
             workspace contents, (2) server-side AI operational observability ($ai_generation,
             tokens, latency, safe status) after separate assistant consent, plus an anonymous event
             each time a paid plan starts, renews, changes, or ends, with the plan, billing interval,
-            status, and payment provider but no user ID, email, payment details, or amounts, so it
-            is not linked to anyone, and (3) sanitized mobile crash reports in PostHog Error
-            Tracking with the coarse exception type and the code locations (file, function, and
-            line) from the stack trace, never the error message, plus anonymous mobile feature-use
-            events (an app launch, the name of each screen opened, that a transaction, budget,
-            savings goal, debt, subscription, or import was added, changed, or removed, and that a
-            voice entry, voice widget note, receipt scan, SMS paste, PDF statement, assistant
-            message, or pet action succeeded, with fixed labels and counts but no amounts or text).
-            While you are signed in to the mobile app and have allowed it, its crash reports and
-            feature-use events are linked to your user ID and email address on a PostHog analytics
-            profile; otherwise they are tied only to an identifier that lasts one app launch. AI
-            observability events keep person-profile processing disabled ($process_person_profile:
-            false). Except as described in section 5, no financial records, prompts, or conversation
-            contents are ever sent to PostHog.
+            status, and payment provider but no user ID, email, payment details, or amounts, and (3)
+            sanitized mobile crash reports in PostHog Error Tracking with the coarse exception type
+            and the code locations (file, function, and line) from the stack trace, never the error
+            message, plus anonymous mobile feature-use events (an app launch, the name of each
+            screen opened, that a transaction, budget, savings goal, debt, subscription, or import
+            was added, changed, or removed, and that a voice entry, voice widget note, receipt scan,
+            SMS paste, PDF statement, assistant message, or pet action succeeded, with fixed labels
+            and counts but no amounts or text). While you are signed in to the mobile app and have
+            allowed it, its crash reports and feature-use events are linked to your user ID and
+            email address on a PostHog analytics profile; otherwise they are tied only to an
+            identifier that lasts one app launch. AI observability events keep person-profile
+            processing disabled ($process_person_profile: false). Except as described in section 5,
+            no financial records, prompts, or conversation contents are ever sent to PostHog.
           </li>
           <li>
             <strong>Cloudflare Workers AI</strong> for AI entry after separate AI entry consent: it
