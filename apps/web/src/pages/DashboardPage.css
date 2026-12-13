@@ -380,7 +380,8 @@
 .category-row {
   min-width: 0;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  /* The first column is the 36px icon tile below; a narrower track let it spill over the name. */
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 12px 0;
@@ -421,7 +422,8 @@
   white-space: nowrap;
 }
 
-.category-row span:not(.color-dot) {
+/* Scoped to the text block so it cannot shrink or recolor the icon tile's emoji. */
+.category-row div span {
   color: var(--subtle);
   font-size: 11px;
   line-height: 1.35;
