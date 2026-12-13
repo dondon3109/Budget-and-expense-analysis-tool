@@ -169,9 +169,12 @@ function renewalEnvironment(): ReturnType<typeof seededEnvironment> {
   };
 }
 
-function recipientFetcher(email = "don@example.com") {
+function recipientFetcher(email = "don@example.com", appMetadata: object = {}) {
   return vi.fn(
-    async () => new Response(JSON.stringify({ id: "user-1", email }), { status: 200 }),
+    async () =>
+      new Response(JSON.stringify({ id: "user-1", email, app_metadata: appMetadata }), {
+        status: 200,
+      }),
   ) as unknown as typeof fetch;
 }
 
@@ -435,6 +438,44 @@ describe("subscription renewals", () => {
         .prepare("SELECT next_billing_date AS date FROM subscriptions WHERE id = 'subscription-1'")
         .get(),
     ).toEqual({ date: "2026-10-25" });
+  });
+
+  it("records but never emails a missed bill on a test account", async () => {
+    const { env, database } = renewalEnvironment();
+    dueSubscription(database, 150_000);
+    const send = vi.fn(async () => undefined);
+    const service = createSubscriptionRenewalService(subscriptionRepository, {
+      sender: { send },
+      fetcher: recipientFetcher("e2e@example.com", { test_account: true }),
+    });
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-25T08:00:00+08:00"));
+
+    await expect(service.runDueRenewals(env)).resolves.toMatchObject({ uncovered: 1 });
+    // The app still shows why the cycle is held back; only the email is left out.
+    expect(
+      database
+        .prepare(
+          "SELECT renewal_blocked_reason AS reason FROM subscriptions WHERE id = 'subscription-1'",
+        )
+        .get(),
+    ).toEqual({ reason: "insufficient_balance" });
+    expect(
+      database
+        .prepare(
+          "SELECT status, last_error_code AS errorCode FROM subscription_renewal_notifications",
+        )
+        .get(),
+    ).toEqual({ status: "skipped", errorCode: "test_account" });
+
+    // A skipped notice is final, so the retry sweep never picks it up again.
+    await expect(service.retryPendingNotifications(env, 10)).resolves.toEqual({
+      claimed: 0,
+      sent: 0,
+      failed: 0,
+    });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("charges a held-back subscription as soon as a write tops up its account", async () => {
