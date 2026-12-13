@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import { useBudgetOccasions, useBudgetPlan, useLocalWorkspace } from "@/db/local-workspace-state";
 import type { LocalWorkspace } from "@/db/workspace";
 import { useSyncState } from "@/sync/sync-state";
-import { BudgetsScreen } from "./BudgetsScreen";
+import { BudgetsScreen, calculatorLabelFits } from "./BudgetsScreen";
 
 jest.mock("expo-router", () => ({
   router: {
@@ -140,6 +140,33 @@ describe("BudgetsScreen", () => {
 
     expect(screen.getByRole("header", { name: "Add budget" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save new budget" })).toBeDisabled();
+  });
+
+  it("offers the 50/30/20 rule on a month and on every month with no budget yet", async () => {
+    mockPlan([], [DINING]);
+
+    await render(<BudgetsScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Try the 50/30/20 rule" }));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pathname: "/(app)/budget-calculator",
+        params: expect.objectContaining({ scope: "month" }),
+      }),
+    );
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Every month" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Try the 50/30/20 rule" }));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ scope: "every-month" }) }),
+    );
+  });
+
+  it("drops the 50/30/20 offer once the month has a budget", async () => {
+    mockPlan([budget()]);
+
+    await render(<BudgetsScreen />);
+
+    expect(screen.queryByRole("button", { name: "Try the 50/30/20 rule" })).toBeNull();
   });
 
   it("shows the share button only once the month has a budget to share", async () => {
@@ -327,5 +354,19 @@ describe("BudgetsScreen", () => {
         params: expect.objectContaining({ scope: "every-month" }),
       }),
     );
+  });
+});
+
+describe("calculatorLabelFits", () => {
+  it("labels the calculator on wider phones and keeps the icon alone on narrow ones", () => {
+    expect(calculatorLabelFits(412, 1, true)).toBe(true);
+    expect(calculatorLabelFits(393, 1, true)).toBe(false);
+    expect(calculatorLabelFits(360, 1, false)).toBe(true);
+    expect(calculatorLabelFits(340, 1, false)).toBe(false);
+  });
+
+  it("drops the label when larger text would crowd the header", () => {
+    expect(calculatorLabelFits(412, 1.3, true)).toBe(false);
+    expect(calculatorLabelFits(412, 1.1, false)).toBe(true);
   });
 });

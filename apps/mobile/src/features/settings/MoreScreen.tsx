@@ -169,6 +169,16 @@ export function MoreScreen() {
               title="Debts"
               onPress={() => router.push("/(app)/debts")}
             />
+          </>
+        )}
+        {/* A family plans its budgets too, so the calculator stays in both workspaces. */}
+        <MenuRow
+          icon="calculator-variant-outline"
+          title="50/30/20 calculator"
+          onPress={() => router.push("/(app)/budget-calculator")}
+        />
+        {inFamily ? null : (
+          <>
             <MenuRow icon="calendar-sync-outline" title="Bills" onPress={() => openBills()} />
             <MenuRow
               icon="calendar-month-outline"
