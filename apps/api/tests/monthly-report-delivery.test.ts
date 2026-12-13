@@ -95,7 +95,9 @@ function environment(overrides: Partial<Bindings> = {}) {
   return { env, database, tenant, entry, delivery, storedEnabled };
 }
 
-function harness(options: { failSend?: boolean; aiLimit?: boolean; reply?: string } = {}) {
+function harness(
+  options: { failSend?: boolean; aiLimit?: boolean; reply?: string; testAccount?: boolean } = {},
+) {
   const sent: Parameters<EmailSender["send"]>[0][] = [];
   const aiCalls: string[] = [];
   const provider: AssistantProvider = {
@@ -121,9 +123,13 @@ function harness(options: { failSend?: boolean; aiLimit?: boolean; reply?: strin
       },
     },
     fetcher: (async () =>
-      new Response(JSON.stringify({ email: "owner@example.com" }), {
-        status: 200,
-      })) as unknown as typeof fetch,
+      new Response(
+        JSON.stringify({
+          email: "owner@example.com",
+          app_metadata: options.testAccount ? { test_account: true } : {},
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch,
     provider: async () => provider,
     async consumeAi(_env, tenantId) {
       aiCalls.push(tenantId);
@@ -325,6 +331,28 @@ describe("monthly report delivery", () => {
     expect(sent).toEqual([]);
     expect(aiCalls).toEqual([]);
     expect(delivery("user-1")).toBeUndefined();
+  });
+
+  it("sends no report to a test account and spends no AI on it", async () => {
+    const { env, tenant, entry, delivery } = environment();
+    tenant("user-1");
+    tenant("user-free", "user", "free");
+    entry("user-1", "2026-11-04", -500_000);
+    entry("user-free", "2026-11-04", -500_000);
+    await repository.setEnabled(env, "user-1", true);
+    const { service, sent, aiCalls } = harness({ testAccount: true });
+
+    expect(await service.sendDue(env, 10, NOW)).toMatchObject({
+      checked: 2,
+      sent: 0,
+      skipped: 2,
+      failed: 0,
+    });
+    expect(sent).toEqual([]);
+    expect(aiCalls).toEqual([]);
+    expect(delivery("user-1")).toMatchObject({ status: "skipped" });
+    expect(delivery("user-free")).toMatchObject({ status: "skipped" });
+    expect(await service.sendDue(env, 10, NOW)).toMatchObject({ checked: 0 });
   });
 
   it("keeps going past a failed workspace and retries it up to three times", async () => {

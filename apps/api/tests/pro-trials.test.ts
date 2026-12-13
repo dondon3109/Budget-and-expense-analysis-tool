@@ -28,14 +28,14 @@ function environment() {
   return { env, database };
 }
 
-function recipientFetcher(): typeof fetch {
+function recipientFetcher(appMetadata: object = {}): typeof fetch {
   return (async () =>
-    new Response(JSON.stringify({ email: "owner@example.com" }), {
+    new Response(JSON.stringify({ email: "owner@example.com", app_metadata: appMetadata }), {
       status: 200,
     })) as unknown as typeof fetch;
 }
 
-function recordingService(options: { fail?: boolean } = {}) {
+function recordingService(options: { fail?: boolean; testAccount?: boolean } = {}) {
   const sent: Parameters<EmailSender["send"]>[0][] = [];
   const service = createTrialEmailService({
     sender: {
@@ -44,7 +44,7 @@ function recordingService(options: { fail?: boolean } = {}) {
         sent.push(message);
       },
     },
-    fetcher: recipientFetcher(),
+    fetcher: recipientFetcher(options.testAccount ? { test_account: true } : {}),
   });
   return { sent, service };
 }
@@ -159,6 +159,23 @@ describe("7-day Pro trial", () => {
     expect(database.prepare("SELECT ended_email_at FROM pro_trials").get()).toEqual({
       ended_email_at: expect.any(String),
     });
+  });
+
+  it("sends no trial emails to a test account and does not retry them", async () => {
+    const { env, database } = environment();
+    await tenantBootstrapRepository.bootstrap(env, { id: "user-1" });
+    const { sent, service } = recordingService({ testAccount: true });
+
+    expect(await service.sendDue(env, 50)).toMatchObject({ checked: 1, skipped: 1, sent: 0 });
+    expect(await service.sendDue(env, 50)).toMatchObject({ checked: 0 });
+    expect(
+      await service.sendDue(env, 50, new Date(trialEndsAt(database).getTime() - 60_000)),
+    ).toMatchObject({ skipped: 1, failed: 0 });
+
+    expect(sent).toEqual([]);
+    expect(
+      database.prepare("SELECT started_email_at, email_failures FROM pro_trials").get(),
+    ).toEqual({ started_email_at: expect.any(String), email_failures: 0 });
   });
 
   it("retries a failed stage, gives it up after twelve failures, and still sends later stages", async () => {

@@ -1,4 +1,4 @@
-import { escapeHtml, recipientAddress } from "../account-email";
+import { accountRecipient, escapeHtml } from "../account-email";
 import { readEffectiveAccess } from "./entitlements";
 import { PRO_TRIAL_DAYS } from "../db/tenants";
 import { createResendSender, ResendError } from "../resend";
@@ -206,10 +206,15 @@ export function createTrialEmailService(
         }
 
         try {
-          const recipient = await recipientAddress(env, row.tenantId, injected.fetcher);
+          const recipient = await accountRecipient(env, row.tenantId, injected.fetcher);
           if (!recipient) throw new Error("trial_recipient_unavailable");
+          // The claim stays, so this stage counts as done and is never retried.
+          if (recipient.kind === "test_account") {
+            result.skipped += 1;
+            continue;
+          }
           await configuredSender(env, injected.sender).send(
-            trialMessage(env, kind, row.endsAt, recipient),
+            trialMessage(env, kind, row.endsAt, recipient.email),
           );
           await resetFailures(env, row.tenantId);
           result.sent += 1;

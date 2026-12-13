@@ -152,10 +152,22 @@ export const billingSummaryResponseSchema = z
   .strict();
 
 /**
- * The Supabase Auth admin user lookup. Only the sign-in address is read; the rest of the record
- * is Supabase's to change, so unknown keys are allowed. Older API versions nest it in `user`.
+ * The Supabase Auth admin user lookup. Only the sign-in address and the test account flag are
+ * read; the rest of the record is Supabase's to change, so unknown keys are allowed. Older API
+ * versions nest it in `user`.
+ *
+ * `app_metadata.test_account: true` marks a release test account (docs/deployment.md, "Preview
+ * release"), which gets no account emails. Only the service role can write `app_metadata`, so a
+ * user cannot set it on themselves. Any other value, or a malformed `app_metadata`, reads as a
+ * real account, so a bad flag never costs a real user their emails.
  */
-const supabaseAdminUserEmailSchema = z.object({ email: z.email() });
+const supabaseAdminUserEmailSchema = z.object({
+  email: z.email(),
+  app_metadata: z
+    .object({ test_account: z.boolean().optional().catch(undefined) })
+    .optional()
+    .catch(undefined),
+});
 export const supabaseAdminUserResponseSchema = z.union([
   z.object({ user: supabaseAdminUserEmailSchema }),
   supabaseAdminUserEmailSchema,

@@ -1,4 +1,4 @@
-import { recipientAddress } from "../account-email";
+import { accountRecipient } from "../account-email";
 import type { AssistantProvider } from "../assistant/provider";
 import { consumeAiUsage } from "../db/billing-usage";
 import { monthlyReportRepository, type MonthlyReportRepository } from "../db/monthly-reports";
@@ -133,14 +133,20 @@ export function createMonthlyReportService(injected: Dependencies = {}) {
           }
           const links = reportLinks(env, await repository.unsubscribeToken(env, tenantId));
           if (!links) throw new Error("monthly_report_links_unavailable");
-          const recipient = await recipientAddress(env, tenantId, injected.fetcher);
+          const recipient = await accountRecipient(env, tenantId, injected.fetcher);
           if (!recipient) throw new Error("monthly_report_recipient_unavailable");
+          // Checked before the AI analysis, so a test account spends no AI usage either.
+          if (recipient.kind === "test_account") {
+            await repository.finish(env, tenantId, period.month, { status: "skipped" }, now);
+            result.skipped += 1;
+            continue;
+          }
 
           const analysis = await analysisFor(env, tenantId, summary);
           const email = renderMonthlyReportEmail(summary, analysis, links, kind);
           const sender = injected.sender ?? createResendSender(env.RESEND_API_KEY ?? "");
           await sender.send({
-            to: recipient,
+            to: recipient.email,
             from: { email: env.EMAIL_FROM!.trim(), name: "Zoption" },
             ...email,
             headers: { "List-Unsubscribe": `<${links.unsubscribeUrl}>` },
