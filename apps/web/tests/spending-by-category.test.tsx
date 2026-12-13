@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SpendingByCategory } from "../src/components/dashboard/SpendingByCategory";
+import { categoryRangePeriod } from "../src/lib/dashboard";
 
 afterEach(cleanup);
 
@@ -18,6 +19,8 @@ describe("SpendingByCategory", () => {
       <MemoryRouter>
         <SpendingByCategory
           data={[]}
+          range="month"
+          onRangeChange={vi.fn()}
           month="2026-07"
           maxMonth="2026-08"
           onMonthChange={onMonthChange}
@@ -29,7 +32,7 @@ describe("SpendingByCategory", () => {
       name: "Spending breakdown month: July 2026",
     });
     expect(monthPicker).toHaveTextContent("July 2026");
-    expect(screen.getByText("No expenses in this Month")).toBeInTheDocument();
+    expect(screen.getByText("No expenses in this month")).toBeInTheDocument();
 
     fireEvent.click(monthPicker);
     expect(screen.getByRole("button", { name: "September 2026" })).toBeDisabled();
@@ -48,6 +51,8 @@ describe("SpendingByCategory", () => {
             amountMinor: 12_000 - index * 500,
             sharePercent: 10 - index * 0.5,
           }))}
+          range="month"
+          onRangeChange={vi.fn()}
           month="2026-08"
           maxMonth="2026-08"
           onMonthChange={vi.fn()}
@@ -81,6 +86,8 @@ describe("SpendingByCategory", () => {
               sharePercent: 40,
             },
           ]}
+          range="month"
+          onRangeChange={vi.fn()}
           month="2026-08"
           maxMonth="2026-08"
           onMonthChange={vi.fn()}
@@ -117,6 +124,8 @@ describe("SpendingByCategory", () => {
               sharePercent: 40,
             },
           ]}
+          range="month"
+          onRangeChange={vi.fn()}
           month="2026-12"
           maxMonth="2026-12"
           onMonthChange={vi.fn()}
@@ -132,6 +141,66 @@ describe("SpendingByCategory", () => {
     expect(rows[0]?.firstElementChild).toHaveTextContent("🎁");
     expect(rows[1]?.querySelector(".category-chip-emoji > .color-dot")).toHaveStyle({
       backgroundColor: "#6b7280",
+    });
+  });
+
+  it("switches between Month, Year and All time and steps through years", () => {
+    const onRangeChange = vi.fn();
+    const onMonthChange = vi.fn();
+    const props = {
+      data: [],
+      month: "2026-03",
+      maxMonth: "2026-12",
+      onRangeChange,
+      onMonthChange,
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <SpendingByCategory {...props} range="month" />
+      </MemoryRouter>,
+    );
+
+    const periods = screen.getByRole("radiogroup", { name: "Spending breakdown period" });
+    expect(within(periods).getByRole("radio", { name: "Month" })).toBeChecked();
+    fireEvent.click(within(periods).getByRole("radio", { name: "Year" }));
+    expect(onRangeChange).toHaveBeenCalledWith("year");
+
+    rerender(
+      <MemoryRouter>
+        <SpendingByCategory {...props} range="year" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("button", { name: /Spending breakdown month/ })).toBeNull();
+    expect(screen.getByText("No expenses in 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show 2027" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Show 2025" }));
+    expect(onMonthChange).toHaveBeenCalledWith("2025-03");
+
+    rerender(
+      <MemoryRouter>
+        <SpendingByCategory {...props} range="all" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("group", { name: "Spending breakdown year" })).toBeNull();
+    expect(screen.getByText("No expenses yet")).toBeInTheDocument();
+    fireEvent.keyDown(within(periods).getByRole("radio", { name: "All time" }), {
+      key: "ArrowRight",
+    });
+    expect(onRangeChange).toHaveBeenLastCalledWith("month");
+  });
+
+  it("reads the whole month, the calendar year, or everything up to the latest month", () => {
+    expect(categoryRangePeriod("month", "2024-02", "2026-12")).toEqual({
+      from: "2024-02-01",
+      to: "2024-02-29",
+    });
+    expect(categoryRangePeriod("year", "2025-07", "2026-12")).toEqual({
+      from: "2025-01-01",
+      to: "2025-12-31",
+    });
+    expect(categoryRangePeriod("all", "2025-07", "2026-12")).toEqual({
+      from: "1900-01-01",
+      to: "2026-12-31",
     });
   });
 });

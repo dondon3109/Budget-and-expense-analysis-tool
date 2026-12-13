@@ -1,5 +1,7 @@
 import type { CashflowTrend, DashboardSummary } from "@zoption/shared";
 
+import { daysInMonth, monthStart } from "./calendar";
+
 export type TrendState = "positive" | "negative" | "neutral";
 
 export function isDashboardEmpty(
@@ -29,4 +31,27 @@ export function trendState(percentage: number, increaseIsPositive = true): Trend
   if (percentage === 0) return "neutral";
   const increased = percentage > 0;
   return increased === increaseIsPositive ? "positive" : "negative";
+}
+
+export type CategoryRange = "month" | "year" | "all";
+
+// Earlier than any transaction a workspace can hold, so "All time" needs no first-entry lookup.
+const ALL_TIME_START = "1900-01-01";
+
+function monthEnd(month: string): string {
+  return `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+}
+
+/** The dashboard period the Spending by category card reads. All time ends with the latest month allowed. */
+export function categoryRangePeriod(
+  range: CategoryRange,
+  month: string,
+  maxMonth: string,
+): { from: string; to: string } {
+  if (range === "all") return { from: ALL_TIME_START, to: monthEnd(maxMonth) };
+  if (range === "year") {
+    const year = month.slice(0, 4);
+    return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
+  return { from: monthStart(month), to: monthEnd(month) };
 }
