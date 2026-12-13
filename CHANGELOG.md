@@ -114,6 +114,7 @@ All notable product changes are documented here.
 
 ### Fixed
 
+- Web app on iPhone, in Safari and installed to the Home Screen: Add transaction no longer opens as a blank white sheet. Tapping a field no longer zooms the page in, and Add transaction and the other form sheets now sit above the keyboard so their fields stay visible.
 - Android usage analytics records every app launch again. Launches that happened before the remote analytics switch had loaded were being dropped, so most Android launches were missing. Android usage events and crash reports now also carry the app version and build and the phone's OS version, so problems can be traced to a release.
 - Web: opening a shared budget link with Analytics allowed no longer sends the link's contents (envelope names and amounts, title, owner name, notes) to PostHog inside the page address. The Privacy Policy explains what was sent from October 17, 2026 until this fix.
 - Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
