@@ -130,18 +130,19 @@ export function PrivacyPolicyPage() {
             voice entry, receipt scan, SMS paste, import, assistant message, assistant-drafted
             transaction, or pet action succeeds. While you are signed in and have allowed it, these
             events, and the mobile app events described in section 4, are linked to your Zoption
-            account: PostHog receives your account&apos;s user ID and your email address and keeps
-            them on an analytics profile, so we can see how each account uses Zoption, find where
-            people get stuck, and answer support questions. Events sent before you sign in, on the
-            public site, or while using the mobile app without an account stay anonymous. Except as
-            described in section 5, the events carry no financial detail and write nothing to your
-            device: they never include an amount, category, financial-account name, tenant
-            identifier, free text, or page address with parameters. On the web they are sent only
-            after you allow Analytics, and turning Analytics off stops them and clears the link to
-            your account in that browser. The mobile app asks once per account whether to link its
-            events to your account; if you choose Not now they stay anonymous, and you can change
-            the choice any time in More, Usage analytics. Zoption does not send financial workspace
-            data, account credentials, or assistant conversations to the analytics platform.
+            account: PostHog receives your account&apos;s user ID and your email address (and, from
+            the web app, your plan, such as Free or Pro) and keeps them on an analytics profile, so
+            we can see how each account uses Zoption, find where people get stuck, and answer
+            support questions. Events sent before you sign in, on the public site, or while using
+            the mobile app without an account stay anonymous. Except as described in section 5, the
+            events carry no financial detail and write nothing to your device: they never include an
+            amount, category, financial-account name, tenant identifier, free text, or page address
+            with parameters. On the web they are sent only after you allow Analytics, and turning
+            Analytics off stops them and clears the link to your account in that browser. The mobile
+            app asks once per account whether to link its events to your account; if you choose Not
+            now they stay anonymous, and you can change the choice any time in More, Usage
+            analytics. Zoption does not send financial workspace data, account credentials, or
+            assistant conversations to the analytics platform.
           </li>
         </ul>
         <div className="legal-callout">
@@ -240,25 +241,28 @@ export function PrivacyPolicyPage() {
             <strong>PostHog</strong> for unified product analytics and observability across three
             privacy-safe streams: (1) cookieless, memory-only public web analytics and Core Web
             Vitals on public pages, plus web app conversion and feature-use events linked to your
-            user ID and email after you allow Analytics, and, under the same Analytics choice, web
-            app error reports in PostHog Error Tracking with the error type and code locations but
-            never the error message, without observing financial workspace contents, (2) server-side
-            AI operational observability ($ai_generation, tokens, latency, safe status) after
-            separate assistant consent, and (3) sanitized mobile crash reports in PostHog Error
-            Tracking with the coarse exception type and the code locations (file, function, and
-            line) from the stack trace, never the error message, plus anonymous mobile feature-use
-            events (an app launch, the name of each screen opened, that a transaction, budget,
-            savings goal, debt, subscription, or import was added, changed, or removed, and that a
-            voice entry, voice widget note, receipt scan, SMS paste, PDF statement, assistant
-            message, or pet action succeeded, with fixed labels and counts but no amounts or text).
-            Each of these events and crash reports carries the app version and build, the
-            phone&apos;s operating system and its version, and its screen size, so we can tell which
-            release or device a problem comes from. While you are signed in to the mobile app and
-            have allowed it, its crash reports and feature-use events are linked to your user ID and
-            email address on a PostHog analytics profile; otherwise they are tied only to an
-            identifier that lasts one app launch. AI observability events keep person-profile
-            processing disabled ($process_person_profile: false). Except as described in section 5,
-            no financial records, prompts, or conversation contents are ever sent to PostHog.
+            user ID, email, and plan (for example Free or Pro) after you allow Analytics, and, under
+            the same Analytics choice, web app error reports in PostHog Error Tracking with the
+            error type and code locations but never the error message, without observing financial
+            workspace contents, (2) server-side AI operational observability ($ai_generation,
+            tokens, latency, safe status) after separate assistant consent, plus an anonymous event
+            each time a paid plan starts, renews, changes, or ends, with the plan, billing interval,
+            status, and payment provider but no user ID, email, payment details, or amounts, and (3)
+            sanitized mobile crash reports in PostHog Error Tracking with the coarse exception type
+            and the code locations (file, function, and line) from the stack trace, never the error
+            message, plus anonymous mobile feature-use events (an app launch, the name of each
+            screen opened, that a transaction, budget, savings goal, debt, subscription, or import
+            was added, changed, or removed, and that a voice entry, voice widget note, receipt scan,
+            SMS paste, PDF statement, assistant message, or pet action succeeded, with fixed labels
+            and counts but no amounts or text). Each of these events and crash reports carries the
+            app version and build, the phone&apos;s operating system and its version, and its screen
+            size, so we can tell which release or device a problem comes from. While you are signed
+            in to the mobile app and have allowed it, its crash reports and feature-use events are
+            linked to your user ID and email address on a PostHog analytics profile; otherwise they
+            are tied only to an identifier that lasts one app launch. AI observability events keep
+            person-profile processing disabled ($process_person_profile: false). Except as described
+            in section 5, no financial records, prompts, or conversation contents are ever sent to
+            PostHog.
           </li>
           <li>
             <strong>Cloudflare Workers AI</strong> for AI entry after separate AI entry consent: it

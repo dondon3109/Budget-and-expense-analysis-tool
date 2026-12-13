@@ -9,9 +9,11 @@ import {
   normalizeDodoSubscriptionStatus,
   verifyDodoWebhook,
 } from "../billing/dodo";
+import { applySubscriptionEventAndRecord } from "../billing/posthog-billing";
 import type { BillingRepository } from "../db/billing";
 import { HttpError } from "../errors";
 import type { AppEnvironment, Bindings } from "../types";
+import { afterResponse } from "./remittances";
 
 const SUBSCRIPTION_EVENT_TYPES = new Set([
   "subscription.active",
@@ -145,24 +147,29 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       }
 
       const occurredAt = new Date().toISOString();
-      const applyOutcome = await repository.applySubscriptionEvent(context.env, {
-        provider: "dodo",
-        providerEventId: eventId,
-        type: eventType,
-        occurredAt,
-        providerSubscriptionId: subscription.providerSubscriptionId,
-        providerCustomerId: subscription.providerCustomerId,
-        providerProductId: subscription.providerPlanId,
-        providerPlanId: subscription.providerPlanId,
-        providerStatus: revokedProviderStatus,
-        status: "canceled",
-        interval: subscription.interval,
-        currentPeriodEndsAt: occurredAt,
-        scheduledChangeAt: null,
-        cancelAtPeriodEnd: false,
-        checkoutReference: null,
-        revocation: true,
-      });
+      const applyOutcome = await applySubscriptionEventAndRecord(
+        repository,
+        context.env,
+        (work) => afterResponse(context, work),
+        {
+          provider: "dodo",
+          providerEventId: eventId,
+          type: eventType,
+          occurredAt,
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          providerCustomerId: subscription.providerCustomerId,
+          providerProductId: subscription.providerPlanId,
+          providerPlanId: subscription.providerPlanId,
+          providerStatus: revokedProviderStatus,
+          status: "canceled",
+          interval: subscription.interval,
+          currentPeriodEndsAt: occurredAt,
+          scheduledChangeAt: null,
+          cancelAtPeriodEnd: false,
+          checkoutReference: null,
+          revocation: true,
+        },
+      );
       // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
       // again, so a cancel that failed the first time is retried with the webhook, and the
       // daily reconciliation retries one Dodo stopped redelivering.
@@ -244,23 +251,28 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       throw pendingProvider("The billing provider has not confirmed the paid period yet.");
     }
 
-    const applyOutcome = await repository.applySubscriptionEvent(context.env, {
-      provider: "dodo",
-      providerEventId: eventId,
-      type: eventType,
-      occurredAt: new Date().toISOString(),
-      providerSubscriptionId: subscription.id,
-      providerCustomerId: subscription.customerId,
-      providerProductId: subscription.productId,
-      providerPlanId: subscription.productId,
-      providerStatus: subscription.status,
-      status,
-      interval: null,
-      currentPeriodEndsAt: subscription.nextBillingDate,
-      scheduledChangeAt: null,
-      cancelAtPeriodEnd: subscription.cancelAtNextBillingDate,
-      checkoutReference,
-    });
+    const applyOutcome = await applySubscriptionEventAndRecord(
+      repository,
+      context.env,
+      (work) => afterResponse(context, work),
+      {
+        provider: "dodo",
+        providerEventId: eventId,
+        type: eventType,
+        occurredAt: new Date().toISOString(),
+        providerSubscriptionId: subscription.id,
+        providerCustomerId: subscription.customerId,
+        providerProductId: subscription.productId,
+        providerPlanId: subscription.productId,
+        providerStatus: subscription.status,
+        status,
+        interval: null,
+        currentPeriodEndsAt: subscription.nextBillingDate,
+        scheduledChangeAt: null,
+        cancelAtPeriodEnd: subscription.cancelAtNextBillingDate,
+        checkoutReference,
+      },
+    );
     if (applyOutcome === "unmatched" || applyOutcome === "rejected_plan") {
       console.warn(
         JSON.stringify({
