@@ -6,6 +6,7 @@ import {
 } from "../views/features/featurePages";
 import { regularPrice, weeklyPromo } from "../components/promo/promoOffer";
 import { findImportGuide } from "../views/import/importGuides";
+import { BUDGET_CALCULATOR_FAQ } from "../views/tools/budgetCalculatorFaq";
 import { FINANCE_GUIDES, type FinanceGuide } from "@zoption/shared";
 
 export const SITE_ORIGIN = "https://zoption.site";
@@ -370,7 +371,7 @@ const PRIVACY_LAST_MODIFIED = "2026-12-13";
 const COOKIE_POLICY_LAST_MODIFIED = "2026-10-22";
 const DELETE_ACCOUNT_LAST_MODIFIED = "2026-11-20";
 const IMPORT_LAST_MODIFIED = "2026-11-21";
-const TOOLS_LAST_MODIFIED = "2026-11-25";
+const TOOLS_LAST_MODIFIED = "2026-12-13";
 const SUBSCRIPTION_TOOL_LAST_MODIFIED = "2026-11-21";
 const INSTALL_LAST_MODIFIED = "2026-11-21";
 const TUTORIALS_LAST_MODIFIED = "2026-11-25";
@@ -507,20 +508,49 @@ function subscriptionCalculatorMetadata(): PublicRouteMetadata {
   };
 }
 
+function budgetCalculatorStructuredData(url: string): StructuredDataGraph {
+  const name = "50/30/20 Budget Calculator for Philippine Pesos";
+  const page = contentPageStructuredData(
+    name,
+    "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages and worked examples for common Filipino salaries.",
+    url,
+    TOOLS_LAST_MODIFIED,
+  );
+  return structuredDataGraph(
+    ...page["@graph"],
+    {
+      "@type": "WebApplication",
+      "@id": `${url}#calculator`,
+      name,
+      url,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      inLanguage: "en",
+      isPartOf: { "@id": WEBSITE_ID },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: BUDGET_CALCULATOR_FAQ.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    },
+  );
+}
+
 function budgetCalculatorMetadata(): PublicRouteMetadata {
   const url = `${SITE_ORIGIN}/tools/50-30-20-calculator`;
   return {
     title: "50/30/20 Budget Calculator for Philippine Pesos | Zoption",
     description:
-      "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages, worked examples, and no sign-up.",
+      "Free 50/30/20 budget calculator for the Philippines. Split your take-home pay into needs, wants and savings in pesos, with per-payday amounts. No sign-up.",
     canonical: url,
     robots: "index,follow",
-    structuredData: contentPageStructuredData(
-      "50/30/20 Budget Calculator for Philippine Pesos",
-      "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages and worked examples for common Filipino salaries.",
-      url,
-      TOOLS_LAST_MODIFIED,
-    ),
+    structuredData: budgetCalculatorStructuredData(url),
     sitemap: {
       lastModified: TOOLS_LAST_MODIFIED,
       changeFrequency: "monthly",
