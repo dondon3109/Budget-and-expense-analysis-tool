@@ -102,8 +102,9 @@ and product events unless the operator disables the pipeline. Properties:
   map contains Zoption's own code, not user data.
   PostHog still adds the minimal event envelope required by its protocol,
   including ephemeral pseudonymous distinct/session identifiers and SDK
-  metadata, plus the app version and build and the OS name and version (`releaseAppProperties`;
-  device make, model, locale, and time zone are dropped). Persistence is memory-only and default person properties are
+  metadata, plus the app version and build, the OS name and version (`releaseAppProperties`;
+  device make, model, locale, and time zone are left off events), and the screen width and
+  height. The SDK sends the device time zone with its feature flag request. Persistence is memory-only and default person properties are
   disabled. A signed-in account that tapped Allow in the usage analytics prompt
   (or turned on More, Usage analytics) is identified with the Supabase user id
   and the account email as the `email` person property (`telemetry/account-link.ts`),

@@ -509,7 +509,8 @@ export function killSwitchAnswer(loaded: LoadedFlags): boolean | undefined {
 /**
  * The SDK's default app properties trimmed to the release and OS, so events
  * and crashes can be split by build. Device make and model, locale, time zone,
- * and the emulator flag stay on the device.
+ * and the emulator flag are left off events. The SDK still adds screen size to
+ * every event and sends the time zone with its flag request.
  */
 export function releaseAppProperties(
   defaults: PostHogCustomAppProperties,
