@@ -114,6 +114,7 @@ All notable product changes are documented here.
 
 ### Fixed
 
+- Android usage analytics records every app launch again. Launches that happened before the remote analytics switch had loaded were being dropped, so most Android launches were missing. Android usage events and crash reports now also carry the app version and build and the phone's OS version, so problems can be traced to a release.
 - Web: opening a shared budget link with Analytics allowed no longer sends the link's contents (envelope names and amounts, title, owner name, notes) to PostHog inside the page address. The Privacy Policy explains what was sent from October 17, 2026 until this fix.
 - Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
 - Two Zoption accounts can now pay with the same PayPal account or Dodo Payments customer. Before, a plan bought for a second account with a payer already used by another account never turned on.

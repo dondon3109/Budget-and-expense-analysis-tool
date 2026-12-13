@@ -113,7 +113,12 @@ export function startAnalytics(): (() => void) | undefined {
       disable_external_dependency_loading: true,
       advanced_disable_flags: true,
       before_send: gateAndSanitize,
-      capture_performance: { web_vitals: true, web_vitals_allowed_metrics: ["LCP", "CLS", "INP"] },
+      // Attribution off so the SDK uses the bundled web-vitals flavor (see the import above).
+      capture_performance: {
+        web_vitals: true,
+        web_vitals_allowed_metrics: ["LCP", "CLS", "INP"],
+        web_vitals_attribution: false,
+      },
     });
     listenForSiteEvents();
     initialized = true;
