@@ -360,6 +360,12 @@
 
 /* Touch targets: the icon-only close control is 36px by default. */
 @media (max-width: 760px) {
+  /* Same keyboard-aware cap as .form-modal (lib/visualViewport.ts), so the header
+     stays on screen while the account-name field has the iOS keyboard up. */
+  .migration-wizard-modal {
+    max-height: calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top)));
+  }
+
   .migration-header .icon-button.compact {
     width: 44px;
     height: 44px;
