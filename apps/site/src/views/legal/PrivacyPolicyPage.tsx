@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="December 12, 2026"
+      lastUpdated="December 13, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -254,12 +254,15 @@ export function PrivacyPolicyPage() {
             screen opened, that a transaction, budget, savings goal, debt, subscription, or import
             was added, changed, or removed, and that a voice entry, voice widget note, receipt scan,
             SMS paste, PDF statement, assistant message, or pet action succeeded, with fixed labels
-            and counts but no amounts or text). While you are signed in to the mobile app and have
-            allowed it, its crash reports and feature-use events are linked to your user ID and
-            email address on a PostHog analytics profile; otherwise they are tied only to an
-            identifier that lasts one app launch. AI observability events keep person-profile
-            processing disabled ($process_person_profile: false). Except as described in section 5,
-            no financial records, prompts, or conversation contents are ever sent to PostHog.
+            and counts but no amounts or text). Each of these events and crash reports carries the
+            app version and build, the phone&apos;s operating system and its version, and its screen
+            size, so we can tell which release or device a problem comes from. While you are signed
+            in to the mobile app and have allowed it, its crash reports and feature-use events are
+            linked to your user ID and email address on a PostHog analytics profile; otherwise they
+            are tied only to an identifier that lasts one app launch. AI observability events keep
+            person-profile processing disabled ($process_person_profile: false). Except as described
+            in section 5, no financial records, prompts, or conversation contents are ever sent to
+            PostHog.
           </li>
           <li>
             <strong>Cloudflare Workers AI</strong> for AI entry after separate AI entry consent: it

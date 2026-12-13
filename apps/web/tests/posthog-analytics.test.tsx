@@ -136,6 +136,7 @@ describe("PostHog Web Analytics", () => {
       capture_performance: {
         web_vitals: true,
         web_vitals_allowed_metrics: ["LCP", "CLS", "INP"],
+        web_vitals_attribution: false,
       },
       capture_exceptions: {
         capture_unhandled_errors: true,

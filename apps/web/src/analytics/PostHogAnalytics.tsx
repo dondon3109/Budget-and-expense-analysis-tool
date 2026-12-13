@@ -218,9 +218,12 @@ export function ensurePostHogInitialized(): boolean {
       capture_unhandled_rejections: true,
       capture_console_errors: false,
     },
+    // Attribution off: the SDK defaults to the attribution bundle for LCP and INP, which
+    // is not the bundled one and cannot be downloaded, so with it on no vital is ever sent.
     capture_performance: {
       web_vitals: true,
       web_vitals_allowed_metrics: ["LCP", "CLS", "INP"],
+      web_vitals_attribution: false,
     },
   });
 
