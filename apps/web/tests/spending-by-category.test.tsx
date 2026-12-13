@@ -95,4 +95,43 @@ describe("SpendingByCategory", () => {
       expect(header).toHaveAttribute("scope", "row");
     }
   });
+
+  it("gives every category row the same icon tile, with the slice color when there is no emoji", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <SpendingByCategory
+          data={[
+            {
+              categoryId: "gifts",
+              name: "Gifts",
+              color: "#d9779f",
+              iconEmoji: "🎁",
+              amountMinor: 44_700,
+              sharePercent: 60,
+            },
+            {
+              categoryId: "uncategorized",
+              name: "Uncategorized",
+              color: "#6b7280",
+              amountMinor: 30_000,
+              sharePercent: 40,
+            },
+          ]}
+          month="2026-12"
+          maxMonth="2026-12"
+          onMonthChange={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    const rows = container.querySelectorAll(".category-row");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.firstElementChild).toHaveClass("category-chip-emoji");
+    }
+    expect(rows[0]?.firstElementChild).toHaveTextContent("🎁");
+    expect(rows[1]?.querySelector(".category-chip-emoji > .color-dot")).toHaveStyle({
+      backgroundColor: "#6b7280",
+    });
+  });
 });

@@ -134,17 +134,17 @@ export function SpendingByCategory({
             >
               {data.map((item) => (
                 <div className="category-row" key={item.categoryId}>
-                  {item.iconEmoji ? (
-                    <span
-                      className="category-chip-emoji"
-                      aria-hidden="true"
-                      style={{ "--category-color": item.color } as CSSProperties}
-                    >
-                      {item.iconEmoji}
-                    </span>
-                  ) : (
-                    <span className="color-dot" style={{ backgroundColor: item.color }} />
-                  )}
+                  {/* Every row gets the same tinted tile so names line up; a category
+                      without an emoji (Uncategorized) shows its slice color inside it. */}
+                  <span
+                    className="category-chip-emoji"
+                    aria-hidden="true"
+                    style={{ "--category-color": item.color } as CSSProperties}
+                  >
+                    {item.iconEmoji || (
+                      <i className="color-dot" style={{ backgroundColor: item.color }} />
+                    )}
+                  </span>
                   <div>
                     <strong>{item.name}</strong>
                     <span>{item.sharePercent}% of spending</span>
