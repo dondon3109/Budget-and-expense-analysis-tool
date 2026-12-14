@@ -47,12 +47,12 @@ export interface SoftArmShape {
  * it is at the shoulder, the bend, and the wrist, more tapered than at rest.
  */
 const RAISED = {
-  bow: [1.66, 2.08, 0.08] as Vec3,
+  bow: [1.56, 2.19, 0.08] as Vec3,
   wrist: [1.83, 2.9, 0.1] as Vec3,
   lift: 0.08,
   root: 0.43,
-  mid: 0.29,
-  end: 0.19,
+  mid: 0.325,
+  end: 0.23,
 };
 /** How far the forearm swings each way, and the upper arm with it (radians). */
 const SWING = 0.17;
@@ -62,7 +62,7 @@ const DIP = 0.65;
 /** How far the forearm leans out while the upper arm is still on its way (radians). */
 const REACH = 0.65;
 /** How far the trotter reaches past the wrist, and how round it is there. */
-const PAW = { length: 0.36, radius: 0.25 };
+const PAW = { length: 0.36, radius: 0.275 };
 /** How widely the skin swells round the arm's root, and the heights it fades out between. */
 const MELT = { width: 0.26, low: 2.4, high: 2.72 };
 /** The fillet's width at height `y`, narrowing to nothing before it can climb the cheek. */
