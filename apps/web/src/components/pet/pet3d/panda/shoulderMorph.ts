@@ -94,18 +94,27 @@ function sampled(field: Field, lo: readonly number[], hi: readonly number[]) {
     const w = Math.min(Math.max((z - lo[2]!) / CELL, 0), nz! - 1.001);
     const [i, j, k] = [Math.floor(u), Math.floor(v), Math.floor(w)];
     const [a, b, c] = [u - i, v - j, w - k];
+    // Summed by hand rather than over arrays: the settle loop calls this millions of times.
     let d = 0;
-    slope.fill(0);
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
     for (let n = 0; n < 8; n += 1) {
-      const [p, q, r] = [n & 1, (n >> 1) & 1, n >> 2];
+      const p = n & 1;
+      const q = (n >> 1) & 1;
+      const r = n >> 2;
       const value = corner(i + p, j + q, k + r);
-      const [wx, wy, wz] = [p ? a : 1 - a, q ? b : 1 - b, r ? c : 1 - c];
+      const wx = p ? a : 1 - a;
+      const wy = q ? b : 1 - b;
+      const wz = r ? c : 1 - c;
       d += value * wx * wy * wz;
-      slope[0]! += value * (p ? 1 : -1) * wy * wz;
-      slope[1]! += value * (q ? 1 : -1) * wx * wz;
-      slope[2]! += value * (r ? 1 : -1) * wx * wy;
+      sx += value * (p ? 1 : -1) * wy * wz;
+      sy += value * (q ? 1 : -1) * wx * wz;
+      sz += value * (r ? 1 : -1) * wx * wy;
     }
-    for (let n = 0; n < 3; n += 1) slope[n]! /= CELL;
+    slope[0] = sx / CELL;
+    slope[1] = sy / CELL;
+    slope[2] = sz / CELL;
     return d;
   };
   return { measure, slope };
