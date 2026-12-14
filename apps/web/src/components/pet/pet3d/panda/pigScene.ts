@@ -642,7 +642,10 @@ export function mountPigScene(
 
     // The snout squishes on landing and twitches on its own every few seconds.
     if (t > twitchAt + 0.45) twitchAt = t + 2.5 + Math.random() * 4;
-    const twitching = t > twitchAt ? Math.sin(((t - twitchAt) / 0.45) * Math.PI * 4) : 0;
+    // A grown panda's muzzle holds still while it grins: the grin lies on the head, so a twitching
+    // muzzle would push through it.
+    const twitching =
+      t > twitchAt && !(grown && cheer > 0) ? Math.sin(((t - twitchAt) / 0.45) * Math.PI * 4) : 0;
     const squish = snoutSpring.step(-rise * 0.03, dt);
     pet.snout.scale.set(1 - squish * 0.5 + twitching * 0.04, 1 + squish - twitching * 0.05, 1);
     pet.snout.position.y = snoutY + twitching * 0.012;
