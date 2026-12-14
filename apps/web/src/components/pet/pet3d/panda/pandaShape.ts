@@ -778,8 +778,15 @@ function buildModel(S: PandaShape): PandaModel {
       shade.set(next);
     }
     for (let v = 0; v < count; v += 1) creases[v * 3 + 2] = shade[v]!;
-    // The one skin round each grown shoulder bends smoothly into the arm (no hoof holds back).
-    if (S.grown) skin.blendShoulders(mesh.positions, neighbors, new Float32Array(count));
+    // A grown panda's one skin hinges at each shoulder, its underarm in two steps..
+    if (S.grown) {
+      skin.hingeShoulders(
+        mesh.positions,
+        arms.map(({ wrist }) => wrist),
+        (side, x, y, z) => figure.trunk(x, y, z) - arms[side]!.distance(x, y, z),
+      );
+      skin.halveShoulders();
+    }
     cached = { ...mesh, skinIndex: skin.index, skinWeight: skin.weight, regions, hoofs, creases };
     return cached;
   }
@@ -815,6 +822,12 @@ function buildModel(S: PandaShape): PandaModel {
       { name: "legR", parent: 0, at: figure.pivots.legs[1] },
       { name: "foreL", parent: 6, at: arms[0]!.elbow },
       { name: "foreR", parent: 7, at: arms[1]!.elbow },
+      ...(S.grown
+        ? [
+            { name: "halfL", parent: 0, at: arms[0]!.pivot },
+            { name: "halfR", parent: 0, at: arms[1]!.pivot },
+          ]
+        : []),
     ],
     face,
     waves: S.waves,

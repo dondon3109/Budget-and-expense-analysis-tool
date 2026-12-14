@@ -18,6 +18,11 @@ export const LEG_R = 8;
 export const PARTS = 9;
 // The forearm bones (left, right) after the part bones, so an arm can bend at the elbow.
 const FOREARM = PARTS + 1;
+// How far along a hinged arm's line, from its shoulder, its share of the skin ramps from none to
+// all (`hingeShoulders`).
+const HINGE = [-0.16, 0.5] as const;
+// The half shoulder bones (left, right) after the forearms (`halveShoulders`).
+const HALF = FOREARM + 2;
 // Where the elbow sits along the arm (0 at the shoulder, 1 at the wrist).
 export const ELBOW_AT = 0.5;
 // How far round a waving arm's shoulder its skin blends (`blendShoulders`), fading out over the
@@ -237,5 +242,94 @@ export function pigSkin(count: number, arms: readonly SkinArm[], { waves, elbowB
     });
   }
 
-  return { index, weight, weigh, blendShoulders };
+  /**
+   * For a thick arm in one skin with its body, in place of `blendShoulders`: the arm's share of a
+   * vertex ramps with how far along the arm's line (shoulder to `wrist`) it lies, times how much
+   * it lies on the arm rather than the body beside it (`nearer`: how much nearer the arm is than
+   * the body; blended wide at the shoulder, told sharply down the arm). So the shoulder bends like
+   * a tube, stretching evenly, and the flank under the arm stays wholly with the body: no web.
+   */
+  function hingeShoulders(
+    positions: Float32Array,
+    wrists: readonly Vec3[],
+    nearer: (side: number, x: number, y: number, z: number) => number,
+  ) {
+    const onArm = new Float32Array(count);
+    for (let v = 0; v < count; v += 1) {
+      const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
+      const side = x < 0 ? 0 : 1;
+      const { shoulder } = arms[side]!;
+      const axis = [0, 1, 2].map((i) => wrists[side]![i]! - shoulder[i]!);
+      const length = Math.hypot(...axis);
+      const out =
+        ((x - shoulder[0]) * axis[0]! +
+          (y - shoulder[1]) * axis[1]! +
+          (z - shoulder[2]) * axis[2]!) /
+        length;
+      const wide = 0.2 - 0.14 * smooth(0.3, 0.6, out);
+      onArm[v] = smooth(HINGE[0], HINGE[1], out) * smooth(-wide, wide, nearer(side, x, y, z));
+    }
+    for (let v = 0; v < count; v += 1) {
+      const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
+      const side = x < 0 ? 0 : 1;
+      const arm = onArm[v]!;
+      const fore = smooth(blendFrom, blendTo, arms[side]!.along(x, y, z) - ELBOW_AT);
+      const rest: Array<[number, number]> = [];
+      for (let i = 0; i < 4; i += 1)
+        if (!isArm(index[v * 4 + i]!, side) && weight[v * 4 + i]! > 0)
+          rest.push([index[v * 4 + i]!, weight[v * 4 + i]!]);
+      if (!rest.length) rest.push([BODY + 1, 1]);
+      const held = rest.reduce((sum, [, w]) => sum + w, 0);
+      const shares: Array<[number, number]> = rest.map(([bone, w]) => [
+        bone,
+        (w / held) * (1 - arm),
+      ]);
+      shares.push([ARM_L + side + 1, arm * (1 - fore)], [FOREARM + side, arm * fore]);
+      shares.sort((a, b) => b[1] - a[1]);
+      const total = shares.slice(0, 4).reduce((sum, [, w]) => sum + w, 0);
+      for (let i = 0; i < 4; i += 1) {
+        const [bone, w] = shares[i] ?? [BODY + 1, 0];
+        index[v * 4 + i] = bone;
+        weight[v * 4 + i] = w / total;
+      }
+    }
+  }
+
+  /**
+   * For an arm that turns far in one skin with its body: hands what each vertex shares between the
+   * upper arm and the rest to a half shoulder bone (bone `HALF + side`), which the scene turns
+   * half as far as the arm. Blending two turns a right angle apart pulls the skin in toward the
+   * joint, twisting it into a thin web; two steps of half that keep the underarm full.
+   */
+  function halveShoulders() {
+    for (let v = 0; v < count; v += 1)
+      for (let side = 0; side < 2; side += 1) {
+        const slots: Array<[number, number]> = [];
+        for (let i = 0; i < 4; i += 1) slots.push([index[v * 4 + i]!, weight[v * 4 + i]!]);
+        let arm = 0;
+        let rest = 0;
+        for (const [bone, w] of slots)
+          if (bone === ARM_L + side + 1) arm += w;
+          else if (!isArm(bone, side)) rest += w;
+        const half = Math.min(arm, rest);
+        if (half <= 0) continue;
+        const shared: Array<[number, number]> = slots.map(([bone, w]) => [
+          bone,
+          bone === ARM_L + side + 1
+            ? (w * (arm - half)) / arm
+            : isArm(bone, side)
+              ? w
+              : (w * (rest - half)) / rest,
+        ]);
+        shared.push([HALF + side, 2 * half]);
+        shared.sort((a, b) => b[1] - a[1]);
+        const total = shared.slice(0, 4).reduce((sum, [, w]) => sum + w, 0);
+        for (let i = 0; i < 4; i += 1) {
+          index[v * 4 + i] = shared[i]![0];
+          weight[v * 4 + i] = shared[i]![1] / total;
+        }
+      }
+  }
+
+  return { index, weight, weigh, blendShoulders, hingeShoulders, halveShoulders };
 }

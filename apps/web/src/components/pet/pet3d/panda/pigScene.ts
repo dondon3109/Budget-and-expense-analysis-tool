@@ -89,9 +89,10 @@ function buildPig(model: PigModel, o: Palette) {
   root.add(skin);
   const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
   const bone = (name: string) => bones[boneAt(name)]!;
+  // (`boneAt` gives -1, no bone, where there is no half shoulder.)
   const armpits = foldNormals(skin, [
-    [boneAt("armL"), boneAt("foreL")],
-    [boneAt("armR"), boneAt("foreR")],
+    [boneAt("armL"), boneAt("foreL"), boneAt("halfL")],
+    [boneAt("armR"), boneAt("foreR"), boneAt("halfR")],
   ]);
 
   const head = bone("head");
@@ -108,6 +109,8 @@ function buildPig(model: PigModel, o: Palette) {
     ears: [bone("earL"), bone("earR")],
     snout: bone("snout"),
     arms: [bone("armL"), bone("armR")],
+    // Turned half as far as their arms (`halveShoulders`); only a grown panda has them.
+    halves: grown ? [bone("halfL"), bone("halfR")] : [],
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
     bones,
@@ -598,6 +601,11 @@ export function mountPigScene(
         hinge,
         waveArm.bend + wag * WAVE_POSE.wag,
       ).multiply(waveArm.unbent);
+    });
+
+    pet.halves.forEach((half, i) => {
+      half.position.copy(pet.arms[i]!.position);
+      half.quaternion.identity().slerp(pet.arms[i]!.quaternion, 0.5);
     });
 
     // The snout squishes on landing and twitches on its own every few seconds.

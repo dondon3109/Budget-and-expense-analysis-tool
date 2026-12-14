@@ -115,7 +115,8 @@ function faceNormals(
 
 /**
  * Relights the armpits of `skin`. `arms` names each arm's bone indices (the upper arm first, then
- * the forearm). Call `update` once a frame after posing and updating the world matrices, before
+ * the forearm, then a half shoulder
+ * bone if it has one, which counts as half the arm). Call `update` once a frame after posing and updating the world matrices, before
  * rendering.
  */
 export function foldNormals(skin: THREE.SkinnedMesh, arms: readonly (readonly number[])[]) {
@@ -133,8 +134,11 @@ export function foldNormals(skin: THREE.SkinnedMesh, arms: readonly (readonly nu
   const bands: Band[] = arms.map((bones) => {
     const share = new Float32Array(count);
     for (let v = 0; v < count; v += 1)
-      for (let k = 0; k < 4; k += 1)
-        if (bones.includes(skinIndex[v * 4 + k]!)) share[v] = share[v]! + skinWeight[v * 4 + k]!;
+      for (let k = 0; k < 4; k += 1) {
+        const bone = skinIndex[v * 4 + k]!;
+        const part = bone === bones[2] ? 0.5 : Number(bones.includes(bone));
+        share[v] = share[v]! + part * skinWeight[v * 4 + k]!;
+      }
     const inBand = (v: number) => share[v]! > BAND[0] && share[v]! < BAND[1];
     const vertices: number[] = [];
     const slot = new Int32Array(count).fill(-1);
