@@ -44,7 +44,7 @@ export interface Palette {
   hoofSoft: number;
   /**
    * How far the edge of the hoof color breaks into fur, in the color field's own units (0 a clean
-   * edge). Above 0 the figure also wears a fringe of fur round its outline (`FRINGE`).
+   * edge).
    */
   hoofFuzz: number;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
@@ -216,12 +216,6 @@ export function pigColors(regions: Float32Array, o: Palette) {
   return colors;
 }
 
-/**
- * The fringe of a fuzzy figure: a second skin `lift` out from the first, of which only the far
- * side is drawn, so it shows just past the outline, thinning out in grains about `grain` across:
- * the outline breaks into short fur. It costs one more draw of the same mesh.
- */
-const FRINGE = { lift: 0.018, grain: 0.022 };
 /** How far apart the fur's strands are along a fuzzy color edge. */
 const EDGE_GRAIN = 0.02;
 
@@ -231,17 +225,14 @@ const EDGE_GRAIN = 0.02;
  * scattering inside soft material would. The squared term adds back more of the color's own hue
  * than of its lightness, so the shadows stay a warm, saturated pink and never go grey.
  */
-export function softSkin(o: Palette, waves: boolean, fringe = false) {
+export function softSkin(o: Palette, waves: boolean) {
   const material = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     roughness: 0.45,
     metalness: 0,
     sheen: 0.25,
-    // The fringe takes no shine or sheen (below), which at its grazing angle would ring the black
-    // fur with a pale halo.
-    specularIntensity: fringe ? 0 : 1,
     sheenRoughness: 0.5,
-    sheenColor: new THREE.Color(fringe ? "#000000" : mix(o.body, "#FFF4EE", 0.6)),
+    sheenColor: new THREE.Color(mix(o.body, "#FFF4EE", 0.6)),
   });
   material.onBeforeCompile = (shader) => {
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
@@ -264,14 +255,13 @@ export function softSkin(o: Palette, waves: boolean, fringe = false) {
       HOOF_SHEEN: o.hoofSheen.toFixed(3),
       HOOF_GLOSS: o.hoofGloss.toFixed(3),
       HOOF_MATTE: o.hoofMatte.toFixed(3),
-      HOOF_RIM: (fringe ? o.hoofRim * 0.4 : o.hoofRim).toFixed(3),
+      HOOF_RIM: o.hoofRim.toFixed(3),
       HOOF_SOFT: o.hoofSoft.toFixed(3),
       FUR: o.fur.toFixed(3),
       FUR_GRAIN_AMOUNT: FUR_GRAIN_AMOUNT.toFixed(3),
       SCATTER: o.scatter[0].toFixed(3),
       SCATTER_SQUARED: o.scatter[1].toFixed(3),
       ...(o.hoofFuzz > 0 ? { HOOF_FUZZ: o.hoofFuzz.toFixed(3) } : {}),
-      ...(fringe ? { FRINGE_LIFT: FRINGE.lift.toFixed(4) } : {}),
     };
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -281,10 +271,6 @@ export function softSkin(o: Palette, waves: boolean, fringe = false) {
       .replace(
         "#include <color_vertex>",
         "#include <color_vertex>\n\tvHoof = hoof;\n\tvCrease = crease;\n\tvRest = position;",
-      )
-      .replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\n#ifdef FRINGE_LIFT\n\ttransformed += normal * FRINGE_LIFT;\n#endif",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -293,11 +279,11 @@ export function softSkin(o: Palette, waves: boolean, fringe = false) {
       )
       .replace(
         "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\n\tnormal = furNormal( normal, vRest, onHoof );\n#ifdef FRINGE_LIFT\n\t// Its far side is drawn, but lit as the fur it grows from, by the outward normal.\n\tnormal = -normal;\n#endif",
+        "#include <normal_fragment_maps>\n\tnormal = furNormal( normal, vRest, onHoof );",
       )
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>\n\tfloat hoofEdge = max( fwidth( vHoof.x ) * 0.75, HOOF_SOFT );\n\tfloat hoofAt = vHoof.x;\n#ifdef HOOF_FUZZ\n\tvec3 strand = vRest / ${EDGE_GRAIN.toFixed(3)};\n\thoofAt += ( furNoise( strand ) - 0.5 ) * HOOF_FUZZ * ( 1.0 - smoothstep( 0.8, 1.6, length( fwidth( strand ) ) ) );\n#endif\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, hoofAt );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );\n#ifdef FRINGE_LIFT\n\tfloat depth = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );\n\tdiffuseColor.a = clamp( depth * 3.2 + ( furNoise( vRest / ${FRINGE.grain.toFixed(3)} ) - 0.5 ) * 1.6, 0.0, 1.0 );\n\tif ( diffuseColor.a < 0.05 ) discard;\n#endif`,
+        `#include <color_fragment>\n\tfloat hoofEdge = max( fwidth( vHoof.x ) * 0.75, HOOF_SOFT );\n\tfloat hoofAt = vHoof.x;\n#ifdef HOOF_FUZZ\n\tvec3 strand = vRest / ${EDGE_GRAIN.toFixed(3)};\n\thoofAt += ( furNoise( strand ) - 0.5 ) * HOOF_FUZZ * ( 1.0 - smoothstep( 0.8, 1.6, length( fwidth( strand ) ) ) );\n#endif\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, hoofAt );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );`,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_physical_fragment>",
@@ -332,13 +318,5 @@ export function softSkin(o: Palette, waves: boolean, fringe = false) {
         : wrapped,
     );
   };
-  if (fringe) {
-    // Blended over the opaque figure, so the fur's ends stay soft. It writes no depth: its strands
-    // are all one color where they overlap, so their order does not show.
-    material.transparent = true;
-    material.depthWrite = false;
-    material.side = THREE.BackSide;
-    material.customProgramCacheKey = () => "fringe";
-  }
   return material;
 }

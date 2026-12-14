@@ -87,12 +87,6 @@ function buildPig(model: PigModel, o: Palette) {
   skin.updateMatrixWorld(true);
   skin.bind(new THREE.Skeleton(bones));
   root.add(skin);
-  if (o.hoofFuzz > 0) {
-    const fringe = new THREE.SkinnedMesh(geometry, softSkin(o, model.waves, true));
-    fringe.frustumCulled = false;
-    fringe.bind(skin.skeleton, skin.bindMatrix);
-    root.add(fringe);
-  }
   const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
   const bone = (name: string) => bones[boneAt(name)]!;
   const armpits = foldNormals(skin, [
