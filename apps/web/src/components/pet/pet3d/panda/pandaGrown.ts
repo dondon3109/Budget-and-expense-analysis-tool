@@ -10,16 +10,15 @@ import { ellipsoid, roundCone, smax, smin, smooth } from "./sdfMesh";
 // flow out of them down to soft mitten paws, a pot belly carries a wide white oval, and two short
 // legs end in feet that reach forward flat on the floor. It is modeled straight in figure units
 // (the floor is y = 0, and it stands about 4 tall), not scaled from the Baby's head like the
-// younger stages, which keep their own builder (pandaShape.ts). Its arms are meshes of their
-// own, like the Juvenile's, on a round shoulder that fills the end of the body's slope, so they
-// turn through any pose without stretching the chest.
+// younger stages, which keep their own builder (pandaShape.ts). Unlike theirs, its arms are one
+// skin with the body, so no seam or cap shows where they leave the shoulders.
 
 /** The head: a round crown over a wider pair of cheeks, so it is widest low down. */
 const CROWN = { y: 3.3, rx: 0.74, ry: 0.68, rz: 0.66 };
-const CHEEKS = { y: 2.99, z: 0.04, rx: 0.82, ry: 0.5, rz: 0.63, blend: 0.3 };
+const CHEEKS = { y: 2.97, z: 0.04, rx: 0.86, ry: 0.49, rz: 0.63, blend: 0.3 };
 /** The broad raised muzzle and the nose on its top. */
 const MUZZLE = { y: 3.01, z: 0.66, rx: 0.36, ry: 0.25, rz: 0.31 };
-const NOSE = { at: [0, 3.15, 0.945] as Vec3, radii: [0.165, 0.098, 0.085] as Vec3 };
+const NOSE = { at: [0, 3.14, 0.945] as Vec3, radii: [0.149, 0.088, 0.078] as Vec3 };
 /** Big round ears on the head's top corners, half sunk, cupped in front. */
 const EAR = { x: 0.64, y: 3.8, z: -0.04, r: 0.25, thick: 0.14, turn: 0.22, tilt: 0.2 };
 
@@ -27,24 +26,28 @@ const EAR = { x: 0.64, y: 3.8, z: -0.04, r: 0.25, thick: 0.14, turn: 0.22, tilt:
 const BELLY = { y: 1.36, z: 0.06, rx: 0.97, ry: 0.89, rz: 0.82 };
 /** The belly's forward swell, so it is a real pot belly from the side. */
 const POT = { y: 1.24, z: 0.36, rx: 0.76, ry: 0.68, rz: 0.72, blend: 0.3 };
-const CHEST = { y: 2.08, z: 0, rx: 0.84, ry: 0.74, rz: 0.66, blend: 0.45 };
+const CHEST = { y: 2.06, z: 0, rx: 0.93, ry: 0.74, rz: 0.66, blend: 0.45 };
 /**
  * A slope from under each cheek to each shoulder's pivot, so the outline runs from the head into
  * the arm in one straight sloping line, with no neck.
  */
-const SLOPE = { from: [0.4, 2.62, -0.04] as Vec3, r: 0.38, to: 0.27, blend: 0.3 };
+const SLOPE = { from: [0.34, 2.62, -0.04] as Vec3, r: 0.37, to: 0.33, blend: 0.3 };
 /**
  * Each arm (the right one; the left mirrors it): a thick limb from a pivot inside the shoulder,
- * angled out from the body and tapering to the wrist, ending in a mitten.
+ * angled out from the body and tapering gently to the wrist, ending in a mitten.
  */
 const ARM = {
-  pivot: [0.62, 2.18, -0.03] as Vec3,
-  bow: [1.22, 1.93, -0.03] as Vec3,
-  wrist: [1.29, 1.18, 0.05] as Vec3,
-  rootR: 0.27,
-  midR: 0.232,
-  wristR: 0.172,
-  paw: 0.224,
+  pivot: [0.76, 2.19, -0.03] as Vec3,
+  bow: [1.26, 1.93, -0.03] as Vec3,
+  // Far enough out that the arm hangs clear of the belly: where they touch, the skin would web.
+  wrist: [1.3, 1.22, 0.05] as Vec3,
+  rootR: 0.32,
+  midR: 0.262,
+  wristR: 0.21,
+  paw: 0.262,
+  /** How wide the arm's blend into the body is at its root, and below the armpit. */
+  rootBlend: 0.26,
+  blend: 0.02,
 };
 /** How far each paw's pad turns in from facing forward (radians): in toward the thigh, unseen at rest. */
 const PALM_IN = 1.85;
@@ -63,7 +66,7 @@ const LEG = {
   blend: 0.22,
 };
 /** The little white tail low on the back. */
-const TAIL = { y: 1.0, z: -0.78, rx: 0.17, ry: 0.15, rz: 0.15 };
+const TAIL = { y: 1.0, z: -0.69, rx: 0.17, ry: 0.14, rz: 0.11 };
 /** How wide the head's blend into the body is. */
 const NECK = 0.22;
 
@@ -127,20 +130,17 @@ const slopes = [-1, 1].map((side) =>
 const trunk: Field = (x, y, z) =>
   smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend);
 
-/** The arm on `side` (-1 viewer's left, 1 right): its own mesh, turned at the shoulder. */
+/** The arm on `side` (-1 viewer's left, 1 right): part of the body's skin, bent by its bones. */
 function arm(side: number, grips: boolean) {
   const steps = 24;
   const pivot = mirror(side, ARM.pivot);
   const points = Array.from({ length: steps + 1 }, (_, i) =>
     bezier(pivot, mirror(side, ARM.bow), mirror(side, ARM.wrist), i / steps),
   );
-  // A hair inside the slope's end, so the two round shoulders never fight over one surface.
   const radius = (t: number) =>
-    t === 0
-      ? ARM.rootR - 0.006
-      : t < 0.5
-        ? ARM.rootR + (ARM.midR - ARM.rootR) * t * 2
-        : ARM.midR + (ARM.wristR - ARM.midR) * (t * 2 - 1);
+    t < 0.5
+      ? ARM.rootR + (ARM.midR - ARM.rootR) * t * 2
+      : ARM.midR + (ARM.wristR - ARM.midR) * (t * 2 - 1);
   const wrist = points[steps]!;
   const forearm = unit(sub(wrist, points[steps - 3]!));
   // The pad turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
@@ -156,6 +156,10 @@ function arm(side: number, grips: boolean) {
   const segments = points
     .slice(1)
     .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
+  // A wide blend at the root, so the shoulder runs into the arm, narrowing below the armpit.
+  const blends = segments.map(
+    (_, i) => ARM.rootBlend + (ARM.blend - ARM.rootBlend) * smooth(0.14, 0.45, i / steps),
+  );
   const ball: Field = (x, y, z) => Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ARM.rootR;
   const distance: Field = (x, y, z) => {
     let d = Infinity;
@@ -199,6 +203,14 @@ function arm(side: number, grips: boolean) {
     ),
     distance,
     piece: distance,
+    joined: (rest: number, x: number, y: number, z: number) => {
+      let d = rest;
+      segments.forEach((segment, i) => {
+        d = Math.min(d, smin(rest, segment(x, y, z), blends[i]!));
+      });
+      // The paw swells out of the wrist only, never webbing to the body it hangs beside.
+      return Math.min(d, smin(segments[steps - 1]!(x, y, z), hand.distance(x, y, z), 0.1));
+    },
   };
 }
 
@@ -253,7 +265,7 @@ function ear(side: number) {
 function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof leg>[]): Claw[] {
   const out: Claw[] = [];
   arms.forEach(({ hand }, side) => {
-    for (const { at, dir } of hand.claws) out.push({ bone: 10 + side, at, dir, size: 0.068 });
+    for (const { at, dir } of hand.claws) out.push({ bone: 10 + side, at, dir, size: 0.08 });
   });
   legs.forEach((leg, side) => {
     for (const k of [-1.5, -0.5, 0.5, 1.5]) {
@@ -292,7 +304,13 @@ export function grownFigure(S: PandaShape): Figure {
       if (Math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) - b.reach < d + 0.08 + blend)
         d = smin(d, part(x, y, z), blend);
     }
-    return smin(d, snout(x, y, z), 0.14);
+    d = smin(d, snout(x, y, z), 0.14);
+    for (const { bound: b, joined } of arms) {
+      const [cx, cy, cz] = b.center;
+      if (Math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) - b.reach < d + ARM.rootBlend)
+        d = joined(d, x, y, z);
+    }
+    return d;
   };
 
   /** How black a surface point is: the fur's edges, the belly oval, the patches, ears, and arms. */

@@ -181,38 +181,6 @@ export interface FigureArm {
   piece: Field;
 }
 
-/**
- * Turns vertex `v`'s normal toward `body`'s where it lies on or in the body near `pivot`, fading
- * out down the arm and away from the surface.
- */
-function shadeAsBody(
-  { positions, normals }: { positions: Float32Array; normals: Float32Array },
-  v: number,
-  body: Field,
-  [px, py, pz]: Vec3,
-) {
-  const x = positions[v * 3]!;
-  const y = positions[v * 3 + 1]!;
-  const z = positions[v * 3 + 2]!;
-  const share =
-    smooth(0.16, 0.01, body(x, y, z)) * smooth(0.75, 0.4, Math.hypot(x - px, y - py, z - pz));
-  if (share <= 0) return;
-  const e = 0.01;
-  const slope = unit([
-    body(x + e, y, z) - body(x - e, y, z),
-    body(x, y + e, z) - body(x, y - e, z),
-    body(x, y, z + e) - body(x, y, z - e),
-  ]);
-  const n = unit(
-    [0, 1, 2].map((c) => normals[v * 3 + c]! * (1 - share) + slope[c]! * share) as [
-      number,
-      number,
-      number,
-    ],
-  );
-  for (let c = 0; c < 3; c += 1) normals[v * 3 + c] = n[c]!;
-}
-
 const models = new Map<PetHatchedStage, PandaModel>();
 
 /** The panda for `stage`, built once per page. */
@@ -681,9 +649,12 @@ function buildModel(S: PandaShape): PandaModel {
       [S.box[0], S.top, S.box[2]],
       CELL,
     );
+    // A young mittened panda's arms are meshes of their own, turned whole in their sockets; the
+    // grown panda's are one skin with its body (`figure.distance`), bent at a blended shoulder.
+    const separate = S.mitten > 0 && !S.grown;
     // Which piece each vertex is on: -1 the body, or the arm on that side (`piece`).
     let pieces = new Int8Array(mesh.positions.length / 3).fill(-1);
-    if (S.mitten)
+    if (separate)
       arms.forEach((arm, side) => {
         const { center: c, reach } = arm.bound;
         const lo: Vec3 = [c[0] - reach - 0.05, c[1] - reach - 0.05, c[2] - reach - 0.05];
@@ -704,13 +675,6 @@ function buildModel(S: PandaShape): PandaModel {
     const neighbors = meshNeighbors(mesh.indices, count);
     const exactNormals = mesh.normals.slice();
     relaxMesh(mesh, neighbors, 3, 2);
-    // A grown panda's shoulder takes the body's slope as its own shading, so no rim shows where
-    // the arm's mesh leaves it.
-    if (S.grown)
-      for (let v = 0; v < count; v += 1) {
-        const side = pieces[v]!;
-        if (side >= 0) shadeAsBody(mesh, v, figure.distance, arms[side]!.pivot);
-      }
     const skin = pigSkin(count, arms, S);
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
@@ -729,18 +693,18 @@ function buildModel(S: PandaShape): PandaModel {
       // Except where the arm hangs clear below its ball: a shadow baked there would stay on the
       // belly when the arm rises, and the belly's on the arm's underside would show as a dark line
       // under the raised arm.
-      if (S.mitten && pieces[v]! < 0)
+      if (separate && pieces[v]! < 0)
         for (let side = 0; side < 2; side += 1) {
           const [px, py, pz] = arms[side]!.pivot;
           if (Math.hypot(x - px, y - py, z - pz) > arms[side]!.ballR + 0.06)
             real[ARM_L + side] = 1e9;
         }
-      if (S.mitten && pieces[v]! >= 0) {
+      if (separate && pieces[v]! >= 0) {
         const [px, py, pz] = arms[pieces[v]!]!.pivot;
         if (Math.hypot(x - px, y - py, z - pz) > arms[pieces[v]!]!.ballR + 0.06) real[BODY] = 1e9;
       }
       // A separate arm's vertices belong to it alone, and the body's to everything but the arms.
-      if (S.mitten)
+      if (separate)
         for (let part = 0; part < PARTS; part += 1) {
           const isArm = part === ARM_L || part === ARM_R;
           if (pieces[v]! < 0 ? isArm : part !== ARM_L + pieces[v]!) d[part] = 1e9;
@@ -757,7 +721,7 @@ function buildModel(S: PandaShape): PandaModel {
       // both distances are k / 4 on the seam, so the narrow creases (0.04 to 0.07) are told from
       // the wide shoulder blend (0.12). The snout stands proud of the face with no crease, so it
       // gets none.
-      const [first, second] = S.mitten ? order.slice().sort((p, q) => real[p]! - real[q]!) : order;
+      const [first, second] = separate ? order.slice().sort((p, q) => real[p]! - real[q]!) : order;
       const a = Math.min(first!, second!);
       const b = Math.max(first!, second!);
       creases[v * 3] = real[a]! - real[b]!;
@@ -814,6 +778,8 @@ function buildModel(S: PandaShape): PandaModel {
       shade.set(next);
     }
     for (let v = 0; v < count; v += 1) creases[v * 3 + 2] = shade[v]!;
+    // The one skin round each grown shoulder bends smoothly into the arm (no hoof holds back).
+    if (S.grown) skin.blendShoulders(mesh.positions, neighbors, new Float32Array(count));
     cached = { ...mesh, skinIndex: skin.index, skinWeight: skin.weight, regions, hoofs, creases };
     return cached;
   }
