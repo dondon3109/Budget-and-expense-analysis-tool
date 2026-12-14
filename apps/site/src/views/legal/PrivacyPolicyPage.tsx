@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="December 13, 2026"
+      lastUpdated="December 14, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -221,12 +221,13 @@ export function PrivacyPolicyPage() {
             pictures.
           </li>
           <li>
-            <strong>
-              Configured AI provider (DeepSeek by default; OpenAI, Anthropic, Gemini, Meta, or Muse
-              Spark when activated by the administrator)
-            </strong>{" "}
-            for the separately enabled AI financial assistant, for a user-initiated product-support
-            chat, and for the short summary in the monthly spending report email. For the financial
+            <strong>Third-party AI model provider chosen by Zoption</strong> for the separately
+            enabled AI financial assistant, for a user-initiated product-support chat, and for the
+            short summary in the monthly spending report email. Zoption may change which provider or
+            model it uses. Whichever provider is in use receives only the information described in
+            this policy, and we update this policy before a change alters what is sent or how it is
+            used. To learn which provider is currently in use, contact{" "}
+            <a href="mailto:support@zoption.site">support@zoption.site</a>. For the financial
             assistant, Zoption may send the current question, bounded prior chat, assistant and user
             display-name profile, trusted policy and date context, approved tool definitions, and
             only the tenant-scoped tool results needed for the answer through Zoption&apos;s server.
@@ -279,12 +280,12 @@ export function PrivacyPolicyPage() {
             speech service (Google on Chrome, Apple on Safari) may process a user-initiated
             recording where it offers live recognition, and Cloudflare Workers AI also receives the
             recording to produce a transcript. When the administrator activates Google speech
-            recognition, Google receives the recording instead, either through the Gemini Live API
-            or through a Zoption-operated Google Cloud bridge to Google Cloud Speech-to-Text; Pro
-            live voice chat uses this path. Transcripts are reviewed before sending. Fish Audio may
-            receive the completed assistant reply text when you choose spoken replies. Zoption does
-            not send workspace records directly to any voice provider or store recordings or
-            generated audio in D1.
+            recognition, Google receives the recording instead, either through Google&apos;s live
+            speech API or through a Zoption-operated Google Cloud bridge to Google Cloud
+            Speech-to-Text; Pro live voice chat uses this path. Transcripts are reviewed before
+            sending. Fish Audio may receive the completed assistant reply text when you choose
+            spoken replies. Zoption does not send workspace records directly to any voice provider
+            or store recordings or generated audio in D1.
           </li>
           <li>
             <strong>PayPal</strong> only if you start checkout for or subscribe to a paid plan.
@@ -423,16 +424,16 @@ export function PrivacyPolicyPage() {
         <p>
           Voice mode is a separately consented feature. When you press the microphone control, your
           browser asks for microphone permission and sends the recording through Zoption&apos;s
-          authenticated server to Cloudflare Workers AI&apos;s Whisper Large v3 Turbo model for
-          transcription. Where your browser offers its own speech recognition and you have picked
-          English or Tagalog, that service also processes the audio: Google on Chrome and Apple on
-          Safari. Transcripts are reviewed before sending. For a voice-originated question, Zoption
-          may send the completed assistant reply text to Fish Audio when you choose spoken replies.
-          Zoption keeps the recording and generated audio in transient processing and browser memory
-          only; it does not save either in D1. When the administrator activates Google speech
-          recognition, including for Pro live voice chat, Google receives the recording instead of
-          Cloudflare Workers AI. Each provider&apos;s own processing, security, retention, and
-          deletion practices apply to the information it receives.
+          authenticated server to a Cloudflare Workers AI speech-to-text model for transcription.
+          Where your browser offers its own speech recognition and you have picked English or
+          Tagalog, that service also processes the audio: Google on Chrome and Apple on Safari.
+          Transcripts are reviewed before sending. For a voice-originated question, Zoption may send
+          the completed assistant reply text to Fish Audio when you choose spoken replies. Zoption
+          keeps the recording and generated audio in transient processing and browser memory only;
+          it does not save either in D1. When the administrator activates Google speech recognition,
+          including for Pro live voice chat, Google receives the recording instead of Cloudflare
+          Workers AI. Each provider&apos;s own processing, security, retention, and deletion
+          practices apply to the information it receives.
         </p>
         <p>
           AI entry is a separately consented feature, apart from assistant consent. When you scan a

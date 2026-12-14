@@ -27,6 +27,7 @@ Never trade these for shorter code (details in `docs/maintainability.md`):
 - Prefer early returns and plain domain branches over clever maps or dense ternaries.
 - Comments explain constraints and non-obvious why. Keep existing ones current.
 - Match the local file's style.
+- User-facing copy (app, site, emails, legal pages, store listings) never names the assistant's AI provider or model. Say "AI assistant" or "third-party AI provider": the provider and model are admin configuration at `/app/admin/provider-configs` and change without a copy edit.
 - Design: no gradients on cards, floating cards, or backgrounds. Colors come from the theme tokens (web `packages/web-common/src/styles/tokens.css`, mobile `apps/mobile/src/ui/tokens.ts`).
 
 ## Documentation

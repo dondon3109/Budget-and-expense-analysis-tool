@@ -89,7 +89,7 @@ describe("Zoption Support chat", () => {
 
     expect(screen.getByRole("dialog", { name: "Zoption Support" })).toBeInTheDocument();
     expect(screen.getByText(/no financial-data access/i)).toBeInTheDocument();
-    expect(screen.getByText(/messages go to DeepSeek/i)).toBeInTheDocument();
+    expect(screen.getByText(/messages go to a third-party AI provider/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "How do imports work?" }));
     const emphasized = await screen.findByText("Import");
