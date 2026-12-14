@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { liveWave, waveFold } from "../liveWave";
+import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
 import { grownEye, grownMouth } from "./pandaGrownFace";
@@ -90,6 +91,15 @@ function buildPig(model: PigModel, o: Palette) {
   root.add(skin);
   const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
   const bone = (name: string) => bones[boneAt(name)]!;
+  // A young panda's armpits are relit as its arms turn; a grown one's raised shoulder has a shape
+  // of its own instead (shoulderMorph.ts).
+  const armpits = model.face.grown
+    ? null
+    : foldNormals(skin, [
+        [boneAt("armL"), boneAt("foreL")],
+        [boneAt("armR"), boneAt("foreR")],
+      ]);
+
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const grown = model.face.grown === true;
@@ -111,6 +121,7 @@ function buildPig(model: PigModel, o: Palette) {
     bones,
     boneAt,
     skin,
+    armpits,
     eyes,
     smile,
     open,
@@ -725,6 +736,7 @@ export function mountPigScene(
   renderer.setAnimationLoop(() => {
     pose(clock.getElapsedTime());
     scene.updateMatrixWorld();
+    pet.armpits?.update();
     renderer.render(scene, camera);
   });
   return {
