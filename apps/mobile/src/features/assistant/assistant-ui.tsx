@@ -200,8 +200,8 @@ export function AssistantConsentModal({
             Your data, your boundaries.
           </Text>
           <Text style={[typography.callout, { color: theme.colors.textMuted }]}>
-            Zoption sends your question and only the financial data needed to your AI provider.
-            Every personalized amount is calculated on Zoption&apos;s own servers.
+            Zoption sends your question and only the financial data needed to its third-party AI
+            provider. Every personalized amount is calculated on Zoption&apos;s own servers.
           </Text>
           <View className="gap-3">
             {points.map((point) => (

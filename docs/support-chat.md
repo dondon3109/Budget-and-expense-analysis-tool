@@ -1,16 +1,16 @@
 # Product support chat
 
-Zoption Support is a public, product-help chat available from the landing page and the authenticated app shell. It uses the existing server-side DeepSeek provider configuration but is intentionally separate from the financial AI Assistant.
+Zoption Support is a public, product-help chat available from the landing page and the authenticated app shell. It uses the server-side assistant provider configuration (the active provider and model at `/app/admin/provider-configs`) but is intentionally separate from the financial AI Assistant.
 
 ## Data flow
 
 1. The browser keeps up to 12 support messages in tab-scoped `sessionStorage` so the conversation survives client-side navigation.
 2. A submitted message, bounded support history, and a fixed page-context label are sent to `POST /api/support/chat`.
 3. The Worker applies origin checks, a 24 KiB request-body limit, per-IP minute and daily rate limits, and strict Zod validation.
-4. The Worker prepends a fixed product-support prompt and calls the configured DeepSeek model with no tools.
+4. The Worker prepends a fixed product-support prompt and calls the configured assistant model with no tools.
 5. The browser displays the plain-text response. The Worker does not write support messages or responses to D1.
 
-The chat disclosure explains that messages go to DeepSeek and do not enter the financial Assistant history. Closing the browser session normally clears the browser copy. DeepSeek may independently process or retain submitted content under its current provider practices.
+The chat disclosure explains that messages go to a third-party AI provider, without naming it, and do not enter the financial Assistant history. Closing the browser session normally clears the browser copy. The provider may independently process or retain submitted content under its current provider practices.
 
 ## Security boundary
 

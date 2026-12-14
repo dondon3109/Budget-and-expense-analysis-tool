@@ -321,7 +321,8 @@ export function SupportChat() {
               </button>
             </div>
             <p className="support-chat-disclosure">
-              <ShieldCheck size={13} aria-hidden="true" /> Messages go to DeepSeek for a reply.
+              <ShieldCheck size={13} aria-hidden="true" /> Messages go to a third-party AI provider
+              for a reply.
             </p>
           </form>
         </SupportChatPanel>

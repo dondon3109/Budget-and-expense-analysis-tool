@@ -20,7 +20,7 @@ describe("legal pages", () => {
     renderPage(<TermsOfServicePage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: December 7, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 14, 2026")).toBeInTheDocument();
     expect(
       screen.getByText(/Zoption Budget is also offered as a weekly subscription/i),
     ).toBeInTheDocument();
@@ -48,11 +48,14 @@ describe("legal pages", () => {
     renderPage(<PrivacyPolicyPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: December 13, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 14, 2026")).toBeInTheDocument();
     expect(screen.getByText(/Zoption does not sell user financial data/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Supabase/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cloudflare/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/DeepSeek/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Third-party AI model provider chosen by Zoption/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/DeepSeek/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/PostHog/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/PayPal/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Dodo Payments/i).length).toBeGreaterThan(0);
@@ -113,7 +116,7 @@ describe("legal pages", () => {
     expect(
       screen.getByText(/Except as described in section 5, no financial records/i),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(7);
+    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(8);
   });
 
   it("states optional categories are inactive and exposes Cookie Settings", () => {

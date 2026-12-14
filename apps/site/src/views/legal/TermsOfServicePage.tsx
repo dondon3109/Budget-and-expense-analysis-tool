@@ -5,7 +5,7 @@ export function TermsOfServicePage() {
     <LegalPageLayout
       title="Terms of Service"
       summary="These terms explain the rules for using Zoption, including its Free and paid plans, personal-finance workspace, file imports, exports, and optional AI assistant."
-      lastUpdated="December 7, 2026"
+      lastUpdated="December 14, 2026"
     >
       <section>
         <h2>1. Who operates Zoption</h2>
@@ -77,13 +77,14 @@ export function TermsOfServicePage() {
           financial workspace, or private Assistant history. Signed-in users may ask it to prepare a
           bug-report draft, but the draft is not submitted until the user reviews it and presses the
           submission control. When you send a support message, that message and bounded support-chat
-          context are sent to the AI provider. Do not include passwords, authentication codes,
-          banking credentials, or unnecessary sensitive personal or financial information.
+          context are sent to the third-party AI provider Zoption uses, which Zoption may change
+          over time. Do not include passwords, authentication codes, banking credentials, or
+          unnecessary sensitive personal or financial information.
         </p>
         <p>
           The optional assistant requires separate, versioned consent. When enabled, Zoption sends
           your question, bounded chat history, trusted policy and date context, approved tool
-          definitions, and tenant-scoped financial results needed to answer the request to the AI
+          definitions, and tenant-scoped financial results needed to answer the request to that AI
           provider through Zoption&apos;s server. Those results may use recorded transactions,
           calculated balances, budgets, categories, savings goals, debt inputs, and deterministic
           planning projections. The assistant never writes on its own. It can prepare an income or

@@ -50,7 +50,7 @@ export function AssistantConsent({ accepting, error, onAccept, onDecline }: Assi
           <p className="eyebrow">Before your next question</p>
           <h1 id="assistant-consent-title">Your data, your boundaries. Private by default.</h1>
           <p className="assistant-consent-intro">
-            Zoption sends your question and only the financial data needed to your configured AI
+            Zoption sends your question and only the financial data needed to its third-party AI
             provider. Every personalized amount is calculated on Zoption&apos;s own servers.
           </p>
           <div className="assistant-consent-points">

@@ -488,8 +488,9 @@ export function SupportChat({ surface, workspace }: SupportChatProps) {
               </button>
             </div>
             <p className="support-chat-disclosure">
-              <ShieldCheck size={13} aria-hidden="true" /> Messages go to DeepSeek for a reply.
-              Submitted bug reports are reviewed by our team with a response within 24–48 hours.
+              <ShieldCheck size={13} aria-hidden="true" /> Messages go to a third-party AI provider
+              for a reply. Submitted bug reports are reviewed by our team with a response within
+              24–48 hours.
             </p>
           </form>
         </SupportChatPanel>
