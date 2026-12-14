@@ -1,6 +1,7 @@
-import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
+import { cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
+import { grownArm, grownLeg, inEllipsoid } from "./grownLimbs";
 import { pandaGrip, pandaMitten } from "./pandaHand";
-import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, ELBOW_AT, HEAD } from "./pigSkin";
+import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, HEAD } from "./pigSkin";
 import type { Claw, Field, Figure } from "./pandaShape";
 import type { PandaShape } from "./pandaStages";
 import { ellipsoid, roundCone, smax, smin, smooth } from "./sdfMesh";
@@ -48,6 +49,7 @@ const ARM = {
   /** How wide the arm's blend into the body is at its root, and below the armpit. */
   rootBlend: 0.26,
   blend: 0.02,
+  steps: 24,
 };
 /** How far each paw's pad turns in from facing forward (radians): in toward the thigh, unseen at rest. */
 const PALM_IN = 1.85;
@@ -88,18 +90,6 @@ const EYE = { x: 0.285, y: 3.41 };
 /** The face's size next to the Baby's, for the blush and the mouth's line. */
 const SCALE = 0.8;
 
-const inEllipsoid =
-  (at: Vec3, radii: Vec3): Field =>
-  (x, y, z) =>
-    ellipsoid(x - at[0], y - at[1], z - at[2], radii[0], radii[1], radii[2]);
-
-/** The quadratic Bézier curve from `a` to `c` bent toward `b`, at `t`. */
-function bezier(a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 {
-  const u = 1 - t;
-  const at = (i: 0 | 1 | 2) => u * u * a[i] + 2 * u * t * b[i] + t * t * c[i];
-  return [at(0), at(1), at(2)];
-}
-
 const skull: Field = (x, y, z) =>
   smin(
     ellipsoid(x, y - CROWN.y, z, CROWN.rx, CROWN.ry, CROWN.rz),
@@ -130,133 +120,6 @@ const slopes = [-1, 1].map((side) =>
 const trunk: Field = (x, y, z) =>
   smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend);
 
-/** How far down the arm (in its 24 steps) the raised shoulder's slope runs. */
-const CREST = 9;
-
-/** The arm on `side` (-1 viewer's left, 1 right): part of the body's skin, bent by its bones. */
-function arm(side: number, grips: boolean) {
-  const steps = 24;
-  const pivot = mirror(side, ARM.pivot);
-  const points = Array.from({ length: steps + 1 }, (_, i) =>
-    bezier(pivot, mirror(side, ARM.bow), mirror(side, ARM.wrist), i / steps),
-  );
-  const radius = (t: number) =>
-    t < 0.5
-      ? ARM.rootR + (ARM.midR - ARM.rootR) * t * 2
-      : ARM.midR + (ARM.wristR - ARM.midR) * (t * 2 - 1);
-  const wrist = points[steps]!;
-  const forearm = unit(sub(wrist, points[steps - 3]!));
-  // The pad turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
-  // Legend's right paw is shut round its staff.
-  const hand = grips
-    ? pandaGrip(wrist, side, ARM.paw)
-    : pandaMitten(
-        wrist,
-        forearm,
-        mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
-        ARM.paw,
-      );
-  // A fist's toes are melted on closely, so the cane shows between them.
-  const wrapped = (d: number, x: number, y: number, z: number) =>
-    hand.wrap ? smin(d, hand.wrap(x, y, z), 0.012) : d;
-  const segments = points
-    .slice(1)
-    .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
-  // A wide blend at the root, so the shoulder runs into the arm, narrowing below the armpit.
-  const blends = segments.map(
-    (_, i) => ARM.rootBlend + (ARM.blend - ARM.rootBlend) * smooth(0.14, 0.45, i / steps),
-  );
-  const ball: Field = (x, y, z) => Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ARM.rootR;
-  const distance: Field = (x, y, z) => {
-    let d = Infinity;
-    for (const segment of segments) d = Math.min(d, segment(x, y, z));
-    // A wide enough blend that the paw swells out of the wrist with no step.
-    return wrapped(smin(d, hand.distance(x, y, z), 0.12), x, y, z);
-  };
-  return {
-    shoulder: pivot,
-    pivot,
-    ball,
-    ballR: ARM.rootR,
-    elbow: points[Math.round(steps * ELBOW_AT)]!,
-    wrist,
-    forearm,
-    hand,
-    front: unit(cross(cross(forearm, [0, 0.4, 1]), forearm)),
-    along(x: number, y: number, z: number) {
-      let best = Infinity;
-      let at = 0;
-      for (let i = 0; i < steps; i += 1) {
-        const a = points[i]!;
-        const ab = sub(points[i + 1]!, a);
-        const ap = sub([x, y, z], a);
-        const f = Math.min(Math.max(dot(ap, ab) / dot(ab, ab), 0), 1);
-        const gap = Math.hypot(ap[0] - ab[0] * f, ap[1] - ab[1] * f, ap[2] - ab[2] * f);
-        if (gap < best) {
-          best = gap;
-          at = (i + f) / steps;
-        }
-      }
-      return at;
-    },
-    bound: bound(
-      [...points, hand.palmAt, ...hand.tips],
-      [
-        ...points.map((_, i) => radius(i / steps)),
-        hand.palmR,
-        ...hand.tips.map(() => hand.fingerR),
-      ],
-    ),
-    distance,
-    piece: distance,
-    limb: {
-      upper: (x: number, y: number, z: number) =>
-        Math.min(...segments.slice(0, steps / 2).map((segment) => segment(x, y, z))),
-      // Short of the paw: the morph has faded out before it.
-      fore: (x: number, y: number, z: number) =>
-        Math.min(...segments.slice(steps / 2).map((segment) => segment(x, y, z))),
-      joint: points[steps / 2]!,
-      jointR: radius(0.5),
-      neck: mirror(side, SLOPE.from),
-      neckR: SLOPE.r,
-      crest: points[CREST]!,
-      crestR: radius(CREST / steps),
-    },
-    joined: (rest: number, x: number, y: number, z: number) => {
-      let d = rest;
-      segments.forEach((segment, i) => {
-        d = Math.min(d, smin(rest, segment(x, y, z), blends[i]!));
-      });
-      // The paw swells out of the wrist only, never webbing to the body it hangs beside.
-      const paw = smin(segments[steps - 1]!(x, y, z), hand.distance(x, y, z), 0.1);
-      return wrapped(Math.min(d, paw), x, y, z);
-    },
-  };
-}
-
-function leg(side: number) {
-  const hip = mirror(side, LEG.hip);
-  const ankle = mirror(side, LEG.ankle);
-  const foot = mirror(side, LEG.foot);
-  const thigh = roundCone(hip, ankle, LEG.hipR, LEG.ankleR);
-  const sole = inEllipsoid(foot, LEG.footRadii);
-  const haunch = inEllipsoid(mirror(side, LEG.haunch), LEG.haunchRadii);
-  return {
-    foot,
-    dir: unit(sub(ankle, hip)),
-    bound: bound(
-      [hip, ankle, foot, mirror(side, LEG.haunch)],
-      [LEG.hipR, LEG.ankleR, Math.max(...LEG.footRadii), Math.max(...LEG.haunchRadii)],
-    ),
-    distance: (x: number, y: number, z: number) =>
-      smax(
-        smin(smin(thigh(x, y, z), sole(x, y, z), LEG.footBlend), haunch(x, y, z), 0.22),
-        -y,
-        0.07,
-      ),
-  };
-}
-
 function ear(side: number) {
   const center = mirror(side, [EAR.x, EAR.y, EAR.z]);
   const facing = unit([side * Math.sin(EAR.turn), Math.sin(EAR.tilt), Math.cos(EAR.turn)]);
@@ -282,7 +145,7 @@ function ear(side: number) {
 }
 
 /** One claw off each fingertip, and four along the front of each foot just above the floor. */
-function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof leg>[]): Claw[] {
+function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof grownLeg>[]): Claw[] {
   const out: Claw[] = [];
   arms.forEach(({ hand }, side) => {
     for (const { at, dir } of hand.claws)
@@ -305,9 +168,23 @@ function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof leg>[]): 
   return out;
 }
 
+/** The arm with its paw, whose pad turns in toward the thigh at rest, so a raised arm shows it. */
+const arm = (side: number, grips: boolean) =>
+  grownArm(side, ARM, SLOPE, (wrist, forearm) =>
+    // The Legend's right paw is shut round its staff.
+    grips
+      ? pandaGrip(wrist, side, ARM.paw)
+      : pandaMitten(
+          wrist,
+          forearm,
+          mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
+          ARM.paw,
+        ),
+  );
+
 export function grownFigure(S: PandaShape): Figure {
   const arms = [arm(-1, false), arm(1, S.outfit)];
-  const legs = [leg(-1), leg(1)];
+  const legs = [grownLeg(-1, LEG), grownLeg(1, LEG)];
   const ears = [ear(-1), ear(1)];
   const nose = inEllipsoid(NOSE.at, NOSE.radii);
   const muzzle = inEllipsoid([0, MUZZLE.y, MUZZLE.z], [MUZZLE.rx, MUZZLE.ry, MUZZLE.rz]);
