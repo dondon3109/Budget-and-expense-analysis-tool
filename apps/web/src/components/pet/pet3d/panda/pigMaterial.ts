@@ -49,6 +49,8 @@ export interface Palette {
   hoofFuzz: number;
   /** A little of the fold's shade everywhere, the soft material's own depth (the pig's clay). */
   depth: number;
+  /** The lighter oval on the grown pig's tummy. */
+  tummy?: string;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
   scatter: readonly [number, number];
   /** The eyes' iris color and size (1 is the pig's). */
@@ -203,15 +205,17 @@ export function pandaPalette(body: string, patch: string): Palette {
  * Per-vertex colors from the mesh's regions (snout, nostril, blush) in this palette. The hooves
  * are painted by the material (softSkin), which keeps their edges sharp.
  */
-export function pigColors(regions: Float32Array, o: Palette) {
+export function pigColors(regions: Float32Array, o: Palette, tummy?: Float32Array) {
   const body = new THREE.Color(o.body);
   const snout = new THREE.Color(o.snout);
   const nostril = new THREE.Color(o.nostril);
   const blush = new THREE.Color(o.blush);
+  const light = new THREE.Color(o.tummy ?? o.body);
   const colors = new Float32Array(regions.length);
   const c = new THREE.Color();
   for (let v = 0; v < regions.length / 3; v += 1) {
     c.copy(body)
+      .lerp(light, tummy?.[v] ?? 0)
       .lerp(blush, regions[v * 3 + 2]! * 0.85)
       .lerp(snout, regions[v * 3]!)
       .lerp(nostril, regions[v * 3 + 1]!);

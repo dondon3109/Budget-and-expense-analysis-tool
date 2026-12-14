@@ -1,7 +1,10 @@
+import * as THREE from "three";
+
 import { bound, cross, mirror, sub, unit, type Vec3 } from "./sdfMesh";
 import { grownArm, grownLeg } from "./panda/grownLimbs";
 import { buildModel, type Figure, type Field, type PandaModel } from "./panda/pandaShape";
 import { SHAPES } from "./panda/pandaStages";
+import { pigPalette, type Palette } from "./panda/pigMaterial";
 import { ARM_L, BODY, EAR_L, LEG_L, LEG_R } from "./panda/pigSkin";
 import { ellipsoid, roundCone, smax, smin, smooth } from "./panda/sdfMesh";
 
@@ -12,68 +15,87 @@ import { ellipsoid, roundCone, smax, smin, smooth } from "./panda/sdfMesh";
 // end in rounded feet flat on the floor, and a curly tail springs from the rump. Modeled straight
 // in figure units (the floor is y = 0, and it stands about 4 tall).
 
-/** The head: a round crown over a wider pair of cheeks, so it is widest low down. */
-const CROWN = { y: 3.33, rx: 0.88, ry: 0.71, rz: 0.73 };
-const CHEEKS = { y: 3.02, z: 0.09, rx: 1.09, ry: 0.52, rz: 0.69, blend: 0.3 };
+/** The head: a round crown, its cheeks only a little wider, so they run into the shoulders. */
+const CROWN = { y: 3.33, rx: 0.95, ry: 0.72, rz: 0.75 };
+const CHEEKS = { y: 3.02, z: 0.14, rx: 1.02, ry: 0.54, rz: 0.63, blend: 0.34 };
 /** The snout: a short round drum, wider than tall, standing out of the lower face. */
-const SNOUT = { y: 3.07, z: 0.83, rx: 0.3, ry: 0.22, half: 0.14, round: 0.1 };
+const SNOUT = { y: 3.05, z: 0.84, rx: 0.3, ry: 0.22, half: 0.14, round: 0.1 };
 const NOSTRIL = { x: 0.108, radii: [0.047, 0.076, 0.075] as Vec3 };
 /**
- * Each ear (the right one): a thick soft leaf from its root on the head's top corner up to a fold
- * and over, its tip flopping forward and out.
+ * Each ear (the right one): a thick soft leaf from its root on the head's top corner up to a fold,
+ * its rounded tip flopping forward and out. It is turned partly to the side, so it still shows its
+ * face in profile.
  */
 const EAR = {
-  root: [0.62, 3.75, -0.06] as Vec3,
-  fold: [1.04, 4.1, -0.06] as Vec3,
-  tip: [1.16, 3.68, 0.38] as Vec3,
-  rootR: 0.3,
-  tipR: 0.12,
-  thick: 0.42,
+  root: [0.58, 3.74, -0.06] as Vec3,
+  fold: [1.08, 4.3, -0.08] as Vec3,
+  tip: [1.3, 3.92, 0.28] as Vec3,
+  rootR: 0.31,
+  tipR: 0.1,
+  thick: 0.52,
+  turn: [0.65, 0.3, 0.7] as Vec3,
 };
 
-/** The torso: a round pear, its belly's front swelling low down, under a narrower chest. */
-const BELLY = { y: 1.38, z: 0.04, rx: 0.99, ry: 0.9, rz: 0.82 };
-const POT = { y: 1.26, z: 0.3, rx: 0.78, ry: 0.7, rz: 0.72, blend: 0.3 };
-const CHEST = { y: 2.06, z: 0, rx: 0.89, ry: 0.74, rz: 0.66, blend: 0.45 };
+/** The torso: a round pear, its belly swelling low down and running softly into the legs. */
+const BELLY = { y: 1.37, z: 0.03, rx: 0.99, ry: 0.93, rz: 0.82 };
+const POT = { y: 1.34, z: 0.24, rx: 0.8, ry: 0.76, rz: 0.68, blend: 0.3 };
+const CHEST = { y: 2.06, z: 0.03, rx: 0.89, ry: 0.74, rz: 0.69, blend: 0.45 };
+/** The lighter oval on the tummy, seen from the front. */
+const TUMMY = { y: 1.45, rx: 0.6, ry: 0.66 };
 /** A slope from under each cheek to each shoulder's pivot, so there is no neck. */
-const SLOPE = { from: [0.45, 2.68, -0.05] as Vec3, r: 0.43, to: 0.33, blend: 0.34 };
-/** The raised shoulder's slope starts further in than the resting one, or it knots at the neck. */
-const CREST = { from: [0.34, 2.56, -0.04] as Vec3, r: 0.34 };
+const SLOPE = { from: [0.54, 2.66, -0.05] as Vec3, r: 0.46, to: 0.35, blend: 0.36 };
+/** The raised shoulder's slope: low and slim, so no hump stands over the arm. */
+const CREST = { from: [0.5, 2.56, -0.04] as Vec3, r: 0.36 };
 const ARM = {
   pivot: [0.75, 2.19, -0.03] as Vec3,
-  bow: [1.29, 1.93, -0.02] as Vec3,
+  bow: [1.34, 1.94, -0.02] as Vec3,
   // Far enough out that the arm hangs clear of the belly: where they touch, the skin would web.
-  wrist: [1.35, 1.27, 0.06] as Vec3,
-  rootR: 0.32,
-  midR: 0.27,
-  wristR: 0.22,
-  paw: 0.245,
-  rootBlend: 0.26,
+  wrist: [1.41, 1.27, 0.06] as Vec3,
+  rootR: 0.36,
+  midR: 0.3,
+  wristR: 0.245,
+  paw: 0.262,
+  rootBlend: 0.28,
   blend: 0.045,
   steps: 12,
+  curved: true,
 };
 /** How far each trotter's sole turns in from facing forward (radians), unseen at rest. */
 const PALM_IN = 1.2;
 const LEG = {
   hip: [0.48, 0.95, -0.04] as Vec3,
-  ankle: [0.53, 0.34, 0.02] as Vec3,
-  hipR: 0.41,
-  ankleR: 0.29,
-  foot: [0.55, 0.19, 0.22] as Vec3,
-  footRadii: [0.32, 0.23, 0.45] as Vec3,
-  haunch: [0.44, 0.95, -0.14] as Vec3,
-  haunchRadii: [0.36, 0.44, 0.42] as Vec3,
-  footBlend: 0.2,
-  blend: 0.22,
+  ankle: [0.54, 0.34, 0.02] as Vec3,
+  hipR: 0.43,
+  ankleR: 0.31,
+  foot: [0.575, 0.19, 0.24] as Vec3,
+  footRadii: [0.355, 0.235, 0.53] as Vec3,
+  haunch: [0.44, 0.97, -0.1] as Vec3,
+  haunchRadii: [0.38, 0.47, 0.45] as Vec3,
+  footBlend: 0.22,
+  blend: 0.28,
 };
-/** The curly tail: a loop and a half springing from the low back. */
-const TAIL = { y: 1.3, z: -0.74, loop: 0.16, out: 0.3, turns: 1.5, rootR: 0.092, tipR: 0.05 };
+/**
+ * The corkscrew tail: a stem out of the low back and a loop and a quarter, its plane turned partly
+ * to the side so the curl shows as a loop from three quarters and from the side.
+ */
+const TAIL = {
+  from: [0, 1.22, -0.74] as Vec3,
+  back: unit([-0.8, 0, -0.6]),
+  stem: 0.33,
+  loop: 0.19,
+  drift: 0.14,
+  turns: 1.15,
+  rootR: 0.115,
+  tipR: 0.065,
+};
 /** How high the dark trotters reach up the feet. */
 const TROTTER = 0.17;
 /** How wide the head's blend into the body is. */
-const NECK = 0.24;
+const NECK = 0.34;
+/** Fills the hollow at the nape, so the back of the head runs into the back in one line. */
+const NAPE = { y: 2.56, z: -0.2, rx: 0.7, ry: 0.55, rz: 0.52, blend: 0.3 };
 
-const EYE = { x: 0.4, y: 3.39 };
+const EYE = { x: 0.45, y: 3.36 };
 /** The face's size next to the Baby's, for the eyes, the blush, and the mouth's line. */
 const SCALE = 0.76;
 
@@ -102,10 +124,16 @@ const snout: Field = (x, y, z) => smax(drum(x, y, z), -nostril(x, y, z), 0.03);
 
 const tailPoints: Vec3[] = Array.from({ length: 19 }, (_, i) => {
   const t = i / 18;
-  const a = t * TAIL.turns * Math.PI * 2;
-  // It leaves the rump first and coils more the further out it goes.
-  const r = TAIL.loop * smooth(0, 0.3, t) * (1 - 0.3 * t);
-  return [r * Math.sin(a), TAIL.y + r * (1 - Math.cos(a)) * 0.9, TAIL.z - TAIL.out * t];
+  // The stem stands out of the rump first, so the whole loop clears the body.
+  const a = Math.max((t - 0.25) / 0.75, 0) * TAIL.turns * Math.PI * 2;
+  const r = TAIL.loop;
+  const out = TAIL.stem * Math.min(t / 0.25, 1) + r * Math.sin(a);
+  const aside = TAIL.drift * t;
+  return [
+    TAIL.from[0] + TAIL.back[0] * out + TAIL.back[2] * aside,
+    TAIL.from[1] + r * (1 - Math.cos(a)),
+    TAIL.from[2] + TAIL.back[2] * out - TAIL.back[0] * aside,
+  ];
 });
 const tailParts = tailPoints.slice(1).map((end, i) => {
   const radius = (k: number) => TAIL.rootR + (TAIL.tipR - TAIL.rootR) * (k / 18);
@@ -142,9 +170,17 @@ const torso: Field = (x, y, z) =>
 const slopes = [-1, 1].map((side) =>
   roundCone(mirror(side, SLOPE.from), mirror(side, ARM.pivot), SLOPE.r, SLOPE.to),
 );
+const nape: Field = (x, y, z) => ellipsoid(x, y - NAPE.y, z - NAPE.z, NAPE.rx, NAPE.ry, NAPE.rz);
 /** The body with its shoulders; the two slopes meet under the chin without a crease. */
 const trunk: Field = (x, y, z) =>
-  smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend);
+  smin(
+    smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend),
+    nape(x, y, z),
+    NAPE.blend,
+  );
+/** What a raised arm is melted onto: all but the resting shoulders, the neck filled as at rest. */
+const underArm: Field = (x, y, z) =>
+  smin(smin(torso(x, y, z), nape(x, y, z), NAPE.blend), skull(x, y, z), NECK);
 
 /**
  * A trotter `size` half as wide at the end of the arm: a rounded stub with two blunt toes side by
@@ -194,7 +230,7 @@ function ear(side: number) {
   // Widest a little way up, narrowing to a soft point.
   const radius = (t: number) =>
     EAR.rootR + 0.05 * Math.sin(Math.PI * Math.min(t * 1.6, 1)) - (EAR.rootR - EAR.tipR) * t ** 2;
-  const facing = unit([side * 0.25, 0.25, 1]);
+  const facing = unit(mirror(side, EAR.turn));
   const width = unit(cross(sub(points[2]!, points[0]!), facing));
   const segments = points.slice(1).map((end, i) => {
     const start = points[i]!;
@@ -235,11 +271,13 @@ function figure(): Figure {
       return hand;
     }),
   );
+  // The arm it waves.
+  arms[0]!.limb.body = underArm;
   const legs = [grownLeg(-1, LEG), grownLeg(1, LEG)];
   const ears = [ear(-1), ear(1)];
   const parts = [
     ...legs.map(({ bound: b, distance }) => ({ bound: b, distance, blend: LEG.blend })),
-    ...ears.map(({ bound: b, distance }) => ({ bound: b, distance, blend: 0.07 })),
+    ...ears.map(({ bound: b, distance }) => ({ bound: b, distance, blend: 0.09 })),
   ];
   const head = skull;
 
@@ -290,8 +328,9 @@ function figure(): Figure {
     distance,
     face: {
       eye: EYE,
-      smile: { y: 2.76, halfWidth: 0.11, lineHalfWidth: 0.17 },
-      blush: { x: 0.68, y: 3.05, radius: 0.23 },
+      // Thick enough to read small, and set into the face so no dark speck floats in profile.
+      smile: { y: 2.76, halfWidth: 0.14, lineHalfWidth: 0.2, radius: 0.019, sink: 0.012 },
+      blush: { x: 0.68, y: 3.0, radius: 0.31, shade: 0.6 },
       scale: SCALE,
       grown: true,
     },
@@ -315,6 +354,13 @@ function figure(): Figure {
         pink = Math.max(pink, onEar * up * smooth(0.45, 0.85, facing) * 0.75);
       });
       return pink;
+    },
+    tummy([x, y, z], d, nearest) {
+      const oval = Math.hypot(x / TUMMY.rx, (y - TUMMY.y) / TUMMY.ry);
+      // On the belly only, never on an arm in front of it.
+      return (
+        smooth(1.12, 0.88, oval) * smooth(0.3, 0.6, z) * smooth(0.05, 0.01, d[BODY]! - nearest)
+      );
     },
     // Each trotter's split: down the middle of an arm's end, and down each foot's front.
     split([x, y, z], normal, d) {
@@ -343,15 +389,34 @@ const STAGE = {
   ...SHAPES.adult,
   view: 1.14,
   frameUp: 0.2,
-  top: 4.5,
+  top: 4.6,
   // Coarser than the panda's: the pig has more small parts to evaluate, and its one color hides
   // the grid.
-  cell: 0.028,
+  cell: 0.029,
   shadow: [3.1, 1.8, 0.15] as Vec3,
+  // Less of a lean than the panda's: on one color, the neck creases where the head tips off it.
+  waveBodyLean: 0.02,
   // The panda's wave, the arm out a little further and bent less in, so the trotter clears the
   // pig's wider cheeks.
-  waveLive: { ...SHAPES.adult.waveLive!, rise: 14, bendIn: 66, bendOut: 26, reach: 0.22 },
+  waveLive: {
+    ...SHAPES.adult.waveLive!,
+    rise: 14,
+    bendIn: 66,
+    bendOut: 26,
+    reach: 0.22,
+    // Up well in front, so the forearm passes level toward the viewer, never out to the side.
+    tuck: { out: 0.4, up: 0.75, ahead: 0.8 },
+  },
 };
+
+/**
+ * The pig's clay palette with the grown figures' plush finish: a fine grain over the surface, a
+ * lighter tummy, and eyes big enough for its face.
+ */
+export function grownPigPalette(body: string): Palette {
+  const tummy = `#${new THREE.Color(body).lerp(new THREE.Color("#FFF6EE"), 0.5).getHexString()}`;
+  return { ...pigPalette(body), fur: 0.12, tummy, eyeSize: 1.35 };
+}
 
 let model: PandaModel | null = null;
 

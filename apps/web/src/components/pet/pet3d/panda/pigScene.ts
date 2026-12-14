@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { liveWave, waveFold } from "../liveWave";
-import { grownPigModel } from "../pigGrown";
+import { grownPigModel, grownPigPalette } from "../pigGrown";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
@@ -66,7 +66,10 @@ function buildPig(model: PigModel, o: Palette, species: Species3D) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(shape.positions, 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(shape.normals, 3));
-  geometry.setAttribute("color", new THREE.BufferAttribute(pigColors(shape.regions, o), 3));
+  geometry.setAttribute(
+    "color",
+    new THREE.BufferAttribute(pigColors(shape.regions, o, shape.tummy), 3),
+  );
   geometry.setAttribute("hoof", new THREE.BufferAttribute(shape.hoofs, 3));
   geometry.setAttribute("crease", new THREE.BufferAttribute(shape.creases, 3));
   geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(shape.skinIndex, 4));
@@ -357,7 +360,9 @@ export function mountPigScene(
   // A grown panda's big black limbs take more light and a soft velvet sheen, so each reads as a
   // round limb against the black yoke instead of a flat dark shape.
   const palette = !panda
-    ? pigPalette(body)
+    ? figure
+      ? grownPigPalette(body)
+      : pigPalette(body)
     : panda.grown
       ? {
           ...pandaPalette(body, patch),
@@ -437,11 +442,12 @@ export function mountPigScene(
           half: pet.halves[0]!,
           shoulder: model.bones[pet.boneAt("armL")]!.at,
           limb,
-          body: (x, y, z) => smin(figure.torso(x, y, z), figure.skull(x, y, z), 0.22),
-          pose(raise, swing) {
+          body:
+            limb.body ?? ((x, y, z) => smin(figure.torso(x, y, z), figure.skull(x, y, z), 0.22)),
+          pose(raise, swing, fold) {
             pet.arms[0]!.quaternion.identity();
             pet.arms[0]!.position.copy(armAt[0]!);
-            if (raise > 0) liftArm(0, raise, 0, swing, 1);
+            if (fold > 0) liftArm(0, raise, 0, swing, fold);
             else {
               pet.forearms[0]!.position.copy(elbowAt[0]!);
               pet.forearms[0]!.quaternion.identity();
@@ -618,7 +624,7 @@ export function mountPigScene(
       if (!waveArm) return;
       if (liveArms[i]) {
         const raised = liftArm(i, up, wag, follow, fold);
-        if (i === 0) reshape?.(raised, follow);
+        if (i === 0) reshape?.(raised, follow, fold);
         return;
       }
       // The upper arm turns the shortest way to its raised pose and sways with the wag. The

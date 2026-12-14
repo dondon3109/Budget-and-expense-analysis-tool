@@ -18,6 +18,9 @@ const AT = [
   { raise: 1, swing: 0 },
   { raise: 1, swing: 1 },
 ] as const;
+// A one-curve arm (`ArmLimb.tube`) also takes a shape half way up its forearm's fold, before the
+// shoulder lifts: the bones alone crease the elbow there. It fades as the raised shapes come in.
+const FOLDING = { raise: 0, swing: 0, fold: 0.4 };
 // How far from the shoulder, at rest, the skin is settled: wholly within the first, then fading out
 // to the second. The arm's own skin is settled further down, round the elbow.
 const REACH = [0.62, 0.84] as const;
@@ -26,6 +29,8 @@ const ARM_REACH = [0.82, 1.02] as const;
 const ARMPIT = 0.17;
 /** And the round of the bent elbow. */
 const ELBOW = 0.14;
+/** How far past the elbow a one-curve arm's control point reaches, to keep the curve near it. */
+const BOW = 0.4;
 /** Passes of spreading the skin evenly over the shape, and how far each moves a vertex. */
 const PASSES = 40;
 const STEP = 0.8;
@@ -46,8 +51,48 @@ export interface ShoulderPose {
   limb: ArmLimb;
   /** The figure without that arm, about the shoulder. */
   body: Field;
-  /** Poses the rig at a share of the full lift and of the swing, or back at rest (0). */
-  pose(raise: number, swing: number): void;
+  /**
+   * Poses the rig at a share of the full lift, of the swing, and of the forearm's fold, or back at
+   * rest (no lift and no fold).
+   */
+  pose(raise: number, swing: number, fold: number): void;
+}
+
+/**
+ * The posed arm as one tapered curve from the shoulder to the wrist. It leans toward the elbow
+ * without turning a corner there, and runs into the wrist along the forearm, where the settled
+ * skin meets the paw the bones carry.
+ */
+function curvedArm(
+  tube: NonNullable<ArmLimb["tube"]>,
+  shoulder: ShoulderPose["shoulder"],
+  armMatrix: THREE.Matrix4,
+  foreMatrix: THREE.Matrix4,
+): Field {
+  const from = new THREE.Vector3(...shoulder).applyMatrix4(armMatrix);
+  const to = new THREE.Vector3(...tube.wrist).applyMatrix4(foreMatrix);
+  const elbow = new THREE.Vector3(...tube.elbow).applyMatrix4(foreMatrix);
+  const curve = new THREE.QuadraticBezierCurve3(
+    from,
+    elbow
+      .clone()
+      .multiplyScalar(1 + BOW)
+      .addScaledVector(from.clone().add(to), -BOW / 2),
+    to,
+  );
+  const radius = (t: number) =>
+    t < 0.5
+      ? tube.rootR + (tube.midR - tube.rootR) * t * 2
+      : tube.midR + (tube.wristR - tube.midR) * (t * 2 - 1);
+  const points = curve.getPoints(8).map((p) => p.toArray());
+  const parts = points
+    .slice(1)
+    .map((end, i) => roundCone(points[i]!, end, radius(i / 8), radius((i + 1) / 8)));
+  return (x, y, z) => {
+    let d = Infinity;
+    for (const part of parts) d = Math.min(d, part(x, y, z));
+    return d;
+  };
 }
 
 /**
@@ -158,8 +203,9 @@ export function shoulderMorph(o: ShoulderPose) {
   vertices.forEach((v, s) => (place[v] = s));
   const { start, list } = neighborhoods(geometry.getIndex()!.array, place, vertices);
 
-  const morphs = AT.map(({ raise, swing }) => {
-    o.pose(raise, swing);
+  const poses = [...AT.map((at) => ({ ...at, fold: 1 })), ...(limb.tube ? [FOLDING] : [])];
+  const morphs = poses.map(({ raise, swing, fold }) => {
+    o.pose(raise, swing, fold);
     const bones = skin.skeleton.bones;
     const matrices = bones.map((bone, b) =>
       new THREE.Matrix4().multiplyMatrices(bone.matrixWorld, skin.skeleton.boneInverses[b]!),
@@ -194,6 +240,7 @@ export function shoulderMorph(o: ShoulderPose) {
       limb.jointR,
       limb.jointR,
     );
+    const tube = limb.tube && curvedArm(limb.tube, o.shoulder, armMatrix, foreMatrix);
     const q = new THREE.Vector3();
     const within = (field: Field, inverse: THREE.Matrix4, x: number, y: number, z: number) => {
       q.set(x, y, z).applyMatrix4(inverse);
@@ -212,12 +259,15 @@ export function shoulderMorph(o: ShoulderPose) {
     const shape: Field = (x, y, z) =>
       smin(
         smin(body(x, y, z), crest(x, y, z), 0.12),
-        smin(
-          Math.min(within(limb.upper, armInverse, x, y, z), bridge(x, y, z)),
-          within(limb.fore, foreInverse, x, y, z),
-          ELBOW,
-        ),
-        ARMPIT,
+        tube
+          ? tube(x, y, z)
+          : smin(
+              Math.min(within(limb.upper, armInverse, x, y, z), bridge(x, y, z)),
+              within(limb.fore, foreInverse, x, y, z),
+              ELBOW,
+            ),
+        // A one-curve arm leaves the body close under the cheek, so it takes a wider round.
+        tube ? ARMPIT * 1.5 : ARMPIT,
       );
     const lo = [Infinity, Infinity, Infinity];
     const hi = [-Infinity, -Infinity, -Infinity];
@@ -286,7 +336,7 @@ export function shoulderMorph(o: ShoulderPose) {
     }
     return { position, normal };
   });
-  o.pose(0, 0);
+  o.pose(0, 0, 0);
 
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = morphs.map((m) => new THREE.BufferAttribute(m.position, 3));
@@ -294,12 +344,15 @@ export function shoulderMorph(o: ShoulderPose) {
   skin.updateMorphTargets();
   const influences = skin.morphTargetInfluences!;
   const half = AT[0].raise;
-  return (raised: number, swing: number) => {
+  return (raised: number, swing: number, fold: number) => {
     influences[0] = raised < half ? raised / half : Math.max(0, (1 - raised) / (1 - half));
     const full = Math.max(0, (raised - half) / (1 - half));
     const out = Math.min(Math.max(swing, -1), 1);
     influences[1] = full * Math.max(-out, 0);
     influences[2] = full * (1 - Math.abs(out));
     influences[3] = full * Math.max(out, 0);
+    if (limb.tube)
+      influences[4] =
+        smooth(0.15, FOLDING.fold, fold) * Math.max(0, 1 - Math.max(raised, 0) / half);
   };
 }

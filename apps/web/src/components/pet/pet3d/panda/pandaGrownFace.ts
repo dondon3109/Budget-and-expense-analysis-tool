@@ -88,6 +88,7 @@ export function grownMouth(
   const half = face.smile.lineHalfWidth!;
   const middle = smileMiddle(face.smile, face.scale);
   const onSurface = (x: number, y: number) => model.onSurface(x, y);
+  const sink = face.smile.sink ?? 0;
   const material = new THREE.MeshStandardMaterial({ color: line, roughness: 0.7 });
   /** A line `radius` thick over the muzzle, `width` half as wide, at the height `at` gives. */
   const stroke = (width: number, radius: number, at: (u: number) => number) => {
@@ -95,17 +96,19 @@ export function grownMouth(
       const u = i / 8 - 1;
       const { point, normal } = onSurface(u * width, at(u));
       return new THREE.Vector3(...point)
-        .addScaledVector(new THREE.Vector3(...normal), 0.002)
+        .addScaledVector(new THREE.Vector3(...normal), 0.002 - sink)
         .sub(headAt);
     });
     const curve = new THREE.CatmullRomCurve3(points);
     return new THREE.Mesh(new THREE.TubeGeometry(curve, 64, radius, 8, false), material);
   };
   const smile = new THREE.Group();
-  smile.add(stroke(half, 0.0128, (u) => middle + RISE * half * Math.abs(u) ** 2.2));
-  const grin = grinMesh(onSurface, face.smile, face.scale, headAt, "#4E1822", 0.022);
+  smile.add(
+    stroke(half, face.smile.radius ?? 0.0128, (u) => middle + RISE * half * Math.abs(u) ** 2.2),
+  );
+  const grin = grinMesh(onSurface, face.smile, face.scale, headAt, "#4E1822", 0.022 - sink);
   // The tongue: a soft mound in the bottom of the grin, inside its lips.
-  const tongue = grinMesh(onSurface, face.smile, face.scale, headAt, "#E86A80", 0.027, {
+  const tongue = grinMesh(onSurface, face.smile, face.scale, headAt, "#E86A80", 0.027 - sink, {
     half: 0.62,
     from: (u) => 1 - 0.42 * Math.sqrt(Math.max(1 - u * u, 0)),
   });

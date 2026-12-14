@@ -163,6 +163,8 @@ export interface Figure {
   black(p: Vec3, d: Float64Array, nearest: number, snoutAmount: number): number;
   /** How pink a sole's pad is at surface point `p` facing `normal`. */
   solePad(p: Vec3, normal: Vec3, d: Float64Array, nearest: number): number;
+  /** How much of a lighter tummy shows at `p` (0 to 1). */
+  tummy?(p: Vec3, d: Float64Array, nearest: number): number;
   /**
    * A pig's split hooves: the signed distance across the nearer hoof from its middle, and how much
    * of the split's line shows at `p` (0 to 1). Absent, nothing is split.
@@ -183,6 +185,14 @@ export interface ArmLimb {
   neckR: number;
   crest: Vec3;
   crestR: number;
+  /** What the raised arm is melted onto, if not the torso and the skull. */
+  body?: Field;
+  /**
+   * Model the raised arm as one tapered curve from the shoulder to the wrist, bent softly at the
+   * elbow, rather than as its two posed halves with the elbow's round between them. In the rest
+   * pose: the elbow bone, the wrist, and how thick the arm is at the root, middle, and wrist.
+   */
+  tube?: { elbow: Vec3; wrist: Vec3; rootR: number; midR: number; wristR: number };
 }
 
 export interface FigureArm {
@@ -704,6 +714,7 @@ export function buildModel(
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
     const hoofs = new Float32Array(count * 3);
+    const tummy = figure.tummy ? new Float32Array(count) : undefined;
     const creases = new Float32Array(count * 3);
     const d = new Float64Array(PARTS);
     const real = new Float64Array(PARTS);
@@ -783,7 +794,11 @@ export function buildModel(
       const inNose = smooth(0.02, 0.004, figure.nose(x, y, z));
       const { x: bx, y: by, radius } = face.blush;
       const cheek = Math.min(Math.hypot(Math.abs(x) - bx, y - by) / radius, 1);
-      const blush = z > 0.2 * face.scale ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
+      const blush =
+        z > 0.2 * face.scale
+          ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) * (x < 0 ? (face.blush.shade ?? 1) : 1)
+          : 0;
+      if (tummy) tummy[v] = figure.tummy!([x, y, z], d, nearest);
       regions.set([snoutAmount, inNose, Math.max(blush, pad)], v * 3);
       field[v] = black;
       if (figure.split) hoofs.set(figure.split([x, y, z], normal, d), v * 3 + 1);
@@ -813,7 +828,15 @@ export function buildModel(
       );
       skin.halveShoulders();
     }
-    cached = { ...mesh, skinIndex: skin.index, skinWeight: skin.weight, regions, hoofs, creases };
+    cached = {
+      ...mesh,
+      skinIndex: skin.index,
+      skinWeight: skin.weight,
+      regions,
+      tummy,
+      hoofs,
+      creases,
+    };
     return cached;
   }
 
