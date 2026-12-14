@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { grinMesh } from "../liveWave";
 import type { PigModel } from "./pigShape";
-import type { Palette } from "./pigScene";
+import type { Palette } from "./pigMaterial";
 
 // The face's details, set into the head along its surface: the eyes and the mouth.
 
