@@ -347,6 +347,8 @@ export interface PigModel {
     smile: { y: number; halfWidth: number; lineHalfWidth?: number };
     blush: { x: number; y: number; radius: number };
     scale: number;
+    /** A rim of white round each iris (the grown panda's). */
+    sclera?: boolean;
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;

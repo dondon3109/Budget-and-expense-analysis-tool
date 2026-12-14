@@ -47,6 +47,11 @@ export interface Palette {
    */
   hoofMatte: number;
   /**
+   * How much the hoof color lifts where a surface turns away from the viewer or up to the sky (0
+   * none): the soft fill light that lets a matte black limb read as round instead of a flat cut-out.
+   */
+  hoofRim: number;
+  /**
    * How soft the edge of the hoof color is, in the color field's own units (0 a crisp cut). The
    * panda's black fur fades into the white over a short soft edge, like flocked fur.
    */
@@ -157,6 +162,7 @@ export function pigPalette(body: string): Palette {
     hoofSheen: 1,
     hoofGloss: 1,
     hoofMatte: 1,
+    hoofRim: 0,
     hoofSoft: 0,
     scatter: [0.08, 0.56],
     iris: "#4B2418",
@@ -186,6 +192,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     hoofSheen: 0.15,
     hoofGloss: 0.06,
     hoofMatte: 0.25,
+    hoofRim: 0,
     hoofSoft: 0.3,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
@@ -255,6 +262,7 @@ function softSkin(o: Palette, waves: boolean) {
       HOOF_SHEEN: o.hoofSheen.toFixed(3),
       HOOF_GLOSS: o.hoofGloss.toFixed(3),
       HOOF_MATTE: o.hoofMatte.toFixed(3),
+      HOOF_RIM: o.hoofRim.toFixed(3),
       HOOF_SOFT: o.hoofSoft.toFixed(3),
       FUR: o.fur.toFixed(3),
       FUR_GRAIN_AMOUNT: FUR_GRAIN_AMOUNT.toFixed(3),
@@ -289,7 +297,7 @@ function softSkin(o: Palette, waves: boolean) {
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * SCATTER + diffuseColor.rgb * diffuseColor.rgb * SCATTER_SQUARED;",
+      "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * SCATTER + diffuseColor.rgb * diffuseColor.rgb * SCATTER_SQUARED;\n\tfloat hoofFill = 0.65 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.0 ) + 0.35 * saturate( normal.y );\n\ttotalEmissiveRadiance += ( diffuseColor.rgb + 0.04 ) * hoofFill * onHoof * HOOF_RIM;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <aomap_fragment>",
@@ -630,7 +638,14 @@ export function mountPigScene(
   const palette = !panda
     ? pigPalette(body)
     : panda.teeth
-      ? { ...pandaPalette(body, patch), hoofSheen: 0.2, hoofMatte: 0.38, hoofGloss: 0.03 }
+      ? {
+          ...pandaPalette(body, patch),
+          hoofSheen: 0.2,
+          hoofMatte: 0.85,
+          hoofGloss: 0.03,
+          hoofRim: 1.5,
+          fur: 0.08,
+        }
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
   scene.add(pet.root);
