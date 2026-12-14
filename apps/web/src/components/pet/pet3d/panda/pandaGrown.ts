@@ -1,82 +1,89 @@
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
-import { pandaHand, STAFF_R } from "./pandaHand";
+import { pandaHand, pandaMitten, STAFF_R } from "./pandaHand";
 import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, ELBOW_AT, HEAD } from "./pigSkin";
 import type { Claw, Field, Figure } from "./pandaShape";
 import type { PandaShape } from "./pandaStages";
 import { ellipsoid, roundCone, smax, smin, smooth } from "./sdfMesh";
 
 // The grown panda (Adult and Legend): a plush standing panda, after the reference toy's photo. A
-// wide round head with full cheeks sits on sloping shoulders, thick arms flow out of the black fur
-// down to clawed paws, a round belly carries a white oval, and two chunky legs end in feet that
-// reach forward flat on the floor. It is modeled straight in figure units (the floor is y = 0), not
-// scaled from the Baby's head like the younger stages, which keep their own builder
-// (pandaShape.ts).
+// big round head with full cheeks runs straight into sloping shoulders with no neck, thick arms
+// flow out of them down to soft mitten paws, a pot belly carries a wide white oval, and two short
+// legs end in feet that reach forward flat on the floor. It is modeled straight in figure units
+// (the floor is y = 0, and it stands about 4 tall), not scaled from the Baby's head like the
+// younger stages, which keep their own builder (pandaShape.ts). Its arms are meshes of their
+// own, like the Juvenile's, on a round shoulder that fills the end of the body's slope, so they
+// turn through any pose without stretching the chest.
 
 /** The head: a round crown over a wider pair of cheeks, so it is widest low down. */
-const CROWN = { y: 3.33, rx: 0.66, ry: 0.56, rz: 0.6 };
-const CHEEKS = { y: 3.11, z: 0.03, rx: 0.75, ry: 0.42, rz: 0.57, blend: 0.3 };
-/** The short raised muzzle and the nose on its top. */
-const MUZZLE = { y: 3.01, z: 0.56, rx: 0.3, ry: 0.21, rz: 0.25 };
-const NOSE = { at: [0, 3.11, 0.8] as Vec3, radii: [0.125, 0.077, 0.07] as Vec3 };
+const CROWN = { y: 3.3, rx: 0.74, ry: 0.68, rz: 0.66 };
+const CHEEKS = { y: 2.99, z: 0.04, rx: 0.82, ry: 0.5, rz: 0.63, blend: 0.3 };
+/** The broad raised muzzle and the nose on its top. */
+const MUZZLE = { y: 3.01, z: 0.66, rx: 0.36, ry: 0.25, rz: 0.31 };
+const NOSE = { at: [0, 3.15, 0.945] as Vec3, radii: [0.165, 0.098, 0.085] as Vec3 };
 /** Big round ears on the head's top corners, half sunk, cupped in front. */
-const EAR = { x: 0.6, y: 3.74, z: -0.05, r: 0.28, thick: 0.14, turn: 0.22, tilt: 0.2 };
+const EAR = { x: 0.64, y: 3.8, z: -0.04, r: 0.25, thick: 0.14, turn: 0.22, tilt: 0.2 };
 
-/** The torso: a round belly under a narrower chest, so it is a pear from the front. */
-const BELLY = { y: 1.57, z: 0.09, rx: 0.91, ry: 0.87, rz: 0.82 };
-const CHEST = { y: 2.18, z: 0, rx: 0.72, ry: 0.68, rz: 0.6, blend: 0.45 };
+/** The torso: a pot belly under a narrower chest, a rounded pear from the front. */
+const BELLY = { y: 1.36, z: 0.06, rx: 0.97, ry: 0.89, rz: 0.82 };
+/** The belly's forward swell, so it is a real pot belly from the side. */
+const POT = { y: 1.24, z: 0.36, rx: 0.76, ry: 0.68, rz: 0.72, blend: 0.3 };
+const CHEST = { y: 2.08, z: 0, rx: 0.84, ry: 0.74, rz: 0.66, blend: 0.45 };
 /**
- * A slope from beside the neck to each shoulder's pivot, so the outline runs from under the cheek
- * into the arm in one curve, and a raised arm leaves a rounded shoulder behind.
+ * A slope from under each cheek to each shoulder's pivot, so the outline runs from the head into
+ * the arm in one straight sloping line, with no neck.
  */
-const SLOPE = { from: [0.24, 2.5, -0.05] as Vec3, r: 0.38, to: 0.31, blend: 0.24 };
+const SLOPE = { from: [0.4, 2.62, -0.04] as Vec3, r: 0.38, to: 0.27, blend: 0.3 };
 /**
- * Each arm (the right one; the left mirrors it): a ball at the pivot inside the shoulder, and a
- * thick limb bowed out from it that tapers gently to the wrist.
+ * Each arm (the right one; the left mirrors it): a thick limb from a pivot inside the shoulder,
+ * angled out from the body and tapering to the wrist, ending in a mitten.
  */
 const ARM = {
-  pivot: [0.51, 2.3, -0.02] as Vec3,
-  bow: [1.1, 2.02, -0.02] as Vec3,
-  wrist: [1.13, 1.34, 0.08] as Vec3,
-  shoulderR: 0.31,
-  wristR: 0.2,
-  paw: 0.335,
+  pivot: [0.62, 2.18, -0.03] as Vec3,
+  bow: [1.22, 1.93, -0.03] as Vec3,
+  wrist: [1.29, 1.18, 0.05] as Vec3,
+  rootR: 0.27,
+  midR: 0.232,
+  wristR: 0.172,
+  paw: 0.224,
 };
-/** How far each paw's pads turn in from facing forward (radians): in toward the thigh, unseen at rest. */
-const PALM_IN = 1.75;
-/** Each leg (the right one): a thick thigh down to the ankle, and a foot reaching forward. */
+/** How far each paw's pad turns in from facing forward (radians): in toward the thigh, unseen at rest. */
+const PALM_IN = 1.85;
+/** Each leg (the right one): a short thick thigh down to the ankle, and a foot reaching forward. */
 const LEG = {
-  hip: [0.45, 1.12, -0.06] as Vec3,
-  ankle: [0.5, 0.36, 0] as Vec3,
-  hipR: 0.42,
-  ankleR: 0.3,
-  foot: [0.52, 0.2, 0.25] as Vec3,
-  footRadii: [0.33, 0.25, 0.49] as Vec3,
+  hip: [0.5, 0.95, -0.06] as Vec3,
+  ankle: [0.56, 0.34, 0] as Vec3,
+  hipR: 0.41,
+  ankleR: 0.31,
+  foot: [0.575, 0.19, 0.22] as Vec3,
+  footRadii: [0.33, 0.24, 0.47] as Vec3,
   // A round haunch behind each thigh, so the back runs down into the leg in one line.
-  haunch: [0.42, 1.06, -0.13] as Vec3,
-  haunchRadii: [0.34, 0.52, 0.42] as Vec3,
+  haunch: [0.45, 0.94, -0.14] as Vec3,
+  haunchRadii: [0.35, 0.44, 0.42] as Vec3,
   footBlend: 0.2,
-  blend: 0.3,
+  blend: 0.22,
 };
+/** The little white tail low on the back. */
+const TAIL = { y: 1.0, z: -0.78, rx: 0.17, ry: 0.15, rz: 0.15 };
 /** How wide the head's blend into the body is. */
-const NECK = 0.14;
+const NECK = 0.22;
 
 /**
  * The black fur's upper edge, one smooth curve all the way round: its height by the direction from
- * the body's axis, level with the neck at the sides, dipping under the chin, and a little lower at
- * the nape.
+ * the body's axis, high at the sides, dipping well under the chin, and a little lower at the nape.
  */
-const COLLAR = { side: 2.84, chin: 0.24, nape: 0.05 };
+const COLLAR = { side: 2.76, chin: 0.3, nape: 0.06 };
 /**
  * The white oval on the belly: the reach of an ellipsoid that runs back only from depth `z`, so it
- * is an oval from the front and its edge round the flanks is one smooth curve, with no corners.
+ * is an oval from the front, out to the silhouette at its widest, and its edge round the flanks is
+ * one smooth curve, with no corners.
  */
-const OVAL = { y: 1.62, z: 0.66, rx: 0.78, ry: 0.65, rz: 0.6 };
+const OVAL = { y: 1.29, z: 0.42, rx: 0.985, ry: 0.79, rz: 0.62 };
 /** The eye patches: tear drops leaning down and out (see `PATCH` in pandaShape.ts). */
-const PATCH = { x: 0.34, y: 3.3, rx: 0.19, ry: 0.3, tilt: 0.62, drop: 0.35 };
+const PATCH = { x: 0.34, y: 3.37, rx: 0.19, ry: 0.3, tilt: 0.68, drop: 0.35 };
 
-const EYE = { x: 0.27, y: 3.36 };
-/** The face's size next to the Baby's, for the eyes, mouth, and teeth. */
-const SCALE = 0.75;
+const EYE = { x: 0.285, y: 3.41 };
+/** The face's size next to the Baby's, for the blush and the mouth's line. */
+const SCALE = 0.8;
 
 const inEllipsoid =
   (at: Vec3, radii: Vec3): Field =>
@@ -97,11 +104,20 @@ const skull: Field = (x, y, z) =>
     CHEEKS.blend,
   );
 
+const tail: Field = (x, y, z) => ellipsoid(x, y - TAIL.y, z - TAIL.z, TAIL.rx, TAIL.ry, TAIL.rz);
 const torso: Field = (x, y, z) =>
   smin(
-    ellipsoid(x, y - BELLY.y, z - BELLY.z, BELLY.rx, BELLY.ry, BELLY.rz),
-    ellipsoid(x, y - CHEST.y, z - CHEST.z, CHEST.rx, CHEST.ry, CHEST.rz),
-    CHEST.blend,
+    smin(
+      smin(
+        ellipsoid(x, y - BELLY.y, z - BELLY.z, BELLY.rx, BELLY.ry, BELLY.rz),
+        ellipsoid(x, y - POT.y, z - POT.z, POT.rx, POT.ry, POT.rz),
+        POT.blend,
+      ),
+      ellipsoid(x, y - CHEST.y, z - CHEST.z, CHEST.rx, CHEST.ry, CHEST.rz),
+      CHEST.blend,
+    ),
+    tail(x, y, z),
+    0.05,
   );
 
 const slopes = [-1, 1].map((side) =>
@@ -111,26 +127,36 @@ const slopes = [-1, 1].map((side) =>
 const trunk: Field = (x, y, z) =>
   smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend);
 
-/** The arm on `side` (-1 viewer's left, 1 right), meshed apart and turned whole by its bones. */
+/** The arm on `side` (-1 viewer's left, 1 right): its own mesh, turned at the shoulder. */
 function arm(side: number, grips: boolean) {
   const steps = 24;
   const pivot = mirror(side, ARM.pivot);
   const points = Array.from({ length: steps + 1 }, (_, i) =>
     bezier(pivot, mirror(side, ARM.bow), mirror(side, ARM.wrist), i / steps),
   );
-  const radius = (t: number) => ARM.shoulderR + (ARM.wristR - ARM.shoulderR) * t;
+  // A hair inside the slope's end, so the two round shoulders never fight over one surface.
+  const radius = (t: number) =>
+    t === 0
+      ? ARM.rootR - 0.006
+      : t < 0.5
+        ? ARM.rootR + (ARM.midR - ARM.rootR) * t * 2
+        : ARM.midR + (ARM.wristR - ARM.midR) * (t * 2 - 1);
   const wrist = points[steps]!;
   const forearm = unit(sub(wrist, points[steps - 3]!));
-  // The palm turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
+  // The pad turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
   // Legend's right paw grips its staff instead.
   const hand = grips
-    ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), ARM.paw, STAFF_R)
-    : pandaHand(wrist, forearm, mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]), ARM.paw);
+    ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), 0.33, STAFF_R)
+    : pandaMitten(
+        wrist,
+        forearm,
+        mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
+        ARM.paw,
+      );
   const segments = points
     .slice(1)
     .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
-  const ball: Field = (x, y, z) =>
-    Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ARM.shoulderR;
+  const ball: Field = (x, y, z) => Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]) - ARM.rootR;
   const distance: Field = (x, y, z) => {
     let d = Infinity;
     for (const segment of segments) d = Math.min(d, segment(x, y, z));
@@ -141,7 +167,7 @@ function arm(side: number, grips: boolean) {
     shoulder: pivot,
     pivot,
     ball,
-    ballR: ARM.shoulderR,
+    ballR: ARM.rootR,
     elbow: points[Math.round(steps * ELBOW_AT)]!,
     wrist,
     forearm,
@@ -173,7 +199,6 @@ function arm(side: number, grips: boolean) {
     ),
     distance,
     piece: distance,
-    joined: (rest: number, x: number, y: number, z: number) => Math.min(rest, distance(x, y, z)),
   };
 }
 
@@ -228,21 +253,20 @@ function ear(side: number) {
 function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof leg>[]): Claw[] {
   const out: Claw[] = [];
   arms.forEach(({ hand }, side) => {
-    for (const { at, dir } of hand.claws)
-      out.push({ bone: 10 + side, at, dir, size: ARM.shoulderR * 0.19 });
+    for (const { at, dir } of hand.claws) out.push({ bone: 10 + side, at, dir, size: 0.068 });
   });
   legs.forEach((leg, side) => {
     for (const k of [-1.5, -0.5, 0.5, 1.5]) {
       const x = leg.foot[0] + k * LEG.footRadii[0] * 0.38;
       const y = 0.09;
       // Step back from in front of the foot onto its surface.
-      let z = 1.4;
+      let z = 1.6;
       for (let i = 0; i < 100; i += 1) {
         const d = leg.distance(x, y, z);
         if (d < 0.0005) break;
         z -= Math.max(d, 0.001);
       }
-      out.push({ bone: 8 + side, at: [x, y, z], dir: unit([k * 0.12, -0.35, 1]), size: 0.072 });
+      out.push({ bone: 8 + side, at: [x, y, z], dir: unit([k * 0.12, -0.35, 1]), size: 0.065 });
     }
   });
   return out;
@@ -268,7 +292,7 @@ export function grownFigure(S: PandaShape): Figure {
       if (Math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) - b.reach < d + 0.08 + blend)
         d = smin(d, part(x, y, z), blend);
     }
-    return smin(d, snout(x, y, z), 0.07);
+    return smin(d, snout(x, y, z), 0.14);
   };
 
   /** How black a surface point is: the fur's edges, the belly oval, the patches, ears, and arms. */
@@ -284,8 +308,11 @@ export function grownFigure(S: PandaShape): Figure {
       COLLAR.nape * Math.max(-facing, 0) ** 2;
     const behind = Math.max(OVAL.z - z, 0) / OVAL.rz;
     const oval = Math.hypot(x / OVAL.rx, (y - OVAL.y) / OVAL.ry, behind);
-    const white = smooth(1.03, 0.96, oval);
-    const below = smooth(-0.025, 0.025, edge - y) * (1 - white) * (1 - snoutAmount);
+    // The edges ramp widely; the shader breaks each into fur (`hoofFuzz`).
+    const belly = smooth(1.07, 0.94, oval);
+    const tuft = smooth(0.04, -0.02, tail(x, y, z));
+    const white = Math.max(belly, tuft);
+    const below = smooth(-0.05, 0.05, edge - y) * (1 - white) * (1 - snoutAmount);
     // The ears sit far above the edge, so only the trunk, head, and legs are under it.
     if (Math.min(d[BODY]!, d[HEAD]!) < 1e8) amount = Math.max(amount, below);
     const onHead = smooth(0.04, 0, d[HEAD]! - nearest) * (1 - snoutAmount);
@@ -296,7 +323,7 @@ export function grownFigure(S: PandaShape): Figure {
       const along = -hx * s + hy * c;
       const across = (hx * c + hy * s) / (1 - PATCH.drop * (along / PATCH.ry));
       const out = Math.hypot(across / PATCH.rx, along / PATCH.ry);
-      amount = Math.max(amount, onHead * smooth(1.08, 0.92, out));
+      amount = Math.max(amount, onHead * smooth(1.14, 0.9, out));
     }
     return amount;
   }
@@ -312,13 +339,13 @@ export function grownFigure(S: PandaShape): Figure {
     distance,
     face: {
       eye: EYE,
-      smile: { y: 2.92, halfWidth: 0.07, lineHalfWidth: 0.19 },
-      blush: { x: 0.52, y: 3.07, radius: 0.15 },
+      smile: { y: 2.92, halfWidth: 0.12, lineHalfWidth: 0.26 },
+      blush: { x: 0.57, y: 3.04, radius: 0.17 },
       scale: SCALE,
-      sclera: true,
+      grown: true,
     },
     pivots: {
-      head: [0, 2.68, 0],
+      head: [0, 2.66, 0],
       ears: [
         [-EAR.x, EAR.y, 0],
         [EAR.x, EAR.y, 0],
@@ -329,7 +356,14 @@ export function grownFigure(S: PandaShape): Figure {
     noseBead: NOSE,
     claws: claws(arms, legs),
     black,
-    // Its soles face the floor, so only its paws show pads.
-    solePad: () => 0,
+    // Its soles face the floor, so only its paws show a pad.
+    solePad(p, normal, d, nearest) {
+      let pad = 0;
+      arms.forEach(({ hand }, side) => {
+        const onArm = smooth(0.04, 0, d[ARM_L + side]! - nearest);
+        if (onArm > 0) pad = Math.max(pad, onArm * hand.pad(p, normal));
+      });
+      return pad;
+    },
   };
 }

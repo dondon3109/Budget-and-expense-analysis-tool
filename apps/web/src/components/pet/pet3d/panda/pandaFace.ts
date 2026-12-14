@@ -69,13 +69,6 @@ export function eye(
   const bead = new THREE.Group();
   bead.scale.setScalar(size);
   bead.add(iris, pupil, spark);
-  // A grown panda's eye shows a rim of white round the iris, so it reads against its black patch.
-  if (face.sclera) {
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), glossy("#EDE7E0"));
-    sclera.scale.set(0.235, 0.243, 0.06);
-    sclera.position.z = -0.012;
-    bead.add(sclera);
-  }
   // The arch hugs the front of the bead, highest in the middle.
   const points: THREE.Vector3[] = [];
   for (let i = 0; i <= 8; i += 1) {

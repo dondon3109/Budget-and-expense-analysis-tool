@@ -217,3 +217,41 @@ export function pandaHand(
     palmR: H.palmLong * size,
   };
 }
+
+/**
+ * A grown panda's paw: one soft mitten running down from the wrist, `size` half as wide, a little
+ * flatter than it is wide, with four short claws round its lower edge and one oval pad on the palm
+ * (`palmHint`, made square to the hand). The same shape as `pandaHand`'s paw, without fingers.
+ */
+export function pandaMitten(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: number) {
+  const down = forearm;
+  const palm = unit(offset(palmHint, [down, -dot(palmHint, down)]));
+  const across = unit(cross(down, palm));
+  const [wide, long, thick] = [size * 0.95, size * 1.08, size * 0.72];
+  const palmAt = offset(wrist, [down, size * 0.72]);
+  const claws = [-1.5, -0.5, 0.5, 1.5].map((k) => {
+    const u = (k * wide) / 2.4;
+    const v = long * Math.sqrt(1 - (u / wide) ** 2);
+    const dir = unit(offset([0, 0, 0], [down, 1], [across, k * 0.14], [palm, 0.3]));
+    return { at: offset(palmAt, [across, u], [down, v * 0.96], [palm, thick * 0.2]), dir };
+  });
+  const padAt = offset(palmAt, [down, size * 0.14], [palm, thick]);
+  return {
+    distance(x: number, y: number, z: number) {
+      const [u, v, n] = local([x, y, z], palmAt, across, down, palm);
+      return ellipsoid(u, v, n, wide, long, thick);
+    },
+    pad(p: Vec3, normal: Vec3) {
+      const [u, v] = local(p, padAt, across, down, palm);
+      const r = Math.hypot(u / (size * 0.52), v / (size * 0.56));
+      return smooth(1.1, 0.9, r) * smooth(0.35, 0.6, dot(normal, palm));
+    },
+    palm,
+    staff: null,
+    tips: claws.map(({ at }) => at),
+    claws,
+    fingerR: size * 0.3,
+    palmAt,
+    palmR: long,
+  };
+}

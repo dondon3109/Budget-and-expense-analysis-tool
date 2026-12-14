@@ -6,6 +6,7 @@ import { liveWave, waveFold } from "../liveWave";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
+import { grownEye, grownMouth } from "./pandaGrownFace";
 import { dressPanda } from "./pandaOutfit";
 import { pandaModel } from "./pandaShape";
 import {
@@ -101,8 +102,10 @@ function buildPig(model: PigModel, o: Palette) {
 
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
-  const eyes = [eye(-1, model, head, headAt, o), eye(1, model, head, headAt, o)];
-  const { smile, open, grin } = mouth(model, head, headAt, o.mouthLine);
+  const grown = model.face.grown === true;
+  const makeEye = grown ? grownEye : eye;
+  const eyes = [makeEye(-1, model, head, headAt, o), makeEye(1, model, head, headAt, o)];
+  const { smile, open, grin } = (grown ? grownMouth : mouth)(model, head, headAt, o.mouthLine);
 
   return {
     root,
@@ -348,7 +351,7 @@ export function mountPigScene(
   // round limb against the black yoke instead of a flat dark shape.
   const palette = !panda
     ? pigPalette(body)
-    : panda.teeth
+    : panda.grown
       ? {
           ...pandaPalette(body, patch),
           hoofSheen: 0.2,
@@ -361,8 +364,8 @@ export function mountPigScene(
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette);
   scene.add(pet.root);
-  // A grown panda's claws, nose line, and teeth (pandaDetails.ts); the teeth ride the open mouth.
-  if (panda) dressDetails(panda, { open: pet.open, bones: pet.bones }, palette.mouthLine);
+  // A grown panda's claws, nose, and the line under it (pandaDetails.ts).
+  if (panda) dressDetails(panda, pet.bones, palette.mouthLine);
   const outfit = panda?.outfit
     ? dressPanda(
         panda,
@@ -418,6 +421,7 @@ export function mountPigScene(
   let liftFrom = 0;
   let lastLift = 0;
   let lastTime = 0;
+  const grown = model.face.grown === true;
   // Idle moments, each scheduled a few seconds apart so the pet never loops like a machine.
   let twitchAt = 1.5;
   let blinkAt = 2;
@@ -512,13 +516,15 @@ export function mountPigScene(
       // A lively wave's forearm swings a beat behind its upper arm, so the hand trails each swing.
       follow = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);
       // Its eyes squint shut happily as the arm comes up and stay so until it starts down.
-      hold = live
-        ? smoothstep(waving, 0.05, 0.15) *
-          (1 - smoothstep(waving, waveLength - 0.4, waveLength - 0.1))
-        : 0;
+      // A grown panda stays happy to the wave's end.
+      const done = grown ? waveLength - 0.2 : waveLength - 0.4;
+      const gone = grown ? done + 0.15 : waveLength - 0.1;
+      hold = live ? smoothstep(waving, 0.05, 0.15) * (1 - smoothstep(waving, done, gone)) : 0;
       // The pet keeps smiling while it waves, not only for the hop.
       cheer =
-        smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
+        smoothstep(waving, 0, 0.12) *
+        (1 -
+          smoothstep(waving, waveLength - (grown ? 0.2 : 0.45), waveLength - (grown ? 0.05 : 0.1)));
     }
     lastUp = up;
     lastFold = fold;
@@ -531,7 +537,11 @@ export function mountPigScene(
       const eased = THREE.MathUtils.smootherstep(Math.min(up, 1), 0, 1);
       pet.root.rotation.z += -toward * bodyLean * eased;
       pet.head.rotation.z += -toward * bodyLean * 1.4 * eased;
-      pet.root.position.y -= bodyLean * 0.12 * eased * Math.abs(wag);
+      if (grown) {
+        // A grown panda bounces on each swing, its feet planted.
+        pet.body.scale.y *= 1 + 0.02 * eased * Math.abs(wag);
+        pet.head.position.y += 0.035 * eased * Math.abs(wag);
+      } else pet.root.position.y -= bodyLean * 0.12 * eased * Math.abs(wag);
     }
     // The Legend's hat brim shows its underside past a thin edge once the head tips more than about
     // 4 degrees, so its head (with the body's lean) never tips further either way.
@@ -612,7 +622,11 @@ export function mountPigScene(
     pet.open.scale.set(open, open, open || 0.001);
     pet.grin.visible = grin > 0.02;
     pet.grin.morphTargetInfluences![0] = 1 - grin;
-    pet.smile.scale.setScalar(1 - Math.max(open, grin) * 0.9);
+    // A grown panda's mouth swaps from its smile to its grin, never half of each.
+    if (grown) {
+      pet.smile.visible = grin <= 0.3;
+      pet.grin.visible = grin > 0.3;
+    } else pet.smile.scale.setScalar(1 - Math.max(open, grin) * 0.9);
 
     // The shadow shrinks while the pet is up.
     const s = 1 - lift * 0.9;
@@ -625,10 +639,17 @@ export function mountPigScene(
     const blink = t > blinkAt ? Math.sin(Math.PI * Math.min((t - blinkAt) / 0.16, 1)) : 0;
     // A lively wave holds the happy squint while its arm is up (`hold`), easing open after.
     const squint = Math.max(joy, hold);
-    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
-    const arched = THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
+    // A grown panda's eyes are open or happily shut, never a half shut slit.
+    const shut = grown && squint > 0.35;
+    const eyeOpen = grown
+      ? shut
+        ? 0.02
+        : 1 - blink * 0.88
+      : Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
+    const arched = grown ? Number(shut) : THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
     for (const eye of pet.eyes) {
       eye.bead.scale.y = eye.size * eyeOpen;
+      eye.bead.visible = !shut;
       eye.spark.visible = eyeOpen > 0.45;
       eye.arch.visible = arched > 0;
       eye.arch.scale.y = eye.size * arched;

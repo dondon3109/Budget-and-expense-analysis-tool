@@ -147,7 +147,7 @@ const BABY = {
   // for the hop with less floor below it.
   frameUp: 0,
   // Whether it is the grown panda, modeled by pandaGrown.ts rather than from the proportions above,
-  // with two little front teeth and ivory claws on its paws and feet (pandaDetails.ts).
+  // with ivory claws on its paws and feet (pandaDetails.ts).
   grown: false,
 };
 

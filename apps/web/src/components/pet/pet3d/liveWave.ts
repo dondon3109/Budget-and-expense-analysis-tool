@@ -266,6 +266,8 @@ export function grinMesh(
   scale: number,
   headAt: THREE.Vector3,
   color: string,
+  // How far it stands off the surface, so a tongue can lie just in front of a mouth.
+  lift = 0.006,
 ) {
   const width = smile.halfWidth * 1.6;
   const height = (2 * width) / 1.6;
@@ -285,9 +287,9 @@ export function grinMesh(
           edge - (j / rows) * deep * open,
         );
         positions.push(
-          point[0] + normal[0] * 0.006 - headAt.x,
-          point[1] + normal[1] * 0.006 - headAt.y,
-          point[2] + normal[2] * 0.006 - headAt.z,
+          point[0] + normal[0] * lift - headAt.x,
+          point[1] + normal[1] * lift - headAt.y,
+          point[2] + normal[2] * lift - headAt.z,
         );
       }
     }

@@ -118,8 +118,8 @@ export interface PandaModel extends PigModel {
   staff: Vec3 | null;
   /** How much higher the camera stands and aims, in figure units (see `frameUp` on the shapes). */
   frameUp: number;
-  /** Whether it shows two little front teeth (pandaDetails.ts). */
-  teeth: boolean;
+  /** Whether it is the grown panda (pandaGrown.ts). */
+  grown: boolean;
   /** A grown panda's nose, drawn as its own glossy bead over the clay's (center and radii). */
   nose: { at: Vec3; radii: Vec3 } | null;
   /** Its claws: each on a bone (by index), at a tip's surface, pointing `dir`, `size` long. */
@@ -179,8 +179,38 @@ export interface FigureArm {
   distance: Field;
   /** The arm as a mesh of its own (a mittened arm's). */
   piece: Field;
-  /** The arm melted into `rest`, the distance to the rest of the figure. */
-  joined(rest: number, x: number, y: number, z: number): number;
+}
+
+/**
+ * Turns vertex `v`'s normal toward `body`'s where it lies on or in the body near `pivot`, fading
+ * out down the arm and away from the surface.
+ */
+function shadeAsBody(
+  { positions, normals }: { positions: Float32Array; normals: Float32Array },
+  v: number,
+  body: Field,
+  [px, py, pz]: Vec3,
+) {
+  const x = positions[v * 3]!;
+  const y = positions[v * 3 + 1]!;
+  const z = positions[v * 3 + 2]!;
+  const share =
+    smooth(0.16, 0.01, body(x, y, z)) * smooth(0.75, 0.4, Math.hypot(x - px, y - py, z - pz));
+  if (share <= 0) return;
+  const e = 0.01;
+  const slope = unit([
+    body(x + e, y, z) - body(x - e, y, z),
+    body(x, y + e, z) - body(x, y - e, z),
+    body(x, y, z + e) - body(x, y, z - e),
+  ]);
+  const n = unit(
+    [0, 1, 2].map((c) => normals[v * 3 + c]! * (1 - share) + slope[c]! * share) as [
+      number,
+      number,
+      number,
+    ],
+  );
+  for (let c = 0; c < 3; c += 1) normals[v * 3 + c] = n[c]!;
 }
 
 const models = new Map<PetHatchedStage, PandaModel>();
@@ -674,6 +704,13 @@ function buildModel(S: PandaShape): PandaModel {
     const neighbors = meshNeighbors(mesh.indices, count);
     const exactNormals = mesh.normals.slice();
     relaxMesh(mesh, neighbors, 3, 2);
+    // A grown panda's shoulder takes the body's slope as its own shading, so no rim shows where
+    // the arm's mesh leaves it.
+    if (S.grown)
+      for (let v = 0; v < count; v += 1) {
+        const side = pieces[v]!;
+        if (side >= 0) shadeAsBody(mesh, v, figure.distance, arms[side]!.pivot);
+      }
     const skin = pigSkin(count, arms, S);
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
@@ -725,13 +762,9 @@ function buildModel(S: PandaShape): PandaModel {
       const b = Math.max(first!, second!);
       creases[v * 3] = real[a]! - real[b]!;
       creases[v * 3 + 1] = b === SNOUT ? 0 : smooth(0.028, 0.02, (real[a]! + real[b]!) / 2);
-      // A grown panda's round shoulder sits in the body with no fold line: the seam round its ball
-      // fades out, so no dark ring shows on the front of the shoulder.
-      if (S.grown && a === BODY && (b === ARM_L || b === ARM_R)) {
-        const { pivot, ballR } = arms[b - ARM_L]!;
-        const far = Math.hypot(x - pivot[0], y - pivot[1], z - pivot[2]);
-        creases[v * 3 + 1] = creases[v * 3 + 1]! * smooth(ballR * 1.1, ballR * 1.6, far);
-      }
+      // A grown panda's arms leave its shoulders with no fold line: a shadow baked between them
+      // would show as a seam, and stay on the body when an arm rises.
+      if (S.grown && (b === ARM_L || b === ARM_R)) creases[v * 3 + 1] = 0;
 
       // Colors: the muzzle where it stands out of the face, keeping its exact normals, the nose,
       // the black fur, pink paw pads, and a soft blush on each cheek.
@@ -825,7 +858,7 @@ function buildModel(S: PandaShape): PandaModel {
     shoulders: arms.map(({ shoulder }) => shoulder),
     staff: arms[1]!.hand?.staff ?? null,
     frameUp: S.frameUp,
-    teeth: S.grown,
+    grown: S.grown,
     nose: figure.noseBead,
     claws: figure.claws,
     straightWave: S.mitten > 0,
