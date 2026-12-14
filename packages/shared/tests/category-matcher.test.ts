@@ -9,6 +9,7 @@ const testCategories: CategoryCandidate[] = [
   { id: "cat-utilities", name: "Utilities", kind: "expense" },
   { id: "cat-housing", name: "Housing", kind: "expense" },
   { id: "cat-leisure", name: "Leisure", kind: "expense" },
+  { id: "cat-clothing", name: "Clothing", kind: "expense" },
   { id: "cat-savings", name: "Savings transfer", kind: "transfer" },
   { id: "cat-uncategorized", name: "Uncategorized", kind: "expense" },
 ];
@@ -82,6 +83,14 @@ describe("matchCategory", () => {
     expect(matchCategory(testCategories, "Wages")?.id).toBe("cat-salary");
     expect(matchCategory(testCategories, "Paycheck")?.id).toBe("cat-salary");
     expect(matchCategory(testCategories, "Freelance")?.id).toBe("cat-salary");
+  });
+
+  it("routes clothing words to Clothing", () => {
+    for (const word of ["Clothes", "Apparel", "Shoes", "Jeans", "Uniqlo"]) {
+      expect(matchCategory(testCategories, word)?.id).toBe("cat-clothing");
+    }
+    const withoutClothing = testCategories.filter((category) => category.id !== "cat-clothing");
+    expect(matchCategory(withoutClothing, "Clothes")).toBeUndefined();
   });
 
   it("filters by kind when specified", () => {

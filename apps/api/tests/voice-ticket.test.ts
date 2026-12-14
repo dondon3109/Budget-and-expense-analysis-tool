@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssistantVoiceService } from "../src/assistant/voice-service";
 import { createAuthMiddleware, type AuthVerifier } from "../src/auth";
+import { manilaMonth } from "../src/db/billing-usage";
 import type { TenantResolver } from "../src/db/tenants";
 import { VOICE_TICKET_TTL_SECONDS, voiceTicketRepository } from "../src/db/voice-tickets";
 import { HttpError } from "../src/errors";
 import { createVoiceStreamRoutes } from "../src/routes/voice-stream";
 import { providerRegistry } from "../src/provider-registry";
+import type { ProviderConfig } from "@zoption/shared";
 import type { AppEnvironment, Bindings } from "../src/types";
 import { createD1TestDatabase } from "./helpers/d1-test-harness";
 import { grantMobileSyncTestPro } from "./helpers/mobile-sync-test-environment";
@@ -294,5 +296,130 @@ describe("voice ticket routes", () => {
 
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toMatchObject({ error: "assistant_consent_required" });
+  });
+});
+
+describe("voice stream metering", () => {
+  const liveConfig: ProviderConfig = {
+    id: "cfg-live",
+    service: "stt",
+    provider: "google",
+    model: "gemini-3.5-transcribe-live",
+    displayName: "Gemini Live",
+    credentialId: "cred-google-key",
+    enabled: true,
+    isActive: true,
+    priority: 1,
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
+    updatedBy: null,
+  };
+
+  function aiUnits(database: TestDatabase): number {
+    const row = database
+      .prepare(
+        "SELECT count FROM billing_monthly_usage WHERE tenant_id = ? AND month = ? AND feature = 'ai_usage'",
+      )
+      .get(TENANT_ID, manilaMonth()) as { count: number } | undefined;
+    return Number(row?.count ?? 0);
+  }
+
+  /** Stubs the live provider and both sockets so a stream can reach the 101. */
+  function stubLiveProvider() {
+    vi.spyOn(providerRegistry, "getActive").mockImplementation(async (_env, service) =>
+      service === "stt" ? liveConfig : null,
+    );
+    vi.spyOn(providerRegistry, "getDecryptedSecret").mockResolvedValue({
+      secret: "AIzaSyFakeGoogleApiKey1234567890",
+      last4: "7890",
+      source: "db",
+    });
+    const socket = () => ({
+      readyState: 1,
+      binaryType: "blob",
+      send: vi.fn(),
+      addEventListener: vi.fn(),
+      close: vi.fn(),
+      accept: vi.fn(),
+    });
+    const originalFetch = globalThis.fetch;
+    const upstreamFetch = vi.fn(
+      async () => ({ status: 101, webSocket: socket() }) as unknown as Response,
+    );
+    globalThis.fetch = upstreamFetch as unknown as typeof fetch;
+    (globalThis as Record<string, unknown>).WebSocketPair = class {
+      0 = socket();
+      1 = socket();
+    };
+    return {
+      upstreamFetch,
+      restore() {
+        globalThis.fetch = originalFetch;
+        delete (globalThis as Record<string, unknown>).WebSocketPair;
+        vi.restoreAllMocks();
+      },
+    };
+  }
+
+  it("draws one AI unit per opened stream, by ticket or by bearer token", async () => {
+    const { env, database } = environment();
+    grantPro(database);
+    const { app } = buildApi({ env });
+    const live = stubLiveProvider();
+    try {
+      const minted = await app.request(
+        "/api/app/assistant/voice/ticket",
+        { method: "POST", headers: AUTHORIZATION },
+        env,
+      );
+      // Minting alone spends nothing; the unit is drawn when a socket opens.
+      expect(aiUnits(database)).toBe(0);
+      const { ticket } = (await minted.json()) as { ticket: string };
+
+      const byTicket = await app.request(
+        `/api/app/assistant/voice/stream?ticket=${ticket}`,
+        { headers: UPGRADE },
+        env,
+      );
+      expect(byTicket.status).toBe(101);
+      expect(aiUnits(database)).toBe(1);
+
+      // A script that skips the ticket and sends its access token is metered the same way.
+      const byBearer = await app.request(
+        "/api/app/assistant/voice/stream",
+        { headers: { ...UPGRADE, ...AUTHORIZATION } },
+        env,
+      );
+      expect(byBearer.status).toBe(101);
+      expect(aiUnits(database)).toBe(2);
+    } finally {
+      live.restore();
+    }
+  });
+
+  it("refuses the stream at the monthly AI cap before reaching Gemini", async () => {
+    const { env, database } = environment();
+    grantPro(database);
+    database
+      .prepare(
+        "INSERT INTO billing_monthly_usage (tenant_id, month, feature, count, allowance) VALUES (?, ?, 'ai_usage', 2000, 2000)",
+      )
+      .run(TENANT_ID, manilaMonth());
+    const { app } = buildApi({ env });
+    const live = stubLiveProvider();
+    try {
+      const response = await app.request(
+        "/api/app/assistant/voice/stream",
+        { headers: { ...UPGRADE, ...AUTHORIZATION } },
+        env,
+      );
+
+      expect(response.status).toBe(409);
+      await expect(response.json()).resolves.toMatchObject({ error: "monthly_limit_reached" });
+      expect(live.upstreamFetch).not.toHaveBeenCalled();
+      expect(aiUnits(database)).toBe(2000);
+    } finally {
+      live.restore();
+    }
   });
 });

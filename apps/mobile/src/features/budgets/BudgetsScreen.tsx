@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import type { BudgetQuery } from "@zoption/shared";
 import { useActiveWorkspace } from "@/features/family/active-workspace";
@@ -45,6 +45,19 @@ const TABS: { id: Tab; label: string }[] = [
 
 // Occasions hang off calendar events, which a family does not have.
 const FAMILY_TABS = TABS.filter((item) => item.id !== "occasions");
+
+/**
+ * Whether the header has room for "50/30/20" beside the calculator icon. At font scale 1 the
+ * Budgets|Bills switch, the screen padding and the labeled button take about 300dp, and Share and
+ * Add take about 50dp each. Below that the icon alone stays, with the same accessible name.
+ */
+export function calculatorLabelFits(
+  windowWidth: number,
+  fontScale: number,
+  sharing: boolean,
+): boolean {
+  return windowWidth >= (sharing ? 410 : 360) * Math.max(1, fontScale);
+}
 
 const EMPTY_EDITOR: BudgetEditorValue = { categoryId: null, amount: "", appliesTo: "month" };
 
@@ -106,6 +119,12 @@ export function BudgetsScreen({ viewSwitch }: { viewSwitch?: ReactNode }) {
   const isCurrentMonth = month === currentMonthStart();
   const inOccasion = occasionId !== null;
   const showsMonthPlan = !inOccasion && tab === "month";
+  const offersCalculator = !inOccasion && (tab === "month" || tab === "every-month");
+  const sharing = showsMonthPlan && (view?.rows.length ?? 0) > 0;
+  const { width, fontScale } = useWindowDimensions();
+  const labelsCalculator = calculatorLabelFits(width, fontScale, sharing);
+  const openCalculator = (): void =>
+    router.push({ pathname: "/(app)/budget-calculator", params: { scope: tab, month } });
   // Read from the view, not raw budgets: a removed budget stays as a zero-limit row, and
   // counting it here hid that category from both the list and the add sheet.
   const addOptions = useMemo(() => {
@@ -282,23 +301,20 @@ export function BudgetsScreen({ viewSwitch }: { viewSwitch?: ReactNode }) {
     <Screen
       action={
         <View style={styles.headerActions}>
-          {!inOccasion && (tab === "month" || tab === "every-month") ? (
+          {offersCalculator ? (
             <Button
               accessibilityLabel="50/30/20 calculator"
               disabled={!local.workspace}
               icon="calculator-variant-outline"
-              onPress={() =>
-                router.push({
-                  pathname: "/(app)/budget-calculator",
-                  params: { scope: tab, month },
-                })
-              }
+              onPress={openCalculator}
               size="compact"
               variant="secondary"
-            />
+            >
+              {labelsCalculator ? "50/30/20" : undefined}
+            </Button>
           ) : null}
           {/* Hidden, not disabled, with nothing to share: a disabled icon button reads as tappable. */}
-          {showsMonthPlan && (view?.rows.length ?? 0) > 0 ? (
+          {sharing ? (
             <Button
               accessibilityLabel="Share envelopes"
               disabled={!local.workspace}
@@ -382,6 +398,15 @@ export function BudgetsScreen({ viewSwitch }: { viewSwitch?: ReactNode }) {
               disabled={readOnly}
               icon="chart-arc"
               onAction={openAdd}
+              secondaryAction={
+                offersCalculator && !readOnly
+                  ? {
+                      label: "Try the 50/30/20 rule",
+                      disabled: !local.workspace,
+                      onPress: openCalculator,
+                    }
+                  : undefined
+              }
               text={
                 tab === "every-month"
                   ? "Set limits once and every month starts from them."
@@ -698,6 +723,7 @@ function EmptyHint({
   actionLabel,
   disabled,
   onAction,
+  secondaryAction,
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
   title: string;
@@ -705,6 +731,7 @@ function EmptyHint({
   actionLabel: string;
   disabled?: boolean;
   onAction: () => void;
+  secondaryAction?: { label: string; disabled?: boolean; onPress: () => void };
 }) {
   const theme = useZoptionTheme();
   return (
@@ -732,6 +759,16 @@ function EmptyHint({
       <Button disabled={disabled} onPress={onAction} variant="primary">
         {actionLabel}
       </Button>
+      {secondaryAction ? (
+        <Button
+          disabled={secondaryAction.disabled}
+          icon="calculator-variant-outline"
+          onPress={secondaryAction.onPress}
+          variant="quiet"
+        >
+          {secondaryAction.label}
+        </Button>
+      ) : null}
     </View>
   );
 }

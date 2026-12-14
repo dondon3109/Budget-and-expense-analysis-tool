@@ -85,7 +85,8 @@ export interface SubscriptionRepository {
   finishRenewalNotification(
     env: Bindings,
     id: string,
-    status: "sent" | "failed",
+    /** `skipped` is final like `sent`: the notice is for a test account and never goes out. */
+    status: "sent" | "failed" | "skipped",
     errorCode: string | null,
   ): Promise<void>;
 }
@@ -661,7 +662,7 @@ export const subscriptionRepository: SubscriptionRepository = {
       `UPDATE subscription_renewal_notifications
        SET status = 'pending', attempts = attempts + 1, lease_until = ?,
            last_error_code = NULL, updated_at = datetime('now')
-       WHERE id = ? AND status != 'sent' AND attempts < ?
+       WHERE id = ? AND status NOT IN ('sent', 'skipped') AND attempts < ?
          AND (lease_until IS NULL OR lease_until < ?)`,
     )
       .bind(notificationLease(), id, NOTIFICATION_ATTEMPT_LIMIT, new Date().toISOString())
@@ -673,7 +674,7 @@ export const subscriptionRepository: SubscriptionRepository = {
   async claimPendingRenewalNotifications(env, limit) {
     const rows = await env.DB.prepare(
       `SELECT id FROM subscription_renewal_notifications
-       WHERE status != 'sent' AND attempts < ?
+       WHERE status NOT IN ('sent', 'skipped') AND attempts < ?
          AND (lease_until IS NULL OR lease_until < ?)
        ORDER BY created_at LIMIT ?`,
     )

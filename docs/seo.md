@@ -194,6 +194,12 @@ exactly the income entered. `packages/shared/tests/budget-rule.test.ts` asserts 
 every amount from 0 to ₱1,000.00 in one-centavo steps — the property most competing
 calculators get wrong, and the one worth claiming.
 
+The page opens with a summary that answers the query directly (the split, a ₱30,000 example), then
+a how-to section, an example table from ₱15,000 to ₱100,000 with semi-monthly savings per payday,
+and a six-question FAQ. It is bylined "Zoption Personal Finance Team" like the guides; the byline
+is visible text only, because the structured data may not assert an `Organization`. Rent and
+transport benchmarks are left out until there is a named, dated source for them.
+
 It also targets the peso phrasing the guide pages will use, and it is the page most
 likely to attract links, so it carries sitemap priority 0.8.
 
@@ -201,8 +207,12 @@ likely to attract links, so it carries sitemap priority 0.8.
 
 - `/features/receipt-scanning`, `/features/voice-expense-entry`
 
-Note that `/faq` already carries `FAQPage` markup. Keep it the only page with that
-type — `seo-metadata.test.ts` enforces it.
+`FAQPage` markup appears on `/faq` and on `/tools/50-30-20-calculator` only;
+`seo-metadata.test.ts` enforces that list. The calculator's FAQ lives in
+`apps/site/src/views/tools/budgetCalculatorFaq.ts`, which feeds both the visible questions and
+the JSON-LD so the two match word for word. Since 2023 Google shows FAQ rich results mainly for
+government and health sites, so this markup serves AI answers and other engines more than a
+Google snippet.
 
 ## Guardrails when adding routes
 
@@ -237,7 +247,8 @@ publishes a route; CI checks out full history for this (`fetch-depth: 0`).
 
 **Structured data.** One `WebSite` node per graph, `@id`-linked. Home uses
 `WebApplication`; other public pages use `WebPage`; `/install` adds
-`SoftwareApplication`; `/faq` owns `FAQPage`.
+`SoftwareApplication`; `/tools/50-30-20-calculator` adds a `WebApplication` for the calculator
+and a `FAQPage`; `/faq` owns the site FAQ `FAQPage`.
 
 **Robots.** Indexing is enabled only for `ZOPTION_DEPLOY_ENV=production`. Preview and
 staging builds get a global `X-Robots-Tag: noindex, nofollow` and no sitemap. The app

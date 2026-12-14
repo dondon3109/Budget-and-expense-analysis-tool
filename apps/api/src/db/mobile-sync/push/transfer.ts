@@ -25,7 +25,7 @@ import {
   requiredIdempotencyInsert,
 } from "./idempotency";
 import { conflictResult, rejectedResult, revisionConflict } from "./results";
-import { transactionReferenceRejection } from "./rules";
+import { transactionAmountRejection, transactionReferenceRejection } from "./rules";
 import { readEntitySnapshot } from "./snapshots";
 
 type TransferOperation = Extract<MobileSyncPushOperation, { entityType: "transfer" }>;
@@ -51,6 +51,9 @@ export async function pushTransferOperation(
       conflictResult(operation, conflict, current),
     );
   }
+
+  const overCap = transactionAmountRejection(operation);
+  if (overCap) return persistResult(env, tenantId, clientId, operation, hash, overCap);
 
   const existing = current ? mobileSyncTransferSnapshotSchema.parse(current) : null;
   const previousPayment = existing

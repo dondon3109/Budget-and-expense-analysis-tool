@@ -74,6 +74,15 @@ const DEFAULT_CATEGORIES = [
     origin: "starter",
   },
   {
+    key: "clothing",
+    name: "Clothing",
+    kind: "expense",
+    color: "#a855f7",
+    iconEmoji: "👕",
+    systemKey: null,
+    origin: "starter",
+  },
+  {
     key: "debt-payment",
     name: "Debt payment",
     kind: "expense",

@@ -47,6 +47,7 @@ import {
   localIsoDate,
 } from "./dashboard-view";
 import { HomeEmptyView } from "./HomeEmptyView";
+import { MonthlyReportUpsellCard } from "./MonthlyReportUpsellCard";
 import { MonthSummaryCard } from "./MonthSummaryCard";
 import { QuickActionBar } from "./QuickActionBar";
 import { QuickStartGuideCard } from "./QuickStartGuideCard";
@@ -224,6 +225,7 @@ export function HomeScreen() {
                 hasSubscription={subscriptions.subscriptions.length > 0}
                 subscriptionsLoading={subscriptions.loading}
               />
+              {planState.plan === "free" ? <MonthlyReportUpsellCard /> : null}
             </>
           )}
           {hasTransactions ? (

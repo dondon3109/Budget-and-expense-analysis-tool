@@ -972,6 +972,7 @@ export const customerReviews = sqliteTable(
 export * from "./schema-providers";
 export * from "./schema-fx";
 export * from "./schema-push";
+export * from "./schema-monthly-report";
 export * from "./schema-family";
 export * from "./schema-sharing";
 export * from "./schema-billing";

@@ -1,5 +1,8 @@
 # Every action is pinned to a commit SHA, so nothing updates on its own; this keeps the pins
-# current. One grouped pull request a week per ecosystem keeps the volume down.
+# current. Updates arrive weekly in grouped pull requests to keep the volume down: one for the
+# actions, up to three for the workspace's npm minor and patch updates (native binaries, tooling,
+# and runtime, so one bad update holds back only its own group), and one for the standalone
+# /promo project.
 #
 # The maintainer merges every update by hand once CI and dependency-review pass. Action updates
 # touch .github/, which CODEOWNERS owns, so they also need the maintainer's review; npm updates
@@ -23,9 +26,41 @@ updates:
       prefix: build
       include: scope
     # Majors stay out of the groups, so each one is its own pull request that is never auto-armed.
+    # A dependency joins the first group whose patterns match it, so the order matters: native
+    # binaries first (a relock around sharp and the @emnapi WASM runtime has broken the site
+    # build), then build and test tooling, then everything else.
     groups:
-      npm-minor-patch:
+      native:
         update-types: [minor, patch]
+        patterns:
+          - "sharp"
+          - "@img/*"
+          - "@emnapi/*"
+      tooling:
+        update-types: [minor, patch]
+        patterns:
+          - "eslint*"
+          - "@eslint/*"
+          - "typescript-eslint"
+          - "@typescript-eslint/*"
+          - "prettier"
+          - "vitest*"
+          - "@vitest/*"
+          - "jest*"
+          - "@playwright/*"
+          - "@axe-core/*"
+          - "typescript"
+          - "@types/*"
+          - "wrangler"
+          - "@cloudflare/workers-types"
+          - "vite*"
+          - "@vitejs/*"
+          - "astro*"
+          - "@astrojs/*"
+          - "@lhci/*"
+      runtime:
+        update-types: [minor, patch]
+        patterns: ["*"]
     # Expo pins these to one tested set per SDK, and mobile tests mock native modules, so CI
     # passes on versions the SDK does not support (react-native 0.x minors break, and a newer
     # SDK's modules need a new native build). Update them with `npx expo install --fix` or an
@@ -132,3 +167,15 @@ updates:
       # @babel/core 8.
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
+  # The promo video (/promo) is a standalone npm project outside the workspace, with its own
+  # package-lock.json. CI does not build it, so check its updates with a local render.
+  - package-ecosystem: npm
+    directory: "/promo"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      promo-minor-patch:
+        update-types: [minor, patch]

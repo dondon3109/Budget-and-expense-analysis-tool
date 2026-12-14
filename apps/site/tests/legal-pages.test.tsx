@@ -20,7 +20,11 @@ describe("legal pages", () => {
     renderPage(<TermsOfServicePage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: October 19, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 7, 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Zoption Budget is also offered as a weekly subscription/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/promotional price shown at checkout/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not currently connect directly to your bank/i),
     ).toBeInTheDocument();
@@ -44,7 +48,7 @@ describe("legal pages", () => {
     renderPage(<PrivacyPolicyPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated: October 19, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated: December 13, 2026")).toBeInTheDocument();
     expect(screen.getByText(/Zoption does not sell user financial data/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Supabase/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cloudflare/i).length).toBeGreaterThan(0);
@@ -52,6 +56,12 @@ describe("legal pages", () => {
     expect(screen.getAllByText(/PostHog/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/PayPal/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Dodo Payments/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Resend also delivers the monthly spending report/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/It does not send transaction descriptions, notes/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/public storage link/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Full payment-card credentials/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/minimal verified-webhook event metadata/i)).toBeInTheDocument();
@@ -86,7 +96,24 @@ describe("legal pages", () => {
     expect(
       screen.getByText(/deleted with your account, and your goals and optional/i),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(6);
+    expect(
+      screen.getByText(/full link address was included in analytics data sent to PostHog/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/the totals across them/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/saved on their analytics profile as the first page/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/a link made with No expiration keeps opening/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/We are deleting PostHog data that contains these links/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, the events carry no financial detail/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Except as described in section 5, no financial records/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "support@zoption.site" })).toHaveLength(7);
   });
 
   it("states optional categories are inactive and exposes Cookie Settings", () => {

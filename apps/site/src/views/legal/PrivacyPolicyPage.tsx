@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
     <LegalPageLayout
       title="Privacy Policy"
       summary="This policy describes how Zoption handles account, profile, financial, plan, billing, import, AI entry, assistant, mobile-device, consent, and operational information."
-      lastUpdated="October 19, 2026"
+      lastUpdated="December 13, 2026"
     >
       <section>
         <h2>1. Controller and contact</h2>
@@ -70,6 +70,15 @@ export function PrivacyPolicyPage() {
             latency, token counts, call sequence, finish reasons, and error categories.
           </li>
           <li>
+            <strong>Monthly spending report email:</strong> on Zoption Budget and Pro, whether you
+            turned the monthly report email on; on the Free plan, whether you turned off the one
+            sample report a year. Zoption also keeps a random link token that turns the email off
+            without signing in, and a record of each month&apos;s report: the month, whether it was
+            the monthly report or the yearly sample, whether it was sent, skipped, or failed, and
+            whether it included the AI-written summary. The settings and records are deleted with
+            your account.
+          </li>
+          <li>
             <strong>Product support chat:</strong> questions you choose to send, bounded prior
             messages from the same browser-session conversation, and the page area from which you
             asked for help. The support chat does not receive your financial workspace or private AI
@@ -121,11 +130,12 @@ export function PrivacyPolicyPage() {
             voice entry, receipt scan, SMS paste, import, assistant message, assistant-drafted
             transaction, or pet action succeeds. While you are signed in and have allowed it, these
             events, and the mobile app events described in section 4, are linked to your Zoption
-            account: PostHog receives your account&apos;s user ID and your email address and keeps
-            them on an analytics profile, so we can see how each account uses Zoption, find where
-            people get stuck, and answer support questions. Events sent before you sign in, on the
-            public site, or while using the mobile app without an account stay anonymous. The events
-            carry no financial detail and write nothing to your device: they never include an
+            account: PostHog receives your account&apos;s user ID and your email address (and, from
+            the web app, your plan, such as Free or Pro) and keeps them on an analytics profile, so
+            we can see how each account uses Zoption, find where people get stuck, and answer
+            support questions. Events sent before you sign in, on the public site, or while using
+            the mobile app without an account stay anonymous. Except as described in section 5, the
+            events carry no financial detail and write nothing to your device: they never include an
             amount, category, financial-account name, tenant identifier, free text, or page address
             with parameters. On the web they are sent only after you allow Analytics, and turning
             Analytics off stops them and clears the link to your account in that browser. The mobile
@@ -215,34 +225,43 @@ export function PrivacyPolicyPage() {
               Configured AI provider (DeepSeek by default; OpenAI, Anthropic, Gemini, Meta, or Muse
               Spark when activated by the administrator)
             </strong>{" "}
-            for the separately enabled AI financial assistant and for a user-initiated
-            product-support chat. For the financial assistant, Zoption may send the current
-            question, bounded prior chat, assistant and user display-name profile, trusted policy
-            and date context, approved tool definitions, and only the tenant-scoped tool results
-            needed for the answer through Zoption&apos;s server. For product support, Zoption sends
-            only the support question, bounded support-chat history, the current product area, and
-            product-help instructions; it does not attach account or financial workspace data.
+            for the separately enabled AI financial assistant, for a user-initiated product-support
+            chat, and for the short summary in the monthly spending report email. For the financial
+            assistant, Zoption may send the current question, bounded prior chat, assistant and user
+            display-name profile, trusted policy and date context, approved tool definitions, and
+            only the tenant-scoped tool results needed for the answer through Zoption&apos;s server.
+            For product support, Zoption sends only the support question, bounded support-chat
+            history, the current product area, and product-help instructions; it does not attach
+            account or financial workspace data. For the monthly report, Zoption sends only last
+            month&apos;s totals: income, spending, the change from the month before, the number of
+            entries, and up to five spending category names with their totals. It does not send
+            transaction descriptions, notes, account names, your name, or your email address.
           </li>
           <li>
             <strong>PostHog</strong> for unified product analytics and observability across three
             privacy-safe streams: (1) cookieless, memory-only public web analytics and Core Web
             Vitals on public pages, plus web app conversion and feature-use events linked to your
-            user ID and email after you allow Analytics, and, under the same Analytics choice, web
-            app error reports in PostHog Error Tracking with the error type and code locations but
-            never the error message, without observing financial workspace contents, (2) server-side
-            AI operational observability ($ai_generation, tokens, latency, safe status) after
-            separate assistant consent, and (3) sanitized mobile crash reports in PostHog Error
-            Tracking with the coarse exception type and the code locations (file, function, and
-            line) from the stack trace, never the error message, plus anonymous mobile feature-use
-            events (an app launch, the name of each screen opened, that a transaction, budget,
-            savings goal, debt, subscription, or import was added, changed, or removed, and that a
-            voice entry, voice widget note, receipt scan, SMS paste, PDF statement, assistant
-            message, or pet action succeeded, with fixed labels and counts but no amounts or text).
-            While you are signed in to the mobile app and have allowed it, its crash reports and
-            feature-use events are linked to your user ID and email address on a PostHog analytics
-            profile; otherwise they are tied only to an identifier that lasts one app launch. AI
-            observability events keep person-profile processing disabled ($process_person_profile:
-            false). No financial records, prompts, or conversation contents are ever sent to
+            user ID, email, and plan (for example Free or Pro) after you allow Analytics, and, under
+            the same Analytics choice, web app error reports in PostHog Error Tracking with the
+            error type and code locations but never the error message, without observing financial
+            workspace contents, (2) server-side AI operational observability ($ai_generation,
+            tokens, latency, safe status) after separate assistant consent, plus an anonymous event
+            each time a paid plan starts, renews, changes, or ends, with the plan, billing interval,
+            status, and payment provider but no user ID, email, payment details, or amounts, and (3)
+            sanitized mobile crash reports in PostHog Error Tracking with the coarse exception type
+            and the code locations (file, function, and line) from the stack trace, never the error
+            message, plus anonymous mobile feature-use events (an app launch, the name of each
+            screen opened, that a transaction, budget, savings goal, debt, subscription, or import
+            was added, changed, or removed, and that a voice entry, voice widget note, receipt scan,
+            SMS paste, PDF statement, assistant message, or pet action succeeded, with fixed labels
+            and counts but no amounts or text). Each of these events and crash reports carries the
+            app version and build, the phone&apos;s operating system and its version, and its screen
+            size, so we can tell which release or device a problem comes from. While you are signed
+            in to the mobile app and have allowed it, its crash reports and feature-use events are
+            linked to your user ID and email address on a PostHog analytics profile; otherwise they
+            are tied only to an identifier that lasts one app launch. AI observability events keep
+            person-profile processing disabled ($process_person_profile: false). Except as described
+            in section 5, no financial records, prompts, or conversation contents are ever sent to
             PostHog.
           </li>
           <li>
@@ -282,7 +301,9 @@ export function PrivacyPolicyPage() {
             <strong>Resend</strong> for operational email delivery, including notifying the Zoption
             team after a confirmed bug report is stored. The notification contains the reviewed
             report, reporter email when available, and safe diagnostics, but not financial workspace
-            data.
+            data. Resend also delivers the monthly spending report email to your account email
+            address, which contains last month&apos;s totals, top spending categories, and, when
+            included, the AI-written summary.
           </li>
         </ul>
         <p>
@@ -321,6 +342,27 @@ export function PrivacyPolicyPage() {
           credentials confidential, use a unique password, protect the devices you use to access
           Zoption, and promptly report suspected unauthorized access to
           <a href="mailto:support@zoption.site">support@zoption.site</a>.
+        </p>
+        <p>
+          <strong>Shared budget links sent to analytics (fixed).</strong> A shared budget link, the
+          read-only snapshot link made with Share envelopes, carries the shared snapshot in the link
+          address itself: the share title, month, and currency, each selected envelope&apos;s name,
+          color, limit, and spent and remaining amounts, the totals across them, and the owner name,
+          notes, and expiry date if they were added. From October 17, 2026 until [RELEASE DATE],
+          when someone opened a shared budget link in the Zoption web app in a browser where
+          Analytics was allowed, the full link address was included in analytics data sent to
+          PostHog: mainly page performance measurements and, if the page hit an error, an error
+          report. If that person was signed in to Zoption, this data was linked to their own user ID
+          and email address, as described in section 2, and the link could also be saved on their
+          analytics profile as the first page they opened. Nothing else from the owner&apos;s
+          workspace was sent: no transactions, financial accounts, or envelopes left out of the
+          link. Opening a link with Analytics off sent nothing. Zoption now replaces everything
+          after /shared/budget/ in the address with &quot;[redacted]&quot; before any analytics
+          event leaves the browser. A shared budget link cannot be revoked, because its contents
+          travel in the link itself; it stops opening after the expiry chosen when it was made, and
+          a link made with No expiration keeps opening. Expiry does not remove copies already sent
+          to PostHog. We are deleting PostHog data that contains these links. To ask about a
+          specific link, contact <a href="mailto:support@zoption.site">support@zoption.site</a>.
         </p>
       </section>
 

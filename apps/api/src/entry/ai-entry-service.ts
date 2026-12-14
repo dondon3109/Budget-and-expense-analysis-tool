@@ -6,6 +6,7 @@ import {
   parseAmountToMinor,
   transactionKinds,
   MAX_VOICE_ENTRY_DRAFTS,
+  TRANSACTION_MAX_MINOR,
   transactionVoiceDraftSchema,
   type Currency,
   type ImportPreview,
@@ -109,6 +110,13 @@ function parsePositiveVoiceAmount(amount: string): number {
       422,
       "voice_transaction_unreadable",
       "Zoption could not identify a positive transaction amount in that recording.",
+    );
+  }
+  if (amountMinor > TRANSACTION_MAX_MINOR) {
+    throw new HttpError(
+      422,
+      "voice_transaction_unreadable",
+      "That amount is too large for one transaction. Review it and try again.",
     );
   }
   return amountMinor;

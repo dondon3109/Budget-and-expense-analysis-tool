@@ -198,7 +198,11 @@ export function BillingScreen() {
               suggestedPlan={summary.plan === "zoption_budget" ? "pro" : "budget"}
               current={
                 summary.canChangePlan && summary.subscriptionPlan && summary.interval
-                  ? { plan: summary.subscriptionPlan, interval: summary.interval }
+                  ? {
+                      plan: summary.subscriptionPlan,
+                      interval: summary.interval,
+                      onLaunchPromo: summary.onLaunchPromo === true,
+                    }
                   : null
               }
               busy={busy}

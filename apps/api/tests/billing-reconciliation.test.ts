@@ -90,6 +90,8 @@ function repository(summaryValue = summary()): BillingRepository {
       expiresAt: "2099-08-01T00:15:00.000Z",
     })),
     listDuePendingCheckouts: vi.fn(async () => []),
+    listRevokedUncancelledSubscriptions: vi.fn(async () => []),
+    recordProviderCancelCheck: vi.fn(async () => undefined),
     recordCheckoutReconciliation: vi.fn(async () => undefined),
     supersedePendingCheckout: vi.fn(async () => undefined),
     bindCheckoutProviderSubscription: vi.fn(async () => undefined),

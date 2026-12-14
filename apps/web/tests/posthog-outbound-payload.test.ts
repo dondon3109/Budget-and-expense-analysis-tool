@@ -144,6 +144,22 @@ describe("PostHog outbound payload", () => {
     posthog.set_config({ request_batching: true });
   });
 
+  it("keeps a shared budget link's payload out of an exception raised on that page", async () => {
+    expect(analytics.ensurePostHogInitialized()).toBe(true);
+    window.history.replaceState({}, "", "/shared/budget/zsb1.eyJyZW50IjoxNTAwMH0.a1b2c3");
+    posthog.set_config({ request_batching: false });
+
+    analytics.captureAppException(new Error("render failed"), "app-error-boundary");
+    await vi.waitFor(() => expect(outboundRequests.length).toBeGreaterThan(0));
+
+    const body = decodeRequestBody(outboundRequests[0]?.body);
+    const event = body.batch.find((entry) => entry.event === "$exception");
+    expect(JSON.stringify(body)).not.toContain("zsb1");
+    expect(event?.properties.$current_url).toBe("http://localhost:3000/shared/budget/[redacted]");
+    expect(event?.properties.$pathname).toBe("/shared/budget/[redacted]");
+    posthog.set_config({ request_batching: true });
+  });
+
   it("autocaptures an uncaught error from the bundled extension", async () => {
     expect(analytics.ensurePostHogInitialized()).toBe(true);
     posthog.set_config({ request_batching: false });

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { mobileSyncPushRequestSchema, TRANSACTION_MAX_MINOR } from "@zoption/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createMobileSyncRepository, encodeMobileSyncCursor } from "../src/db/mobile-sync";
@@ -59,6 +60,39 @@ describe("mobile sync transaction push repository", () => {
     expect(
       database.prepare("SELECT count(*) AS count FROM transactions WHERE id = ?").get(entityId),
     ).toEqual({ count: 1 });
+  });
+
+  it("refuses an over-cap amount as one rejected operation and applies the rest", async () => {
+    const { env, database } = createSyncEnvironment();
+    const repository = createMobileSyncRepository(vi.fn(async () => "zoption_pro" as const));
+    const valid = createOperation().operations[0]!;
+    const overCap = {
+      ...valid,
+      operationId: "00000000-0000-4000-8000-000000000013",
+      idempotencyKey: "00000000-0000-4000-8000-000000000014",
+      entityId: "00000000-0000-4000-8000-000000000015",
+      payload: { ...valid.payload, amountMinor: TRANSACTION_MAX_MINOR + 1 },
+    };
+    // The push contract still accepts the batch, so an installed app is not stuck behind it.
+    const input = mobileSyncPushRequestSchema.parse({
+      protocolVersion: 1,
+      clientId,
+      operations: [overCap, valid],
+    });
+
+    const pushed = await repository.push(env, "tenant-1", input);
+
+    expect(pushed.results[0]).toMatchObject({
+      status: "rejected",
+      code: "invalid_operation",
+      entityId: overCap.entityId,
+    });
+    expect(pushed.results[1]).toMatchObject({ status: "acknowledged", entityId });
+    expect(
+      database
+        .prepare("SELECT count(*) AS count FROM transactions WHERE id = ?")
+        .get(overCap.entityId),
+    ).toEqual({ count: 0 });
   });
 
   it("stores the entry method a create names and leaves it out of pulled changes", async () => {
@@ -351,6 +385,27 @@ describe("mobile sync atomic transfer repository", () => {
     ).toEqual({ count: 0 });
     expect(
       database.prepare("SELECT count(*) AS count FROM transfer_groups WHERE id = ?").get(groupId),
+    ).toEqual({ count: 0 });
+  });
+
+  it("refuses an over-cap transfer as one rejected operation", async () => {
+    const { env, database } = createSyncEnvironment();
+    const repository = createMobileSyncRepository(vi.fn(async () => "zoption_pro" as const));
+    seedTransferReferences(database);
+    const create = createTransfer();
+    create.operations[0]!.payload.transfer.amountMinor = Number.MAX_SAFE_INTEGER;
+
+    const pushed = await repository.push(
+      env,
+      "tenant-1",
+      mobileSyncPushRequestSchema.parse(create),
+    );
+
+    expect(pushed.results[0]).toMatchObject({ status: "rejected", code: "invalid_operation" });
+    expect(
+      database
+        .prepare("SELECT count(*) AS count FROM transactions WHERE transfer_group_id = ?")
+        .get(groupId),
     ).toEqual({ count: 0 });
   });
 

@@ -10,12 +10,14 @@ import {
   supportBodyLimits,
 } from "../src/http/body-limits";
 import {
+  PUBLIC_MONTHLY_REPORT_RATE_LIMITS,
   PUBLIC_SHARE_RATE_LIMITS,
   SUPPORT_CHAT_RATE_LIMITS,
   appRateLimitFor,
   billingWebhookRateLimits,
   createAppRateLimit,
   createBillingWebhookRateLimit,
+  createPublicMonthlyReportRateLimit,
   createPublicShareRateLimit,
   createSupportRateLimit,
   type RateLimitIdentity,
@@ -43,6 +45,13 @@ const assistantGeneration = [
   { scope: "tenant-assistant-minute", limit: 10, windowSeconds: MINUTE },
 ];
 const assistantRead = [{ scope: "tenant-assistant-read", limit: 60, windowSeconds: MINUTE }];
+const voiceTicket = [
+  { scope: "tenant-assistant-voice-ticket-minute", limit: 6, windowSeconds: MINUTE },
+];
+const voiceStream = [
+  { scope: "tenant-assistant-voice-stream-minute", limit: 6, windowSeconds: MINUTE },
+  { scope: "tenant-assistant-voice-stream-window", limit: 10, windowSeconds: 5 * MINUTE },
+];
 const exportRead = [{ scope: "tenant-export-read", limit: 20, windowSeconds: MINUTE }];
 
 const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] = [
@@ -55,7 +64,8 @@ const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] 
   ["POST", "/api/app/assistant/voice/speech", "tenant", voiceSpeech],
   ["POST", "/api/app/assistant/voice/preview", "tenant", voiceSpeech],
   ["PATCH", "/api/app/assistant/voice/speech", "tenant", tenantWrite],
-  ["GET", "/api/app/assistant/voice/stream", "tenant", tenantRead],
+  ["POST", "/api/app/assistant/voice/ticket", "tenant", voiceTicket],
+  ["GET", "/api/app/assistant/voice/stream", "tenant", voiceStream],
   [
     "POST",
     "/api/app/receipts/extract",
@@ -159,7 +169,10 @@ const APP_RATE_LIMITS: [string, string, RateLimitIdentity, RateLimitPolicy[]][] 
   ["DELETE", "/api/app/profile/avatar", "tenant", tenantWrite],
   ["GET", "/api/app/transactions", "tenant", tenantRead],
   ["GET", "/api/app/dashboard", "tenant", tenantRead],
-  ["HEAD", "/api/app/transactions", "tenant", []],
+  ["HEAD", "/api/app/transactions", "tenant", tenantRead],
+  ["HEAD", "/api/app/dashboard", "tenant", tenantRead],
+  ["HEAD", "/api/app/exports/account-archive.json", "tenant", exportRead],
+  ["HEAD", "/api/app/assistant/threads", "tenant", assistantRead],
   ["OPTIONS", "/api/app/transactions", "tenant", []],
 ];
 
@@ -309,12 +322,14 @@ describe("app rate limit policy", () => {
     await send(app, "DELETE", "/api/app/account");
     await send(app, "GET", "/api/app/admin/seats");
     await send(app, "GET", "/api/app/transactions");
+    await send(app, "HEAD", "/api/app/exports/transactions.csv");
     await send(app, "OPTIONS", "/api/app/transactions");
 
     expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
       ["user-1", "user-account-deletion"],
       ["user-1", "platform-admin-seat-read"],
       ["tenant-1", "tenant-read"],
+      ["tenant-1", "tenant-export-read"],
     ]);
   });
 });
@@ -365,6 +380,22 @@ describe("public rate limit policy", () => {
     expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
       ["192.0.2.7", "public-share-read-minute"],
       ["missing-cf-connecting-ip", "public-share-read-minute"],
+    ]);
+  });
+
+  it("keys monthly report unsubscribe posts by client IP", async () => {
+    expect(PUBLIC_MONTHLY_REPORT_RATE_LIMITS).toEqual([
+      { scope: "public-monthly-report-minute", limit: 10, windowSeconds: MINUTE },
+    ]);
+    const consumed: Consumed[] = [];
+    const app = appWith(createPublicMonthlyReportRateLimit(capturingRateLimiter(consumed)));
+
+    await send(app, "POST", "/api/public/monthly-report/unsubscribe", { clientIp: "192.0.2.8" });
+    await send(app, "POST", "/api/public/monthly-report/unsubscribe");
+
+    expect(consumed.map(({ identity, policy }) => [identity, policy.scope])).toEqual([
+      ["192.0.2.8", "public-monthly-report-minute"],
+      ["missing-cf-connecting-ip", "public-monthly-report-minute"],
     ]);
   });
 

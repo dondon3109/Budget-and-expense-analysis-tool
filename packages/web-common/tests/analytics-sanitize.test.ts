@@ -12,6 +12,18 @@ describe("sanitizeAnalyticsUrl", () => {
   it("strips the query and fragment from a bare path", () => {
     expect(sanitizeAnalyticsUrl("/auth/callback?code=secret#state")).toBe("/auth/callback");
   });
+
+  it("redacts the budget a shared budget link carries in its path", () => {
+    expect(
+      sanitizeAnalyticsUrl("https://app.zoption.site/shared/budget/zsb1.eyJyZW50IjoxfQ.a1b2?x=1"),
+    ).toBe("https://app.zoption.site/shared/budget/[redacted]");
+    expect(sanitizeAnalyticsUrl("/shared/budget/zsb1.eyJyZW50IjoxfQ.a1b2")).toBe(
+      "/shared/budget/[redacted]",
+    );
+    expect(sanitizeAnalyticsUrl("https://app.zoption.site/app/budgets")).toBe(
+      "https://app.zoption.site/app/budgets",
+    );
+  });
 });
 
 describe("sanitizeAnalyticsProperties", () => {
@@ -28,6 +40,62 @@ describe("sanitizeAnalyticsProperties", () => {
       $referrer: "https://chatgpt.com/c/123",
       $pathname: "/update-password",
       plan: "pro",
+    });
+  });
+
+  it("redacts a shared budget path in every URL property, nested ones included", () => {
+    const link = "https://app.zoption.site/shared/budget/zsb1.eyJyZW50IjoxfQ.a1b2";
+    const sanitized = sanitizeAnalyticsProperties({
+      $current_url: `${link}?ref=chat`,
+      $pathname: "/shared/budget/zsb1.eyJyZW50IjoxfQ.a1b2",
+      $referrer: link,
+      $web_vitals_LCP_event: {
+        name: "LCP",
+        value: 1200,
+        $current_url: `${link}#top`,
+        attribution: { url: `${link}?q=1`, entries: [{ name: link }] },
+      },
+      $set_once: { $initial_current_url: link, $initial_pathname: "/shared/budget/zsb1.x.y" },
+      plan: "pro",
+    });
+
+    expect(JSON.stringify(sanitized)).not.toContain("zsb1");
+    expect(sanitized).toEqual({
+      $current_url: "https://app.zoption.site/shared/budget/[redacted]",
+      $pathname: "/shared/budget/[redacted]",
+      $referrer: "https://app.zoption.site/shared/budget/[redacted]",
+      $web_vitals_LCP_event: {
+        name: "LCP",
+        value: 1200,
+        $current_url: "https://app.zoption.site/shared/budget/[redacted]",
+        attribution: {
+          url: "https://app.zoption.site/shared/budget/[redacted]",
+          entries: [{ name: "https://app.zoption.site/shared/budget/[redacted]" }],
+        },
+      },
+      $set_once: {
+        $initial_current_url: "https://app.zoption.site/shared/budget/[redacted]",
+        $initial_pathname: "/shared/budget/[redacted]",
+      },
+      plan: "pro",
+    });
+  });
+
+  it("reduces nested URLs to origin and path and leaves other nested values alone", () => {
+    expect(
+      sanitizeAnalyticsProperties({
+        $web_vitals_INP_event: {
+          $current_url: "https://app.zoption.site/app/transactions?search=rent",
+          value: 80,
+          rating: "good",
+        },
+      }),
+    ).toEqual({
+      $web_vitals_INP_event: {
+        $current_url: "https://app.zoption.site/app/transactions",
+        value: 80,
+        rating: "good",
+      },
     });
   });
 

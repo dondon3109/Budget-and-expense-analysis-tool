@@ -4,7 +4,9 @@ import {
   findFeaturePage,
   type FeaturePagePath,
 } from "../views/features/featurePages";
+import { regularPrice, weeklyPromo } from "../components/promo/promoOffer";
 import { findImportGuide } from "../views/import/importGuides";
+import { BUDGET_CALCULATOR_FAQ } from "../views/tools/budgetCalculatorFaq";
 import { FINANCE_GUIDES, type FinanceGuide } from "@zoption/shared";
 
 export const SITE_ORIGIN = "https://zoption.site";
@@ -143,6 +145,13 @@ type FaqItem = {
   answer: string;
 };
 
+// Pages and metadata render at build time, so the launch promo is quoted only in a build made
+// while it runs.
+const PROMO = weeklyPromo();
+const BUDGET_WEEKLY_PRICE = PROMO
+  ? `${PROMO.price}/week launch promo`
+  : `${regularPrice("budget", "week")}/week`;
+
 const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What is Zoption?",
@@ -231,8 +240,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: "How does Zoption billing work?",
-    answer:
-      "Personal plans are Free (₱0), Zoption Budget (₱149/month or ₱1,490/year), and Zoption Pro (₱249/month or ₱2,490/year). Family plans for up to 6 people are Family Budget (₱499/month or ₱4,990/year) and Family Pro (₱799/month or ₱7,990/year). Annual plans include 2 months free. Web checkout is processed in Philippine pesos through PayPal or Dodo Payments, and you can upgrade, downgrade, or cancel renewal anytime in Plan and billing.",
+    answer: `Personal plans are Free (₱0), Zoption Budget (${regularPrice("budget", "week")}/week, ₱149/month, or ₱1,490/year), and Zoption Pro (₱249/month or ₱2,490/year). Family plans for up to 6 people are Family Budget (₱499/month or ₱4,990/year) and Family Pro (₱799/month or ₱7,990/year). Annual plans include 2 months free.${PROMO ? ` As a launch promo, anyone who starts weekly Budget before ${PROMO.endsOn} pays ${PROMO.price}/week and keeps that price while the subscription stays active.` : ""} Web checkout is processed in Philippine pesos through PayPal or Dodo Payments, and you can upgrade, downgrade, or cancel renewal anytime in Plan and billing.`,
   },
   {
     question: "How do I add Zoption as a Preferred Source in Google Search and AI results?",
@@ -323,8 +331,8 @@ function installPageStructuredData(): StructuredDataGraph {
 // <lastmod> and WebPage dateModified, so a stale value misrepresents freshness to
 // crawlers. Update the constant whenever the corresponding page copy changes, and
 // keep it in sync with sitemap.lastModified — seo-metadata.test.ts enforces both.
-const LANDING_LAST_MODIFIED = "2026-11-21";
-const PRICING_LAST_MODIFIED = "2026-11-21";
+const LANDING_LAST_MODIFIED = "2026-12-07";
+const PRICING_LAST_MODIFIED = "2026-12-07";
 const GUIDES_LAST_MODIFIED = "2026-11-25";
 
 function guidesIndexPageStructuredData(): StructuredDataGraph {
@@ -356,14 +364,14 @@ function guidePageStructuredData(guide: FinanceGuide): StructuredDataGraph {
     isPartOf: { "@id": WEBSITE_ID },
   });
 }
-const FAQ_LAST_MODIFIED = "2026-11-21";
-const CHANGELOG_LAST_MODIFIED = "2026-11-21";
-const TERMS_LAST_MODIFIED = "2026-10-19";
-const PRIVACY_LAST_MODIFIED = "2026-10-19";
+const FAQ_LAST_MODIFIED = "2026-12-03";
+const CHANGELOG_LAST_MODIFIED = "2026-11-30";
+const TERMS_LAST_MODIFIED = "2026-12-07";
+const PRIVACY_LAST_MODIFIED = "2026-12-13";
 const COOKIE_POLICY_LAST_MODIFIED = "2026-10-22";
 const DELETE_ACCOUNT_LAST_MODIFIED = "2026-11-20";
 const IMPORT_LAST_MODIFIED = "2026-11-21";
-const TOOLS_LAST_MODIFIED = "2026-11-25";
+const TOOLS_LAST_MODIFIED = "2026-12-13";
 const SUBSCRIPTION_TOOL_LAST_MODIFIED = "2026-11-21";
 const INSTALL_LAST_MODIFIED = "2026-11-21";
 const TUTORIALS_LAST_MODIFIED = "2026-11-25";
@@ -500,20 +508,49 @@ function subscriptionCalculatorMetadata(): PublicRouteMetadata {
   };
 }
 
+function budgetCalculatorStructuredData(url: string): StructuredDataGraph {
+  const name = "50/30/20 Budget Calculator for Philippine Pesos";
+  const page = contentPageStructuredData(
+    name,
+    "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages and worked examples for common Filipino salaries.",
+    url,
+    TOOLS_LAST_MODIFIED,
+  );
+  return structuredDataGraph(
+    ...page["@graph"],
+    {
+      "@type": "WebApplication",
+      "@id": `${url}#calculator`,
+      name,
+      url,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      inLanguage: "en",
+      isPartOf: { "@id": WEBSITE_ID },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: BUDGET_CALCULATOR_FAQ.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    },
+  );
+}
+
 function budgetCalculatorMetadata(): PublicRouteMetadata {
   const url = `${SITE_ORIGIN}/tools/50-30-20-calculator`;
   return {
     title: "50/30/20 Budget Calculator for Philippine Pesos | Zoption",
     description:
-      "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages, worked examples, and no sign-up.",
+      "Free 50/30/20 budget calculator for the Philippines. Split your take-home pay into needs, wants and savings in pesos, with per-payday amounts. No sign-up.",
     canonical: url,
     robots: "index,follow",
-    structuredData: contentPageStructuredData(
-      "50/30/20 Budget Calculator for Philippine Pesos",
-      "Split your monthly Philippine peso take-home pay into needs, wants, and savings with exact centavo accuracy. Adjustable percentages and worked examples for common Filipino salaries.",
-      url,
-      TOOLS_LAST_MODIFIED,
-    ),
+    structuredData: budgetCalculatorStructuredData(url),
     sitemap: {
       lastModified: TOOLS_LAST_MODIFIED,
       changeFrequency: "monthly",
@@ -538,8 +575,7 @@ export const PUBLIC_ROUTE_METADATA: Record<PublicRoutePath, PublicRouteMetadata>
   },
   "/pricing": {
     title: "Pricing & Plans — Zoption",
-    description:
-      "Start free with 500 monthly AI actions and a 7-day Pro trial, or pick Budget (₱149/mo), Pro (₱249/mo), or Family plans up to 6 people. No bank login required.",
+    description: `Start free with 500 monthly AI actions and a 7-day Pro trial, or pick Budget (${BUDGET_WEEKLY_PRICE} or ₱149/mo), Pro (₱249/mo), or Family plans up to 6 people. No bank login required.`,
     canonical: `${SITE_ORIGIN}/pricing`,
     robots: "index,follow",
     structuredData: pricingPageStructuredData(),

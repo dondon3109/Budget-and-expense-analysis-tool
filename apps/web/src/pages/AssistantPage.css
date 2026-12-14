@@ -2262,6 +2262,15 @@ main:has(.assistant-page) > .legal-footer,
 }
 
 @media (max-width: 760px) {
+  /* Keyboard-aware cap like .form-modal (lib/visualViewport.ts); this rule loads later
+     and would otherwise override it. */
+  .assistant-memory-panel {
+    max-height: min(
+      calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top))),
+      780px
+    );
+  }
+
   .assistant-memory-header {
     padding: 18px 18px 14px;
   }

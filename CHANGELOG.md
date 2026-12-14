@@ -6,12 +6,15 @@ All notable product changes are documented here.
 
 ### Added
 
-- Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
-- The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
-- Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now.
+- Android: the 50/30/20 calculator is easier to find. The Budgets header button now reads "50/30/20" on phones wide enough for it, a month or Every month with no budget yet offers "Try the 50/30/20 rule", and More > Tools has a 50/30/20 calculator row.
+- Web dashboard: Spending by category can now show a whole year or all time, not just one month. Pick Month, Year, or All time on the card, and step between years with the arrows.
+- Monthly spending report email on Zoption Budget and Pro: turn it on in Account Settings on the web or under Preferences in the Android app to get last month's totals, top categories, the change from the month before, and a short AI-written read of the month in the first days of each month. The AI sees only totals, never your notes or descriptions, and uses one AI request from your monthly allowance; when the allowance is used up, the email comes without the AI part. Free accounts get one sample report a year with an upgrade link, and a dismissible notice on the web dashboard and the Android home screen. Every email has a link to stop them.
+- New workspaces, guest workspaces, and existing personal workspaces get a default Clothing expense category.
+- Android: after one Not now on the Google Play update prompt, Zoption asks again on the next launch; two Not now taps in a row silence that version until a newer one ships.
 - Android: create a Zoption account with your email and a password from the sign-in screen, with a confirmation email when one is needed.
 - On Android, tapping Not now during setup leaves a Resume setup card on Home until your currency and starting cash are saved.
 - Receipt scanning on Android has an editable Receipt total on itemized receipts, so a misread total no longer blocks saving.
+- Zoption Budget now has a weekly plan at ₱35 a week. Subscribe by December 3, 2027 to get the ₱27 launch price, which you keep for as long as your weekly plan renews.
 
 - Personalized onboarding, on web and mobile: setup now asks how often you get paid (including twice a month), how you like to budget (category limits, 50/30/20, or every peso a job), and up to three kinds of spending to watch. Zoption uses your answers for a "Suggested for you" card on the dashboard and Home (for example, budget for each payday, build a buffer for lean months, or add your bills), a matching first question for the AI Assistant, and to tailor the assistant's advice. Every question is optional, and you can change your answers in Account Settings on the web or More on the phone.
 - zoption.site/delete-account explains how to delete your Zoption account from the Android app, the web app, or by email, and what is deleted or kept. It is linked from the site footer.
@@ -20,6 +23,7 @@ All notable product changes are documented here.
 - On mobile, Bills now lives in the Budgets tab: switch between Budgets and Bills at the top, the same way Home switches between Overview and Analytics. Add a bill with the + button at the top, where Budgets has its own, and switching between the two no longer reloads either view.
 - On mobile, the cash flow forecast's On track status has a close button, and the phone remembers it; a buffer warning or deficit risk always stays.
 - 50/30/20 calculator, on web and mobile: available on the Month and Every month tabs of Budgets, at `/app/budgets/50-30-20` on web, and from the Budgets header and Home tools menu on mobile. Pick an active account to auto-split its balance (or type monthly take-home pay), adjust the percentages, and optionally apply the split across your existing expense categories without creating new ones. It uses the same math as the free calculator on zoption.site, and the AI Assistant and Zoption Support can point you to it.
+- The free 50/30/20 calculator on zoption.site now explains the rule up front, shows how to use it, lists examples from ₱15,000 to ₱100,000 with savings per payday, and answers six common questions.
 - New free subscription cost calculator on zoption.site: list what you pay for, weekly to yearly, and see the monthly and yearly total in pesos.
 - The 50/30/20 budget calculator on zoption.site is linked from the footer and home page, and offers a "Track this split in Zoption" sign-up right under your results.
 - Hide balance, on web and mobile: tap the eye next to your total balance to mask every amount in the app (shown as ₱••••) before you share your screen or take a screenshot. Tap it again to show them; each device remembers its own choice.
@@ -65,6 +69,8 @@ All notable product changes are documented here.
 - Your pet is now a soft 3D figure, on web and mobile: every species and stage has rounded, glossy shading and a soft shadow, hops with a squash-and-stretch bounce and blinks when healthy, looks pale and sweaty when sick, and slumps and washes out when fading. Legends keep their golden outfits, and pet colors still apply.
 - Web: a healthy Baby pig is now a live 3D figure on a plain white stage, sculpted as one smooth, soft clay toy with a velvety pastel finish: a big round head with full cheeks, floppy forward-folded ears, little arms on its belly ending in split hooves, round hoof soles, and big glossy eyes. It sits still, breathes, blinks, and twitches its nose, and a tap makes it hop with its ears, legs, snout, and mouth moving. A healthy Juvenile pig is the same toy a little older, standing on two chubby legs with split hoof trotters, its arms hanging at its sides; tap it and it waves hello with both hands. Other pets keep the 3D-styled figure for now.
 - The pet egg picker now offers the pig and the hippo only. A hedgehog, hamster, penguin, or panda you already have becomes a pig and keeps its name, color, points, and stage.
+- One transaction or transfer can be at most 100,000,000,000.00 in any currency, on web, mobile, imports, and voice entry. Entries saved before this limit still show as before.
+- Android/iOS: the Transactions tab opens on a new All view that lists every transaction across all months, grouped by day. The tabs are now All, Monthly, Calendar, and Summary.
 - First-run setup runs in the same order on web and mobile: base currency, starting cash, your goal, your money habits, then Make it yours (theme and streak pet). Zoption suggests a currency from your browser or phone settings, and leaving the starting cash blank counts as zero. Mobile setup drops from up to 8 steps to 5 or 6.
 - Workspaces in a currency other than PHP no longer start with GCash and Maya accounts, and setup wording that only fits the Philippines is shown only in PHP workspaces.
 - Mobile asks for notification permission, and shows the "Help us improve Zoption" prompt, only after setup closes instead of during sign-in or setup.
@@ -114,11 +120,13 @@ All notable product changes are documented here.
 
 ### Fixed
 
-- Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
-- Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.
-- Mobile: leaving first-run setup after saving starting cash (for example with Android Back) no longer leaves "Finish setting up your workspace" stuck on Home, tapping Resume setup or returning to the app reconciles setup completed elsewhere instead of failing, Home shows your saved starting cash balance above the empty-state guide, and signing in from guest mode or pulling synced records refreshes your workspace cleanly.
-- Mobile and web: dismissing the Quick start guide now syncs to your account instead of staying only on one device, existing accounts older than 7 days or with established activity skip it automatically, and Android session refreshes write atomically so an interrupted refresh does not drop your sign-in.
-- Mobile: signing into an existing account on a freshly installed app now stays on the loading screen until the first sync finishes, instead of flashing new-user setup and tutorial steps while records are still downloading, and hides the Quick start guide on returning accounts.
+- Web dashboard: in Spending by category, each category's icon now sits beside its name instead of covering it, and Uncategorized gets the same tile, showing its chart color.
+- Web app on iPhone, in Safari and installed to the Home Screen: Add transaction no longer opens as a blank white sheet. Tapping a field no longer zooms the page in, and Add transaction and the other form sheets now sit above the keyboard so their fields stay visible.
+- Android usage analytics records every app launch again. Launches that happened before the remote analytics switch had loaded were being dropped, so most Android launches were missing. Android usage events and crash reports now also carry the app version and build and the phone's OS version, so problems can be traced to a release.
+- Web: opening a shared budget link with Analytics allowed no longer sends the link's contents (envelope names and amounts, title, owner name, notes) to PostHog inside the page address. The Privacy Policy explains what was sent from October 17, 2026 until this fix.
+- Buying a plan again after cancelling or getting a refund now works when you pay with a different PayPal account or card. Before, the payment went through but the plan never turned on.
+- Two Zoption accounts can now pay with the same PayPal account or Dodo Payments customer. Before, a plan bought for a second account with a payer already used by another account never turned on.
+- A fully refunded or reversed plan payment, or a lost dispute, through PayPal or Dodo Payments now also cancels the subscription with the payment provider, so you are not charged again at the next renewal. A partial refund leaves your plan as it is, and an opened dispute no longer ends access while it is still undecided.
 - New workspaces on web and mobile keep showing the empty-state guide and goal suggestions after entering starting cash, until you log a real transaction. The opening cash entry no longer ticks off "Log your first expense" or adds an empty month to the trend charts.
 - Mobile setup no longer skips the goal and money habit questions when they load after setup opens.
 - Web: if your workspace cannot load, you see a Try again screen instead of being sent back to first-run setup.
@@ -154,6 +162,23 @@ All notable product changes are documented here.
 - Mobile Bills: the cash flow forecast starts from your balance in the workspace currency, instead of adding balances in different currencies together.
 - Android: sharing a photo or screenshot to Zoption no longer freezes the screen while the file is copied.
 - Mobile: Zoption opens faster, and the first sync after launch no longer starts over while the phone's connection is still being checked.
+
+## 4.11.0 — 2026-11-30
+
+### Added
+
+- Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
+- The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
+- Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now.
+
+### Fixed
+
+- On Android, editing an income entry no longer fails with an "Unrecognized key: debtId" error.
+- Signing in on a new phone or switching to a large workspace syncs much faster: the first sync downloads a full snapshot instead of replaying every change, and later syncs fetch bigger pages.
+- Mobile: signing in or switching accounts on Android no longer leaves Transactions or other screens stuck on "Local data unavailable", and tapping Try again recovers if the local database connection closed.
+- Mobile: leaving first-run setup after saving starting cash (for example with Android Back) no longer leaves "Finish setting up your workspace" stuck on Home, tapping Resume setup or returning to the app reconciles setup completed elsewhere instead of failing, Home shows your saved starting cash balance above the empty-state guide, and signing in from guest mode or pulling synced records refreshes your workspace cleanly.
+- Mobile and web: dismissing the Quick start guide now syncs to your account instead of staying only on one device, existing accounts older than 7 days or with established activity skip it automatically, and Android session refreshes write atomically so an interrupted refresh does not drop your sign-in.
+- Mobile: signing into an existing account on a freshly installed app now stays on the loading screen until the first sync finishes, instead of flashing new-user setup and tutorial steps while records are still downloading, and hides the Quick start guide on returning accounts.
 
 ## 3.10.0 — 2026-10-10
 

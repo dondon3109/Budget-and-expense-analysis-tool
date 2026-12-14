@@ -12,7 +12,10 @@
 -- paying_customers, mrr_php: paid subscriptions live at the end of the week. D1 keeps only each
 --   subscription's latest state, so a subscription that is now canceled or paused counts until
 --   its last update (taken as the time it ended). trialing is not paying. MRR counts an annual
---   plan as a twelfth of its price, in whole pesos.
+--   plan as a twelfth of its price and a weekly plan as 52 weeks over 12, in whole pesos. A
+--   weekly Budget subscription created during the launch promo (BUDGET_WEEKLY_PROMO, 2026-12-03 to
+--   2027-12-03 Manila, stored here in UTC) is priced at the promo rate, which it keeps while it
+--   renews.
 -- new_paid: paid subscriptions created that week. churned: subscriptions that moved to canceled
 --   that week.
 --
@@ -49,6 +52,9 @@ WITH RECURSIVE
       s.created_at,
       s.updated_at,
       CASE COALESCE(s.plan, s.entitled_plan, 'pro') || ':' || COALESCE(s.interval, 'month')
+        WHEN 'budget:week' THEN
+          CASE WHEN datetime(s.created_at) >= '2026-12-02 16:00:00'
+                 AND datetime(s.created_at) < '2027-12-02 16:00:00' THEN 2700 ELSE 3500 END * 52
         WHEN 'budget:month' THEN 14900 * 12
         WHEN 'budget:year' THEN 149000
         WHEN 'pro:month' THEN 24900 * 12

@@ -70,6 +70,8 @@ export const queryKeys = {
     [...queryKeys.workspace(workspace), "receipts", "preferences"] as const,
   workspaceSettings: (workspace: AuthenticatedWorkspace) =>
     [...queryKeys.workspace(workspace), "settings"] as const,
+  monthlyReportSettings: (workspace: AuthenticatedWorkspace) =>
+    [...queryKeys.workspace(workspace), "monthly-report"] as const,
   onboarding: (workspace: AuthenticatedWorkspace) =>
     [...queryKeys.workspace(workspace), "onboarding"] as const,
   quickStart: (workspace: AuthenticatedWorkspace) =>

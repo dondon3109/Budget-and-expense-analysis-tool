@@ -38,6 +38,7 @@ import { BudgetProgress } from "../components/dashboard/BudgetProgress";
 import { DashboardTransactionHistory } from "../components/dashboard/DashboardTransactionHistory";
 import { GoalChecklist, GoalCtaButton } from "../components/dashboard/GoalChecklist";
 import { PreferenceSuggestions } from "../components/dashboard/PreferenceSuggestions";
+import { MonthlyReportUpsell } from "../components/dashboard/MonthlyReportUpsell";
 import { GoalsSubscriptionPanel } from "../components/dashboard/GoalsSubscriptionPanel";
 import {
   amountsLeadingWith,
@@ -67,7 +68,13 @@ import {
   monthStart,
   shiftMonth,
 } from "../lib/calendar";
-import { calculatePercentageChange, isDashboardEmpty, trendState } from "../lib/dashboard";
+import {
+  calculatePercentageChange,
+  categoryRangePeriod,
+  isDashboardEmpty,
+  trendState,
+  type CategoryRange,
+} from "../lib/dashboard";
 import { formatFullMonth, formatMonth } from "../lib/formatters";
 import { queryKeys } from "../lib/queryKeys";
 import { useFamily, useMyBalanceShares } from "../queries/families";
@@ -139,11 +146,11 @@ export function DashboardPage() {
   };
   const anchorDate = summaryMonth === currentDashboardMonth ? today : summaryPeriod.to;
   const selectedMonthLabel = formatFullMonth(summaryMonth);
+  const [categoryRange, setCategoryRange] = useState<CategoryRange>("month");
   const [categoryMonth, setCategoryMonth] = useState(summaryMonth);
-  const categoryPeriod = {
-    from: monthStart(categoryMonth),
-    to: `${categoryMonth}-${String(daysInMonth(categoryMonth)).padStart(2, "0")}`,
-  };
+  const categoryPeriod = categoryRangePeriod(categoryRange, categoryMonth, currentDashboardMonth);
+  // The page summary already holds the selected month, so only other periods need a fetch.
+  const categoryUsesSummary = categoryRange === "month" && categoryMonth === summaryMonth;
   const { data, isError, error, refetch } = useQuery({
     queryKey: queryKeys.dashboardSummary(workspace, summaryPeriod),
     queryFn: () => getDashboard(workspace, summaryPeriod),
@@ -157,7 +164,7 @@ export function DashboardPage() {
   const categorySummaryQuery = useQuery({
     queryKey: queryKeys.dashboardSummary(workspace, categoryPeriod),
     queryFn: () => getDashboard(workspace, categoryPeriod),
-    enabled: categoryMonth !== summaryMonth,
+    enabled: !categoryUsesSummary,
   });
   const cashflowTrendQuery = useQuery({
     queryKey: queryKeys.cashflowTrend(workspace, { view: cashflowView, anchorDate }),
@@ -367,14 +374,16 @@ export function DashboardPage() {
     category: (
       <SpendingByCategory
         data={
-          categoryMonth === summaryMonth
+          categoryUsesSummary
             ? data.spendingByCategory
             : (categorySummaryQuery.data?.spendingByCategory ?? [])
         }
+        range={categoryRange}
         month={categoryMonth}
         maxMonth={currentDashboardMonth}
-        isLoading={categoryMonth !== summaryMonth && categorySummaryQuery.isPending}
-        error={categoryMonth !== summaryMonth ? categorySummaryQuery.error : null}
+        isLoading={!categoryUsesSummary && categorySummaryQuery.isPending}
+        error={categoryUsesSummary ? null : categorySummaryQuery.error}
+        onRangeChange={setCategoryRange}
         onMonthChange={setCategoryMonth}
         onRetry={() => void categorySummaryQuery.refetch()}
       />
@@ -485,6 +494,8 @@ export function DashboardPage() {
               month={monthStart(currentDashboardMonth)}
               onAction={runGoalAction}
             />
+
+            <MonthlyReportUpsell workspace={workspace} />
           </>
         )}
 

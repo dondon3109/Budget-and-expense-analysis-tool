@@ -45,6 +45,13 @@ const GUEST_CATEGORIES = [
   },
   { id: "guest-category-leisure", name: "Leisure", kind: "expense", color: "#eb6834", emoji: "🎁" },
   {
+    id: "guest-category-clothing",
+    name: "Clothing",
+    kind: "expense",
+    color: "#a855f7",
+    emoji: "👕",
+  },
+  {
     id: "guest-category-savings",
     name: "Savings transfer",
     kind: "transfer",

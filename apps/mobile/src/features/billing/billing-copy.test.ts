@@ -3,6 +3,7 @@ import type { BillingSummary } from "@zoption/shared";
 import {
   allowanceCopy,
   manilaDate,
+  offeredIntervals,
   pendingCheckoutCopy,
   periodEndsCopy,
   planName,
@@ -10,6 +11,7 @@ import {
   planStatusCopy,
   usageResetsCopy,
   usageTitle,
+  weeklyPromoCopy,
 } from "./billing-copy";
 
 function summary(overrides: Partial<BillingSummary> = {}): BillingSummary {
@@ -91,6 +93,33 @@ describe("billing copy helpers", () => {
   it("prices a plan per interval in pesos", () => {
     expect(planPriceLabel("budget", "month")).toMatch(/149 \/ month$/);
     expect(planPriceLabel("family_pro", "year")).toMatch(/7,990 \/ year$/);
+  });
+
+  it("prices weekly Budget at the launch promo while it runs, then at the regular price", () => {
+    const during = new Date("2027-03-01T10:00:00+08:00");
+    const after = new Date("2027-12-03T00:00:00+08:00");
+    expect(planPriceLabel("budget", "week", null, during)).toMatch(/27 \/ week$/);
+    expect(planPriceLabel("budget", "week", null, after)).toMatch(/35 \/ week$/);
+
+    const promo = weeklyPromoCopy(during);
+    expect(promo?.savePercent).toBe(23);
+    expect(promo?.accessibleLabel).toMatch(/^Was ₱35, now ₱27 a week$/);
+    expect(promo?.endsOn).toBe(manilaDate("2027-12-03T00:00:00+08:00"));
+    expect(weeklyPromoCopy(after)).toBeNull();
+  });
+
+  it("prices a promo subscriber's own weekly plan at ₱27 after the promo ends", () => {
+    const after = new Date("2028-01-15T12:00:00+08:00");
+    const current = { plan: "budget", interval: "week", onLaunchPromo: true } as const;
+    expect(planPriceLabel("budget", "week", current, after)).toMatch(/27 \/ week$/);
+    expect(planPriceLabel("budget", "week", { ...current, onLaunchPromo: false }, after)).toMatch(
+      /35 \/ week$/,
+    );
+  });
+
+  it("offers the weekly interval only where a plan sells it", () => {
+    expect(offeredIntervals(["budget", "pro"])).toEqual(["week", "month", "year"]);
+    expect(offeredIntervals(["family_budget", "family_pro"])).toEqual(["month", "year"]);
   });
 
   it("describes renewal state", () => {

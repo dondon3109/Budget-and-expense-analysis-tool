@@ -135,11 +135,9 @@ export const SEMANTIC_CATEGORY_GROUPS: ReadonlyArray<readonly string[]> = [
     "personal care",
     "salon",
     "barber",
-    "clothes",
-    "clothing",
-    "apparel",
-    "shoes",
   ],
+  // Clothing
+  ["clothing", "clothes", "apparel", "shoes", "fashion", "shirt", "shirts", "jeans", "uniqlo"],
   // Healthcare / Medical
   [
     "healthcare",

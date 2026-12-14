@@ -15,6 +15,7 @@ export * from "./admin";
 export * from "./workspace";
 export * from "./pet";
 export * from "./push";
+export * from "./monthly-report";
 export * from "./sharing";
 export * from "./membership";
 export * from "./family";

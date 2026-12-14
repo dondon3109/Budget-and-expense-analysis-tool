@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserApplication } from "./BrowserApplication";
 import { syncReduceMotionAttribute } from "./hooks/useReducedMotion";
 import { trackScrollActivity } from "./lib/scrollActivity";
+import { trackVisualViewport } from "./lib/visualViewport";
 import { registerZoptionServiceWorker } from "./pwa/registerServiceWorker";
 
 // Keep components out of this entry. A component here makes the React plugin mark the entry as a
@@ -16,3 +17,4 @@ createRoot(root).render(<BrowserApplication />);
 
 registerZoptionServiceWorker();
 trackScrollActivity();
+trackVisualViewport();
