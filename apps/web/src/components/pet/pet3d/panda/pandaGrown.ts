@@ -1,5 +1,5 @@
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
-import { pandaMitten } from "./pandaHand";
+import { pandaGrip, pandaMitten } from "./pandaHand";
 import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, ELBOW_AT, HEAD } from "./pigSkin";
 import type { Claw, Field, Figure } from "./pandaShape";
 import type { PandaShape } from "./pandaStages";
@@ -147,14 +147,18 @@ function arm(side: number, grips: boolean) {
   const wrist = points[steps]!;
   const forearm = unit(sub(wrist, points[steps - 3]!));
   // The pad turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
-  // Legend's right paw holds its staff, its pad turned in.
-  const hand = pandaMitten(
-    wrist,
-    forearm,
-    mirror(side, grips ? [-1, 0, 0] : [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
-    ARM.paw,
-    grips,
-  );
+  // Legend's right paw is shut round its staff.
+  const hand = grips
+    ? pandaGrip(wrist, side, ARM.paw)
+    : pandaMitten(
+        wrist,
+        forearm,
+        mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
+        ARM.paw,
+      );
+  // A fist's toes are melted on closely, so the cane shows between them.
+  const wrapped = (d: number, x: number, y: number, z: number) =>
+    hand.wrap ? smin(d, hand.wrap(x, y, z), 0.012) : d;
   const segments = points
     .slice(1)
     .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));
@@ -167,7 +171,7 @@ function arm(side: number, grips: boolean) {
     let d = Infinity;
     for (const segment of segments) d = Math.min(d, segment(x, y, z));
     // A wide enough blend that the paw swells out of the wrist with no step.
-    return smin(d, hand.distance(x, y, z), 0.12);
+    return wrapped(smin(d, hand.distance(x, y, z), 0.12), x, y, z);
   };
   return {
     shoulder: pivot,
@@ -224,7 +228,8 @@ function arm(side: number, grips: boolean) {
         d = Math.min(d, smin(rest, segment(x, y, z), blends[i]!));
       });
       // The paw swells out of the wrist only, never webbing to the body it hangs beside.
-      return Math.min(d, smin(segments[steps - 1]!(x, y, z), hand.distance(x, y, z), 0.1));
+      const paw = smin(segments[steps - 1]!(x, y, z), hand.distance(x, y, z), 0.1);
+      return wrapped(Math.min(d, paw), x, y, z);
     },
   };
 }
@@ -280,7 +285,8 @@ function ear(side: number) {
 function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof leg>[]): Claw[] {
   const out: Claw[] = [];
   arms.forEach(({ hand }, side) => {
-    for (const { at, dir } of hand.claws) out.push({ bone: 10 + side, at, dir, size: 0.08 });
+    for (const { at, dir } of hand.claws)
+      out.push({ bone: 10 + side, at, dir, size: hand.wrap ? 0.062 : 0.08 });
   });
   legs.forEach((leg, side) => {
     for (const k of [-1.5, -0.5, 0.5, 1.5]) {

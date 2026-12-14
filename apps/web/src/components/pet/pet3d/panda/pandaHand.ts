@@ -1,4 +1,5 @@
-import { ellipsoid, smin, smooth } from "./sdfMesh";
+import type { Field } from "./pandaShape";
+import { ellipsoid, roundCone, smin, smooth } from "./sdfMesh";
 
 type Vec3 = readonly [number, number, number];
 
@@ -138,6 +139,7 @@ export function pandaHand(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: numb
 
   return {
     distance,
+    wrap: null as Field | null,
     pad,
     /** Which way the palm faces, square to the forearm. */
     palm,
@@ -157,17 +159,10 @@ export function pandaHand(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: numb
  * A grown panda's paw: one soft mitten running down from the wrist, `size` half as wide, a little
  * flatter than it is wide, ending in three low toe bumps with a short claw each, and on the palm
  * (`palmHint`, made square to the hand) a pad and a bean for each toe. The same shape as
- * `pandaHand`'s paw, without fingers. With `grip` it holds an upright staff.
+ * `pandaHand`'s paw, without fingers.
  */
-export function pandaMitten(
-  wrist: Vec3,
-  forearm: Vec3,
-  palmHint: Vec3,
-  size: number,
-  grip = false,
-) {
-  // Holding a staff it bends forward, so the cane stands in front of the arm.
-  const down = grip ? unit(offset([0, -0.2, 1], [forearm, 0.3])) : forearm;
+export function pandaMitten(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: number) {
+  const down = forearm;
   const palm = unit(offset(palmHint, [down, -dot(palmHint, down)]));
   const across = unit(cross(down, palm));
   const [wide, long, thick] = [size * 0.98, size * 1.05, size * 0.74];
@@ -195,8 +190,6 @@ export function pandaMitten(
       return d;
     },
     pad(p: Vec3, normal: Vec3) {
-      // A paw round a staff shows its knuckles, not its pads.
-      if (grip) return 0;
       const [u, v] = local(p, padAt, across, down, palm);
       const r = Math.hypot(u / (size * 0.5), v / (size * 0.42));
       let pink = smooth(1.1, 0.9, r);
@@ -208,12 +201,62 @@ export function pandaMitten(
       return pink * smooth(0.25, 0.55, dot(normal, palm));
     },
     palm,
-    /** A point on the line of the staff it holds, which stands up through the paw. */
-    staff: grip ? offset(palmAt, [down, size * 0.3]) : null,
+    // It grips nothing (`pandaGrip` does).
+    staff: null as Vec3 | null,
+    wrap: null as Field | null,
     tips: claws.map(({ at }) => at),
     claws,
     fingerR: toeR,
     palmAt,
     palmR: long,
+  };
+}
+
+/**
+ * A grown panda's paw shut round its upright staff, on `side` (-1 left, 1 right), `size` half as
+ * wide: the palm behind the cane and three toes wrapping round its front from the body's side to
+ * the outer, one above another with the cane showing between them, so it reads as one unbroken
+ * cane in a fist. `wrap` is the toes, to be melted on closely enough that they stay apart.
+ */
+export function pandaGrip(wrist: Vec3, side: number, size: number) {
+  /** A point on the line of the staff it holds. */
+  const staff: Vec3 = [wrist[0], wrist[1] - size * 0.5, wrist[2] + size * 1.1];
+  const [cx, cy, cz] = staff;
+  const palmAt: Vec3 = [cx, cy + size * 0.1, cz - size * 0.78];
+  const toeR = 0.06;
+  const round = STAFF_R + toeR * 0.75;
+  /** Where a toe `up` above the staff's point lies `degrees` round the cane from the outer side. */
+  const at = (up: number, degrees: number): Vec3 => {
+    const a = (degrees * Math.PI) / 180;
+    return [cx + side * Math.cos(a) * round, cy + up, cz + Math.sin(a) * round];
+  };
+  const turns = [215, 180, 140, 100, 60, 20];
+  const toes = [0.14, 0, -0.14].map((up) => {
+    const points = turns.map((turn) => at(up, turn));
+    return {
+      tip: points[points.length - 1]!,
+      parts: points.slice(1).map((end, i) => roundCone(points[i]!, end, toeR, toeR)),
+    };
+  });
+  // Each claw leaves its toe's tip out to the side and forward.
+  const dir = unit([side * 0.75, -0.15, 0.55]);
+  const claws = toes.map(({ tip }) => ({ at: offset(tip, [dir, toeR * 0.95]), dir }));
+  return {
+    distance: (x: number, y: number, z: number) =>
+      ellipsoid(x - palmAt[0], y - palmAt[1], z - palmAt[2], size * 0.95, size * 1.1, size * 0.7),
+    wrap: ((x, y, z) => {
+      let d = Infinity;
+      for (const { parts } of toes) for (const part of parts) d = Math.min(d, part(x, y, z));
+      return d;
+    }) as Field | null,
+    // A paw round a staff shows its knuckles, not its pads.
+    pad: (_p: Vec3, _normal: Vec3) => 0,
+    palm: [0, 0, 1] as Vec3,
+    staff: staff as Vec3 | null,
+    tips: claws.map((claw) => claw.at),
+    claws,
+    fingerR: toeR,
+    palmAt,
+    palmR: size * 1.1,
   };
 }
