@@ -376,6 +376,8 @@ export function mountPigScene(
       : pandaPalette(body, patch);
   const pet = buildPig(model, palette, species);
   scene.add(pet.root);
+  const soft = figure?.softArm?.(pet.skin, palette);
+  if (soft) pet.root.add(soft.mesh);
   // A grown panda's claws, nose, and the line under it (pandaDetails.ts).
   if (figure) dressDetails(figure, pet.bones, palette.mouthLine);
   const outfit = panda?.outfit
@@ -442,12 +444,11 @@ export function mountPigScene(
           half: pet.halves[0]!,
           shoulder: model.bones[pet.boneAt("armL")]!.at,
           limb,
-          body:
-            limb.body ?? ((x, y, z) => smin(figure.torso(x, y, z), figure.skull(x, y, z), 0.22)),
-          pose(raise, swing, fold) {
+          body: (x, y, z) => smin(figure.torso(x, y, z), figure.skull(x, y, z), 0.22),
+          pose(raise, swing) {
             pet.arms[0]!.quaternion.identity();
             pet.arms[0]!.position.copy(armAt[0]!);
-            if (fold > 0) liftArm(0, raise, 0, swing, fold);
+            if (raise > 0) liftArm(0, raise, 0, swing, 1);
             else {
               pet.forearms[0]!.position.copy(elbowAt[0]!);
               pet.forearms[0]!.quaternion.identity();
@@ -622,9 +623,13 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
+      if (soft && i === 0) {
+        soft.pose(fold, up, wag, follow, pet.body.scale);
+        return;
+      }
       if (liveArms[i]) {
         const raised = liftArm(i, up, wag, follow, fold);
-        if (i === 0) reshape?.(raised, follow, fold);
+        if (i === 0) reshape?.(raised, follow);
         return;
       }
       // The upper arm turns the shortest way to its raised pose and sways with the wag. The

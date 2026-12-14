@@ -13,6 +13,7 @@ import {
   SNOUT,
 } from "./pigSkin";
 import type { PetHatchedStage } from "@zoption/shared";
+import type { SoftArm } from "../pigGrownArm";
 
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
 import { grownFigure } from "./pandaGrown";
@@ -126,6 +127,8 @@ export interface PandaModel extends PigModel {
   nose: { at: Vec3; radii: Vec3 } | null;
   /** Its claws: each on a bone (by index), at a tip's surface, pointing `dir`, `size` long. */
   claws: readonly Claw[];
+  /** The grown pig's waving arm, drawn apart from the skin while it waves (pigGrownArm.ts). */
+  softArm?: SoftArm;
 }
 
 export interface Claw {
@@ -156,6 +159,7 @@ export interface Figure {
   pivots: { head: Vec3; ears: readonly [Vec3, Vec3]; snout: Vec3; legs: readonly [Vec3, Vec3] };
   noseBead: PandaModel["nose"];
   claws: readonly Claw[];
+  softArm?: SoftArm;
   /**
    * How black (0 to 1) the fur is at surface point `p`, from its distances `d` to the parts, the
    * `nearest` of them, and how far into the muzzle it lies.
@@ -185,14 +189,6 @@ export interface ArmLimb {
   neckR: number;
   crest: Vec3;
   crestR: number;
-  /** What the raised arm is melted onto, if not the torso and the skull. */
-  body?: Field;
-  /**
-   * Model the raised arm as one tapered curve from the shoulder to the wrist, bent softly at the
-   * elbow, rather than as its two posed halves with the elbow's round between them. In the rest
-   * pose: the elbow bone, the wrist, and how thick the arm is at the root, middle, and wrist.
-   */
-  tube?: { elbow: Vec3; wrist: Vec3; rootR: number; midR: number; wristR: number };
 }
 
 export interface FigureArm {
@@ -889,6 +885,7 @@ export function buildModel(
     grown: S.grown,
     nose: figure.noseBead,
     claws: figure.claws,
+    softArm: figure.softArm,
     straightWave: S.mitten > 0,
     straightPose: {
       lift: S.waveLift,
@@ -903,7 +900,7 @@ export function buildModel(
     outfit: S.outfit,
     torso: figure.trunk,
     skull: figure.head,
-    limb: figure.arms[0]!.limb ?? null,
+    limb: figure.softArm ? null : (figure.arms[0]!.limb ?? null),
     view: S.view,
     shadow: S.shadow,
     mesh,

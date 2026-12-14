@@ -38,8 +38,6 @@ export interface LiveWavePose {
    * to the wave (`TUCK`), so the paw rises in an arc and never passes through a level bar.
    */
   tucked?: boolean;
-  /** A tucked wave's way up, if not `TUCK`: further forward keeps the forearm off a level bar. */
-  tuck?: { out: number; up: number; ahead: number };
 }
 
 const DEG = Math.PI / 180;
@@ -175,8 +173,7 @@ export function liveWave(
   const elbowUpright = stop(ELBOW.upright);
   const elbowTurns = elbowStops.slice(1).map((v, i) => elbowStops[i]!.angleTo(v));
   const elbowTotal = elbowTurns.reduce((sum, turn) => sum + turn, 0);
-  const tuck = pose.tuck ?? TUCK;
-  const tucking = new THREE.Vector3(side * tuck.out, tuck.up, tuck.ahead).normalize();
+  const tucking = new THREE.Vector3(side * TUCK.out, TUCK.up, TUCK.ahead).normalize();
   const turnBy = new THREE.Quaternion();
   const still = new THREE.Quaternion();
   /** The direction a share `k` of the way along the great circle from `from` to `to`. */

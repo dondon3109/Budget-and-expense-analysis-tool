@@ -5,6 +5,7 @@ import { grownArm, grownLeg } from "./panda/grownLimbs";
 import { buildModel, type Figure, type Field, type PandaModel } from "./panda/pandaShape";
 import { SHAPES } from "./panda/pandaStages";
 import { pigPalette, type Palette } from "./panda/pigMaterial";
+import { softArm } from "./pigGrownArm";
 import { ARM_L, BODY, EAR_L, LEG_L, LEG_R } from "./panda/pigSkin";
 import { ellipsoid, roundCone, smax, smin, smooth } from "./panda/sdfMesh";
 
@@ -44,8 +45,6 @@ const CHEST = { y: 2.06, z: 0.03, rx: 0.89, ry: 0.74, rz: 0.69, blend: 0.45 };
 const TUMMY = { y: 1.45, rx: 0.6, ry: 0.66 };
 /** A slope from under each cheek to each shoulder's pivot, so there is no neck. */
 const SLOPE = { from: [0.54, 2.66, -0.05] as Vec3, r: 0.46, to: 0.35, blend: 0.36 };
-/** The raised shoulder's slope: low and slim, so no hump stands over the arm. */
-const CREST = { from: [0.5, 2.56, -0.04] as Vec3, r: 0.36 };
 const ARM = {
   pivot: [0.75, 2.19, -0.03] as Vec3,
   bow: [1.34, 1.94, -0.02] as Vec3,
@@ -58,7 +57,6 @@ const ARM = {
   rootBlend: 0.28,
   blend: 0.045,
   steps: 12,
-  curved: true,
 };
 /** How far each trotter's sole turns in from facing forward (radians), unseen at rest. */
 const PALM_IN = 1.2;
@@ -178,10 +176,6 @@ const trunk: Field = (x, y, z) =>
     nape(x, y, z),
     NAPE.blend,
   );
-/** What a raised arm is melted onto: all but the resting shoulders, the neck filled as at rest. */
-const underArm: Field = (x, y, z) =>
-  smin(smin(torso(x, y, z), nape(x, y, z), NAPE.blend), skull(x, y, z), NECK);
-
 /**
  * A trotter `size` half as wide at the end of the arm: a rounded stub with two blunt toes side by
  * side, parted across the palm (`palmHint`, made square to the hand).
@@ -264,16 +258,17 @@ function ear(side: number) {
 function figure(): Figure {
   const hands: ReturnType<typeof trotter>[] = [];
   const arms = [-1, 1].map((side) =>
-    grownArm(side, ARM, CREST, (wrist, forearm) => {
+    grownArm(side, ARM, SLOPE, (wrist, forearm) => {
       const palm = mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]);
       const hand = trotter(wrist, forearm, palm, ARM.paw);
       hands.push(hand);
       return hand;
     }),
   );
-  // The arm it waves.
-  arms[0]!.limb.body = underArm;
   const legs = [grownLeg(-1, LEG), grownLeg(1, LEG)];
+  // The figure the waving arm is drawn onto: all of it on that side but the arm itself.
+  const bare: Field = (x, y, z) =>
+    smin(smin(trunk(x, y, z), skull(x, y, z), NECK), legs[0]!.distance(x, y, z), LEG.blend);
   const ears = [ear(-1), ear(1)];
   const parts = [
     ...legs.map(({ bound: b, distance }) => ({ bound: b, distance, blend: LEG.blend })),
@@ -320,6 +315,8 @@ function figure(): Figure {
     arms,
     legs,
     ears,
+    // The arm it waves.
+    softArm: softArm(ARM, bare),
     trunk,
     head,
     snout,
@@ -396,17 +393,6 @@ const STAGE = {
   shadow: [3.1, 1.8, 0.15] as Vec3,
   // Less of a lean than the panda's: on one color, the neck creases where the head tips off it.
   waveBodyLean: 0.02,
-  // The panda's wave, the arm out a little further and bent less in, so the trotter clears the
-  // pig's wider cheeks.
-  waveLive: {
-    ...SHAPES.adult.waveLive!,
-    rise: 14,
-    bendIn: 66,
-    bendOut: 26,
-    reach: 0.22,
-    // Up well in front, so the forearm passes level toward the viewer, never out to the side.
-    tuck: { out: 0.4, up: 0.75, ahead: 0.8 },
-  },
 };
 
 /**

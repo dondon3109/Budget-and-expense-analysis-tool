@@ -1,6 +1,6 @@
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
 import type { pandaMitten } from "./pandaHand";
-import type { ArmLimb, Field } from "./pandaShape";
+import type { Field } from "./pandaShape";
 import { ELBOW_AT } from "./pigSkin";
 import { ellipsoid, roundCone, smax, smin, smooth } from "./sdfMesh";
 
@@ -39,8 +39,6 @@ export interface GrownArm {
   blend: number;
   /** How many cones the bend is drawn with: fewer mesh faster. An even number (the elbow). */
   steps: number;
-  /** Shape the raised arm as one soft curve (see `ArmLimb.tube`). */
-  curved?: boolean;
 }
 
 /** The arm on `side` (-1 viewer's left, 1 right): part of the body's skin, bent by its bones. */
@@ -129,16 +127,7 @@ export function grownArm(
       neckR: slope.r,
       crest: points[Math.round(CREST * steps)]!,
       crestR: radius(Math.round(CREST * steps) / steps),
-      tube: ARM.curved
-        ? {
-            elbow: points[Math.round(steps * ELBOW_AT)]!,
-            wrist,
-            rootR: ARM.rootR,
-            midR: ARM.midR,
-            wristR: ARM.wristR,
-          }
-        : undefined,
-    } as ArmLimb,
+    },
     joined: (rest: number, x: number, y: number, z: number) => {
       let d = rest;
       segments.forEach((segment, i) => {
