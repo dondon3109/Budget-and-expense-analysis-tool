@@ -3,12 +3,13 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { liveWave, waveFold } from "../liveWave";
-import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
 import { grownEye, grownMouth } from "./pandaGrownFace";
 import { dressPanda } from "./pandaOutfit";
 import { pandaModel } from "./pandaShape";
+import { smin } from "./sdfMesh";
+import { shoulderMorph } from "./shoulderMorph";
 import {
   PANDA_BODY,
   type Palette,
@@ -89,12 +90,6 @@ function buildPig(model: PigModel, o: Palette) {
   root.add(skin);
   const boneAt = (name: string) => model.bones.findIndex((b) => b.name === name);
   const bone = (name: string) => bones[boneAt(name)]!;
-  // (`boneAt` gives -1, no bone, where there is no half shoulder.)
-  const armpits = foldNormals(skin, [
-    [boneAt("armL"), boneAt("foreL"), boneAt("halfL")],
-    [boneAt("armR"), boneAt("foreR"), boneAt("halfR")],
-  ]);
-
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const grown = model.face.grown === true;
@@ -114,7 +109,8 @@ function buildPig(model: PigModel, o: Palette) {
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
     bones,
-    armpits,
+    boneAt,
+    skin,
     eyes,
     smile,
     open,
@@ -391,11 +387,56 @@ export function mountPigScene(
     );
   });
   const armTurn = new THREE.Quaternion();
+  /** Turns arm `i` to a lively wave's path (liveWave.ts) and returns how far it is raised. */
+  const liftArm = (i: number, up: number, wag: number, follow: number, fold: number) => {
+    const arm = pet.arms[i]!;
+    const forearm = pet.forearms[i]!;
+    const raised = Math.min(liveArms[i]!(up, wag, follow, fold, armTurn, foreTurn), 1);
+    arm.quaternion.premultiply(armTurn);
+    arm.scale.setScalar(1);
+    arm.position.y += live!.lift * raised;
+    forearm.position.copy(elbowAt[i]!).multiplyScalar(1 + live!.reach * raised);
+    forearm.scale.setScalar(1);
+    forearm.quaternion.copy(foreTurn);
+    return raised;
+  };
+  // The half shoulders turn half as far as their arms.
+  const turnHalves = () =>
+    pet.halves.forEach((half, i) => {
+      half.position.copy(pet.arms[i]!.position);
+      half.quaternion.identity().slerp(pet.arms[i]!.quaternion, 0.5);
+    });
   const foreTurn = new THREE.Quaternion();
   const turn = new THREE.Quaternion();
   const hinge = new THREE.Vector3();
   const swayAxis = new THREE.Vector3();
   const bodyTurn = new THREE.Quaternion();
+
+  // A grown panda's raised shoulder takes its own shape as the arm comes up (shoulderMorph.ts).
+  const limb = panda?.limb;
+  const reshape =
+    limb && liveArms[0]
+      ? shoulderMorph({
+          skin: pet.skin,
+          arm: pet.arms[0]!,
+          forearm: pet.forearms[0]!,
+          half: pet.halves[0]!,
+          shoulder: model.bones[pet.boneAt("armL")]!.at,
+          limb,
+          body: (x, y, z) => smin(panda.torso(x, y, z), panda.skull(x, y, z), 0.22),
+          pose(raise, swing) {
+            pet.arms[0]!.quaternion.identity();
+            pet.arms[0]!.position.copy(armAt[0]!);
+            if (raise > 0) liftArm(0, raise, 0, swing, 1);
+            else {
+              pet.forearms[0]!.position.copy(elbowAt[0]!);
+              pet.forearms[0]!.quaternion.identity();
+            }
+            turnHalves();
+            pet.skin.updateMatrixWorld(true);
+          },
+        })
+      : null;
 
   // Springs for the parts that follow the body. Ears are loose and wobbly, legs a little firmer.
   const earSprings = [new Spring(140, 6), new Spring(140, 6)];
@@ -561,15 +602,9 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      const liveArm = liveArms[i];
-      if (liveArm) {
-        const raised = Math.min(liveArm(up, wag, follow, fold, armTurn, foreTurn), 1);
-        arm.quaternion.premultiply(armTurn);
-        arm.scale.setScalar(1);
-        arm.position.y += live!.lift * raised;
-        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(1 + live!.reach * raised);
-        pet.forearms[i]!.scale.setScalar(1);
-        pet.forearms[i]!.quaternion.copy(foreTurn);
+      if (liveArms[i]) {
+        const raised = liftArm(i, up, wag, follow, fold);
+        if (i === 0) reshape?.(raised, follow);
         return;
       }
       // The upper arm turns the shortest way to its raised pose and sways with the wag. The
@@ -603,10 +638,7 @@ export function mountPigScene(
       ).multiply(waveArm.unbent);
     });
 
-    pet.halves.forEach((half, i) => {
-      half.position.copy(pet.arms[i]!.position);
-      half.quaternion.identity().slerp(pet.arms[i]!.quaternion, 0.5);
-    });
+    turnHalves();
 
     // The snout squishes on landing and twitches on its own every few seconds.
     if (t > twitchAt + 0.45) twitchAt = t + 2.5 + Math.random() * 4;
@@ -690,7 +722,6 @@ export function mountPigScene(
   renderer.setAnimationLoop(() => {
     pose(clock.getElapsedTime());
     scene.updateMatrixWorld();
-    pet.armpits.update();
     renderer.render(scene, camera);
   });
   return {

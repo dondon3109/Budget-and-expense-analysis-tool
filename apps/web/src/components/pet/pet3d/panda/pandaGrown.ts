@@ -130,6 +130,9 @@ const slopes = [-1, 1].map((side) =>
 const trunk: Field = (x, y, z) =>
   smin(torso(x, y, z), smin(slopes[0]!(x, y, z), slopes[1]!(x, y, z), 0.3), SLOPE.blend);
 
+/** How far down the arm (in its 24 steps) the raised shoulder's slope runs. */
+const CREST = 9;
+
 /** The arm on `side` (-1 viewer's left, 1 right): part of the body's skin, bent by its bones. */
 function arm(side: number, grips: boolean) {
   const steps = 24;
@@ -202,6 +205,19 @@ function arm(side: number, grips: boolean) {
     ),
     distance,
     piece: distance,
+    limb: {
+      upper: (x: number, y: number, z: number) =>
+        Math.min(...segments.slice(0, steps / 2).map((segment) => segment(x, y, z))),
+      // Short of the paw: the morph has faded out before it.
+      fore: (x: number, y: number, z: number) =>
+        Math.min(...segments.slice(steps / 2).map((segment) => segment(x, y, z))),
+      joint: points[steps / 2]!,
+      jointR: radius(0.5),
+      neck: mirror(side, SLOPE.from),
+      neckR: SLOPE.r,
+      crest: points[CREST]!,
+      crestR: radius(CREST / steps),
+    },
     joined: (rest: number, x: number, y: number, z: number) => {
       let d = rest;
       segments.forEach((segment, i) => {

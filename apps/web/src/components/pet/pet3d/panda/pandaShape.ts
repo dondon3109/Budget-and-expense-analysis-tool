@@ -112,6 +112,8 @@ export interface PandaModel extends PigModel {
   outfit: boolean;
   torso: Field;
   skull: Field;
+  /** A grown panda's left arm, the one it waves. */
+  limb: ArmLimb | null;
   /** Each shoulder (left, right), where the arm starts inside the body. */
   shoulders: readonly Vec3[];
   /** Where the Legend's staff stands up through its right paw's fist (null without the outfit). */
@@ -163,7 +165,23 @@ export interface Figure {
   solePad(p: Vec3, normal: Vec3, d: Float64Array, nearest: number): number;
 }
 
+/** A grown arm's two halves as fields, so it can be measured posed (shoulderMorph.ts). */
+export interface ArmLimb {
+  /** From the shoulder to the elbow, and on past it. */
+  upper: Field;
+  fore: Field;
+  /** The elbow, and how thick the arm is there. */
+  joint: Vec3;
+  jointR: number;
+  /** The inner end of the shoulder's slope, and a point out on the upper arm it runs to raised. */
+  neck: Vec3;
+  neckR: number;
+  crest: Vec3;
+  crestR: number;
+}
+
 export interface FigureArm {
+  limb?: ArmLimb;
   shoulder: Vec3;
   /** The point the arm turns about. */
   pivot: Vec3;
@@ -854,6 +872,7 @@ function buildModel(S: PandaShape): PandaModel {
     outfit: S.outfit,
     torso: figure.trunk,
     skull: figure.head,
+    limb: figure.arms[0]!.limb ?? null,
     view: S.view,
     shadow: S.shadow,
     mesh,
