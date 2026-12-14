@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { liveWave, waveFold } from "../liveWave";
+import { grownPigModel } from "../pigGrown";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
@@ -59,7 +60,7 @@ function contactShadow([width, depth, z]: readonly [number, number, number]) {
   return mesh;
 }
 
-function buildPig(model: PigModel, o: Palette) {
+function buildPig(model: PigModel, o: Palette, species: Species3D) {
   const root = new THREE.Group();
   const shape = model.mesh();
   const geometry = new THREE.BufferGeometry();
@@ -103,7 +104,7 @@ function buildPig(model: PigModel, o: Palette) {
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const grown = model.face.grown === true;
-  const makeEye = grown ? grownEye : eye;
+  const makeEye = grown && species === "panda" ? grownEye : eye;
   const eyes = [makeEye(-1, model, head, headAt, o), makeEye(1, model, head, headAt, o)];
   const { smile, open, grin } = (grown ? grownMouth : mouth)(model, head, headAt, o.mouthLine);
 
@@ -277,9 +278,11 @@ export function mountPigScene(
     stage,
   }: { species?: Species3D; body: string; patch?: string; still: boolean; stage: PetHatchedStage },
 ): PigScene {
-  // The panda draws at every stage; the pig only at the stages `pigModel` has (PetModel.tsx).
+  // The panda draws at every stage, and the grown pig is built the same way (pigGrown.ts); the
+  // young pig only at the stages `pigModel` has (PetModel.tsx).
   const panda = species === "panda" ? pandaModel(stage) : null;
-  const model = panda ?? pigModel(stage as PigStage);
+  const figure = panda ?? (stage === "adult" ? grownPigModel() : null);
+  const model = figure ?? pigModel(stage as PigStage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
   const snoutY = model.bones[5]!.at[1] - headY;
@@ -304,7 +307,7 @@ export function mountPigScene(
   // back and up in proportion, so it fills the canvas the same way. A big panda's camera also
   // rises a little (`frameUp`), keeping its headroom while the figure fills more of the canvas.
   const camera = new THREE.PerspectiveCamera(25, canvas.clientWidth / canvas.clientHeight, 0.1, 50);
-  const frameUp = panda?.frameUp ?? 0;
+  const frameUp = figure?.frameUp ?? 0;
   camera.position.set(0, 2.0 * model.view + frameUp, 9.4 * model.view);
   camera.lookAt(0, 1.66 * model.view + frameUp, 0.2);
 
@@ -366,10 +369,10 @@ export function mountPigScene(
           fur: 0.08,
         }
       : pandaPalette(body, patch);
-  const pet = buildPig(model, palette);
+  const pet = buildPig(model, palette, species);
   scene.add(pet.root);
   // A grown panda's claws, nose, and the line under it (pandaDetails.ts).
-  if (panda) dressDetails(panda, pet.bones, palette.mouthLine);
+  if (figure) dressDetails(figure, pet.bones, palette.mouthLine);
   const outfit = panda?.outfit
     ? dressPanda(
         panda,
@@ -424,7 +427,7 @@ export function mountPigScene(
   const bodyTurn = new THREE.Quaternion();
 
   // A grown panda's raised shoulder takes its own shape as the arm comes up (shoulderMorph.ts).
-  const limb = panda?.limb;
+  const limb = figure?.limb;
   const reshape =
     limb && liveArms[0]
       ? shoulderMorph({
@@ -434,7 +437,7 @@ export function mountPigScene(
           half: pet.halves[0]!,
           shoulder: model.bones[pet.boneAt("armL")]!.at,
           limb,
-          body: (x, y, z) => smin(panda.torso(x, y, z), panda.skull(x, y, z), 0.22),
+          body: (x, y, z) => smin(figure.torso(x, y, z), figure.skull(x, y, z), 0.22),
           pose(raise, swing) {
             pet.arms[0]!.quaternion.identity();
             pet.arms[0]!.position.copy(armAt[0]!);

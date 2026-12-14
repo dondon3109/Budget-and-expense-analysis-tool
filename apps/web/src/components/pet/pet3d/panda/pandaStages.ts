@@ -137,6 +137,8 @@ const BABY = {
   // behind, and depth in front.
   top: 3.15,
   box: [1.6, 1.1, 1.45] as Vec3,
+  // The spacing of the grid the figure is meshed on: finer is rounder but slower to build.
+  cell: 0.024,
   // How far back the camera stands, as a share of the Baby's view, so the figure fits the canvas,
   // and the soft floor shadow's width, depth, and how far forward it sits.
   view: 1,

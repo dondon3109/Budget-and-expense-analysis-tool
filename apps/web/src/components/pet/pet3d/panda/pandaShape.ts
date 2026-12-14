@@ -163,6 +163,11 @@ export interface Figure {
   black(p: Vec3, d: Float64Array, nearest: number, snoutAmount: number): number;
   /** How pink a sole's pad is at surface point `p` facing `normal`. */
   solePad(p: Vec3, normal: Vec3, d: Float64Array, nearest: number): number;
+  /**
+   * A pig's split hooves: the signed distance across the nearer hoof from its middle, and how much
+   * of the split's line shows at `p` (0 to 1). Absent, nothing is split.
+   */
+  split?(p: Vec3, normal: Vec3, d: Float64Array): readonly [number, number];
 }
 
 /** A grown arm's two halves as fields, so it can be measured posed (shoulderMorph.ts). */
@@ -633,8 +638,11 @@ function toyFigure(S: PandaShape): Figure {
   };
 }
 
-function buildModel(S: PandaShape): PandaModel {
-  const figure = S.grown ? grownFigure(S) : toyFigure(S);
+/** Meshes, colors, and rigs a stage's figure. The grown pig is built here too (pigGrown.ts). */
+export function buildModel(
+  S: PandaShape,
+  figure: Figure = S.grown ? grownFigure(S) : toyFigure(S),
+): PandaModel {
   const { arms, legs, ears, face } = figure;
 
   /** Each part's own distance at a point, by part index. */
@@ -658,14 +666,13 @@ function buildModel(S: PandaShape): PandaModel {
    */
   function mesh(): PigMesh {
     if (cached) return cached;
-    const CELL = 0.024;
     // A separate arm is meshed finer, so its paw's small fingers come out round instead of stepped.
     const ARM_CELL = 0.014;
     const mesh = meshSdf(
       figure.distance,
       [-S.box[0], -0.1, -S.box[1]],
       [S.box[0], S.top, S.box[2]],
-      CELL,
+      S.cell,
     );
     // A young mittened panda's arms are meshes of their own, turned whole in their sockets; the
     // grown panda's are one skin with its body (`figure.distance`), bent at a blended shoulder.
@@ -779,6 +786,7 @@ function buildModel(S: PandaShape): PandaModel {
       const blush = z > 0.2 * face.scale ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) : 0;
       regions.set([snoutAmount, inNose, Math.max(blush, pad)], v * 3);
       field[v] = black;
+      if (figure.split) hoofs.set(figure.split([x, y, z], normal, d), v * 3 + 1);
     }
     // Two light passes smooth out the grid's small steps without moving the 0.5 level.
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);

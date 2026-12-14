@@ -47,6 +47,8 @@ export interface Palette {
    * edge).
    */
   hoofFuzz: number;
+  /** A little of the fold's shade everywhere, the soft material's own depth (the pig's clay). */
+  depth: number;
   /** How much of its own color the material adds back as scattered light: plain, and squared. */
   scatter: readonly [number, number];
   /** The eyes' iris color and size (1 is the pig's). */
@@ -153,6 +155,7 @@ export function pigPalette(body: string): Palette {
     hoofRim: 0,
     hoofSoft: 0,
     hoofFuzz: 0,
+    depth: 0.3,
     scatter: [0.08, 0.56],
     iris: "#4B2418",
     eyeSize: 1,
@@ -184,6 +187,7 @@ export function pandaPalette(body: string, patch: string): Palette {
     hoofRim: 0,
     hoofSoft: 0.3,
     hoofFuzz: 0,
+    depth: 0,
     scatter: [0.04, 0.22],
     // Smaller and darker, so each eye sits inside its patch with black showing all round.
     iris: "#40200F",
@@ -251,6 +255,7 @@ export function softSkin(o: Palette, waves: boolean) {
       CREASE_OVER: CREASE.over.toFixed(4),
       CREASE_OVER_DARK: CREASE.overDark.toFixed(3),
       CREASE_DIRECT: CREASE.direct.toFixed(3),
+      CREASE_BASE: o.depth.toFixed(3),
       HOOF_GROOVE: o.groove ? "0.3" : "0.0",
       HOOF_SHEEN: o.hoofSheen.toFixed(3),
       HOOF_GLOSS: o.hoofGloss.toFixed(3),
@@ -283,7 +288,7 @@ export function softSkin(o: Palette, waves: boolean) {
       )
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>\n\tfloat hoofEdge = max( fwidth( vHoof.x ) * 0.75, HOOF_SOFT );\n\tfloat hoofAt = vHoof.x;\n#ifdef HOOF_FUZZ\n\tvec3 strand = vRest / ${EDGE_GRAIN.toFixed(3)};\n\thoofAt += ( furNoise( strand ) - 0.5 ) * HOOF_FUZZ * ( 1.0 - smoothstep( 0.8, 1.6, length( fwidth( strand ) ) ) );\n#endif\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, hoofAt );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );`,
+        `#include <color_fragment>\n\tfloat hoofEdge = max( fwidth( vHoof.x ) * 0.75, HOOF_SOFT );\n\tfloat hoofAt = vHoof.x;\n#ifdef HOOF_FUZZ\n\tvec3 strand = vRest / ${EDGE_GRAIN.toFixed(3)};\n\thoofAt += ( furNoise( strand ) - 0.5 ) * HOOF_FUZZ * ( 1.0 - smoothstep( 0.8, 1.6, length( fwidth( strand ) ) ) );\n#endif\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, hoofAt );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat rim = 1.0 - smoothstep( 0.0, hoofEdge * 4.0, abs( vHoof.x - 0.5 ) );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + HOOF_GROOVE * rim + CREASE_BASE;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );`,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_physical_fragment>",

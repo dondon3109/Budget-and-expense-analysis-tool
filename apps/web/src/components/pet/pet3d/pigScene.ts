@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { grinMesh, liveWave, waveFold } from "./liveWave";
+import { mountPigScene as mountGrownScene } from "./panda/pigScene";
 import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
@@ -538,6 +539,9 @@ export function mountPigScene(
   canvas: HTMLCanvasElement,
   { body, still, stage }: { body: string; still: boolean; stage: PigStage },
 ): PigScene {
+  // The Adult is modeled and rigged like the grown panda (pigGrown.ts), so it runs in the panda's
+  // scene. The Legend still draws here.
+  if (stage === "adult") return mountGrownScene(canvas, { body, still, stage });
   const model = pigModel(stage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];

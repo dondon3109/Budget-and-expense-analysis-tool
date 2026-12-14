@@ -269,9 +269,8 @@ const JUVENILE: PigShape = {
 };
 
 /**
- * The Adult: the Juvenile grown up, after the SVG figure's proportions. It stands taller on longer
- * legs, its body fuller and deeper through the belly, and its head (and with it the eyes) smaller
- * again for its body, so it reads as the same pig with less of a baby face.
+ * The Juvenile grown up. The Adult itself is now modeled outright (pigGrown.ts); these proportions
+ * remain only as the base of the Legend, until it moves onto the grown figure too.
  */
 const ADULT: PigShape = {
   ...JUVENILE,
