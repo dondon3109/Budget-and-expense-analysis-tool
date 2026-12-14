@@ -34,10 +34,7 @@ export function eye(
   const { point, normal } = model.onSurface(side * face.eye.x, face.eye.y);
   const group = new THREE.Group();
   group.position.set(point[0], point[1], point[2]).sub(headAt);
-  group.position.addScaledVector(
-    new THREE.Vector3(...normal),
-    -(face.eye.sink ?? 0.03 * face.scale),
-  );
+  group.position.addScaledVector(new THREE.Vector3(...normal), -0.03 * face.scale);
   facing(group, normal);
   const glossy = (color: string) =>
     new THREE.MeshPhysicalMaterial({

@@ -341,8 +341,7 @@ export interface PigModel {
   bones: ReadonlyArray<{ name: string; parent: number; at: Vec3 }>;
   /** Where the face details sit on the head in its rest position, and the head's scale. */
   face: {
-    /** `sink` is how far into the face a grown pig sets its eyes. */
-    eye: { x: number; y: number; sink?: number };
+    eye: { x: number; y: number };
     /**
      * The mouth: where the happy grin's top edge sits and its half width, and the closed smile
      * line's own half width when it is wider than the grin (a panda's, set by its nose).
