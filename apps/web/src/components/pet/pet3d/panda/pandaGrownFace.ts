@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { grinMesh } from "../liveWave";
 import { smileMiddle } from "./pandaFace";
 import type { PigModel } from "./pigShape";
-import type { Palette } from "./pigMaterial";
 
 // The grown panda's face, after the reference toy's: round eyes with whites, flush in the face, a
 // broad smile with turned up corners, and a wide open D of a grin with its tongue. Its younger
@@ -24,7 +23,6 @@ export function grownEye(
   model: PigModel,
   head: THREE.Object3D,
   headAt: THREE.Vector3,
-  o: Palette,
 ) {
   const { point, normal } = model.onSurface(side * model.face.eye.x, model.face.eye.y);
   const group = new THREE.Group();
@@ -64,19 +62,22 @@ export function grownEye(
   bead.add(sclera, iris, pupil, spark);
   const arc = Array.from({ length: 9 }, (_, i) => {
     const u = i / 4 - 1;
-    return new THREE.Vector3(u * 0.1, 0.055 * (1 - u * u) - 0.05, 0.075 - 0.025 * u * u);
+    return new THREE.Vector3(u * 0.125, 0.055 * (1 - u * u) - 0.045, -0.018 * u * u);
   });
+  // A flat painted arc on the patch, not a raised tube: the tube is pressed nearly flat.
   const arch = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 32, 0.024, 8, false),
-    new THREE.MeshStandardMaterial({ color: o.lid, roughness: 0.6 }),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 32, 0.022, 8, false),
+    new THREE.MeshStandardMaterial({ color: "#D6CEC4", roughness: 0.9 }),
   );
+  arch.geometry.scale(1, 1, 0.25);
+  arch.position.z = 0.062;
   arch.visible = false;
   group.add(bead, arch);
   head.add(group);
   return { bead, spark, arch, size: 1 };
 }
 
-/** The closed smile and its lower lip, the open grin that takes its place on a wave, and tongue. */
+/** The closed smile, the open grin that takes its place on a wave, and tongue. */
 export function grownMouth(
   model: PigModel,
   head: THREE.Object3D,
@@ -101,10 +102,7 @@ export function grownMouth(
     return new THREE.Mesh(new THREE.TubeGeometry(curve, 64, radius, 8, false), material);
   };
   const smile = new THREE.Group();
-  smile.add(
-    stroke(half, 0.0128, (u) => middle + RISE * half * Math.abs(u) ** 2.2),
-    stroke(half * 0.34, 0.009, (u) => middle - 0.062 + 0.028 * u * u),
-  );
+  smile.add(stroke(half, 0.0128, (u) => middle + RISE * half * Math.abs(u) ** 2.2));
   const grin = grinMesh(onSurface, face.smile, face.scale, headAt, "#4E1822", 0.022);
   // The tongue: a soft mound in the bottom of the grin, inside its lips.
   const tongue = grinMesh(onSurface, face.smile, face.scale, headAt, "#E86A80", 0.027, {
