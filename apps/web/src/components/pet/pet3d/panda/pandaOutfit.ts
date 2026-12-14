@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { STAFF_R } from "./pandaHand";
 import type { Field, PandaModel } from "./pandaShape";
+import { smin } from "./sdfMesh";
 
 // The Legend panda's outfit, after the SVG figure's (figures.ts): a woven straw hat, a red satin
 // sash from the left shoulder to the right hip with a gold medallion on the chest, and a golden
@@ -15,14 +16,11 @@ import type { Field, PandaModel } from "./pandaShape";
 
 const GOLD = "#E9B53F";
 const SASH = "#C8443C";
-const STRAW = "#F2D488";
-const STRAW_BAND = "#A8792C";
+const STRAW = "#DDB25C";
+const STRAW_BAND = "#8A5A22";
 const LEAF = "#6DB54A";
 
 type Vec3 = readonly [number, number, number];
-
-/** How far the sash sinks into the body over the shoulder. */
-const SHOULDER_SINK = 0.035;
 
 /** A matte material for the straw and the sash, with a soft cloth sheen. */
 function cloth(color: string, sheen: string, roughness = 0.78) {
@@ -77,7 +75,7 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 
 /**
  * The straw hat: a shallow cone sitting level on the crown between the ears, tipped a touch
- * forward. A lathed profile with a rounded tip, sides that sag a little toward the brim, and a
+ * forward. A lathed profile with sides that curve down into a drooping brim and a
  * rolled edge, plus a darker woven band laid flat on the cone round the crown.
  */
 function strawHat(model: PandaModel) {
@@ -85,20 +83,20 @@ function strawHat(model: PandaModel) {
   const crown = exit(model.skull, [0, model.bones[2]!.at[1], -0.05], [0, 1, 0]);
   // Its brim spans about the gap between the ears, so a waving paw, which rises beside the head,
   // passes clear of it.
-  const brim = 0.72 * s;
-  const tall = 0.3 * s;
-  /** The cone's height `t` of the way out to the brim. */
-  const cone = (t: number) => tall * (1 - t) - 0.04 * s * Math.sin(Math.PI * t) ** 2;
-  const profile: [number, number][] = [[0, tall + 0.012 * s]];
+  const brim = 0.8 * s;
+  const tall = 0.4 * s;
+  /** The cone's height `t` of the way out to the brim, which droops to follow the head. */
+  const cone = (t: number) => tall * (1 - t) - 0.18 * s * t * t;
+  const profile: [number, number][] = [[0, tall]];
   for (let i = 1; i <= 10; i += 1) {
     const t = i / 10;
-    // A rounded tip, then sides that sag a little below a straight cone.
+    // Straight sides from the tip, curving down toward the brim.
     profile.push([brim * t, cone(t)]);
   }
   profile.push(
-    [brim * 1.015, -0.012 * s],
-    [brim * 0.99, -0.03 * s],
-    [brim * 0.9, -0.022 * s],
+    [brim * 1.015, cone(1) - 0.016 * s],
+    [brim * 0.99, cone(1) - 0.036 * s],
+    [brim * 0.9, cone(0.9) - 0.03 * s],
     [brim * 0.75, cone(0.75) - 0.03 * s],
     [0, 0.07 * s],
   );
@@ -106,13 +104,15 @@ function strawHat(model: PandaModel) {
   hat.add(
     new THREE.Mesh(
       new THREE.LatheGeometry(
-        profile.map(([x, y]) => new THREE.Vector2(x, y)),
+        // A lathe faces outward only for a profile running upward, so this one runs from the
+        // middle of the underside round the brim to the tip.
+        profile.reverse().map(([x, y]) => new THREE.Vector2(x, y)),
         96,
       ),
       // A little glow of its own, or the key light grazing its top leaves the straw olive.
       Object.assign(cloth(STRAW, "#fff1cc", 0.85), {
         emissive: new THREE.Color(STRAW),
-        emissiveIntensity: 0.18,
+        emissiveIntensity: 0.12,
       }),
     ),
   );
@@ -121,7 +121,7 @@ function strawHat(model: PandaModel) {
   const lift = 0.006 * s;
   const band = new THREE.Mesh(
     new THREE.LatheGeometry(
-      [0.44, 0.38, 0.32, 0.32, 0.44].map(
+      [0.6, 0.52, 0.44, 0.44, 0.6].map(
         (t, i) => new THREE.Vector2(brim * t, cone(t) + (i < 3 ? lift : -lift)),
       ),
       96,
@@ -129,8 +129,9 @@ function strawHat(model: PandaModel) {
     cloth(STRAW_BAND, "#d9a95a"),
   );
   hat.add(band);
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.06 * s, 0));
-  hat.rotation.set(0.08, 0, 0);
+  // Pulled down over the crown, its drooping brim close over the head between the ears.
+  hat.position.copy(crown).add(new THREE.Vector3(0, -0.09 * s, 0));
+  hat.rotation.set(-0.05, 0, 0);
   hat.traverse((o) => (o.castShadow = true));
   return hat;
 }
@@ -142,13 +143,16 @@ function strawHat(model: PandaModel) {
  * passes under the arms where they meet the body.
  */
 function sash(model: PandaModel, environment: THREE.Texture | null) {
+  // It lies on the body with the neck's blend up into the head, so it never sinks under the chin
+  // and ends there.
+  const body: Field = (x, y, z) => smin(model.torso(x, y, z), model.skull(x, y, z), 0.22);
   const left = model.shoulders[0]!;
   const right = model.bones[9]!.at;
   // It starts high on the shoulder's slope, just under the head (measured from the head's bone, not
   // the arm's shoulder, which on a hugging arm sits up by the head), so it reads as worn over the
   // shoulder rather than as a belt, and its top runs over the shoulder in the open, not into the
   // head, which would cut it off there.
-  const from = new THREE.Vector3(left[0] * 1.25, model.bones[2]!.at[1] - 0.35, 0);
+  const from = new THREE.Vector3(left[0] * 0.7, model.bones[2]!.at[1] - 0.2, 0);
   const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();
@@ -178,19 +182,15 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
       .addScaledVector(depth, Math.sin(angle));
     for (const [off, up] of section) {
       const start = center.clone().addScaledVector(across, off);
-      const at = exit(model.torso, [start.x, start.y, start.z], [dir.x, dir.y, dir.z]);
-      const normal = gradient(model.torso, at);
-      // Over the shoulder (the loop's top, half a turn from the hip) the band sinks into the
-      // body, so from behind it passes over the shoulder's outline instead of standing proud of
-      // it with its edge showing as an end.
-      const top = Math.max(0, Math.cos(angle - Math.PI)) ** 12;
-      at.addScaledVector(normal, up + lift * 0.4 - SHOULDER_SINK * top);
+      const at = exit(body, [start.x, start.y, start.z], [dir.x, dir.y, dir.z]);
+      const normal = gradient(body, at);
+      at.addScaledVector(normal, up + lift * 0.4);
       positions.push(at.x, at.y, at.z);
     }
     // The medallion sits where the band crosses the upper chest, on the viewer's left.
     if (!medal && angle > Math.PI * 0.6) {
-      const at = exit(model.torso, [center.x, center.y, center.z], [dir.x, dir.y, dir.z]);
-      medal = { at, normal: gradient(model.torso, at) };
+      const at = exit(body, [center.x, center.y, center.z], [dir.x, dir.y, dir.z]);
+      medal = { at, normal: gradient(body, at) };
     }
   }
   const n = section.length;
