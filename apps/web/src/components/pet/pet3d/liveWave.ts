@@ -88,7 +88,7 @@ const ELBOW = {
 } as const;
 
 /** A tucked wave's way up for the forearm: out to the side, up, and well toward the viewer. */
-const TUCK = { out: 0.5, up: 0.72, ahead: 0.66 };
+const TUCK = { out: 0.65, up: 0.62, ahead: 0.5 };
 
 /**
  * How far a waving forearm has folded up (0: hanging as at rest, 1: in the wave) `waving` seconds
