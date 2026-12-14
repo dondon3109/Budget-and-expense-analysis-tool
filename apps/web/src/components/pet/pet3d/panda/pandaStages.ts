@@ -220,36 +220,32 @@ const JUVENILE: PandaShape = {
 const ADULT: PandaShape = {
   ...JUVENILE,
   grown: true,
-  // A thick arm bent far at the elbow needs a wide blend, or it pinches to a waist there.
-  elbowBlend: [-0.38, 0.38],
+  // A thick arm bent far at the elbow pinches to a waist on a narrow blend, and bends like a hose
+  // on one much wider than this.
+  elbowBlend: [-0.28, 0.28],
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
   frameUp: 0.2,
   shadow: [3.45, 1.9, 0.2],
-  // Its left arm waves up and well out from the sloping shoulder, clear of the head and ear, its
-  // forearm bent up at the elbow so its paw rises beside its brow, palm to the viewer, while the
-  // other rests at its side.
+  // Only its left arm waves; the other rests at its side.
   oneHand: true,
-  // A lively wave: the shoulder barely rises and the upper arm stands about 65 degrees out
-  // from upright, tipped a little back, so the armpit stays under the chin and the paw waves
-  // about level with the ears' tops, palm to the viewer, its edge outside the ear from the front
-  // and at 35 degrees and clear of the frame's top. From the side it waves back over the ear,
-  // never over the face. The forearm does the waving from the elbow: it stands about upright at
-  // the head's side and opens about 40 degrees outward, while the upper arm barely sways. The body
-  // leans about 1 degree toward it, so the head does not tip its ear into the paw.
+  // A lively wave: the forearm folds up out to the side while the elbow stays low, then the upper
+  // arm rises only to about level, so the arm leaves the shoulder low and the paw waves beside the
+  // cheek, well clear of the face, palm to the viewer. The forearm does the waving from the elbow,
+  // leaning out from upright and a little forward, clear of the ear and eye from the side. The
+  // body leans toward it and the head tilts a little further.
   waveLive: {
-    rise: 24,
-    ahead: -0.05,
-    foreAhead: -0.1,
-    bendIn: 56,
-    bendOut: 18,
-    reach: 0.1,
-    lift: 0.15,
-    sway: 1,
-    elbowLed: true,
+    rise: 8,
+    ahead: 0.05,
+    foreAhead: 0.08,
+    bendIn: 70,
+    bendOut: 48,
+    reach: 0.05,
+    lift: 0,
+    sway: 4,
   },
-  waveBodyLean: 0.02,
+  waveBodyLean: 0.045,
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
   // away from the head and widen its hips with every breath.
   breath: [0.005, 0.005, 0.025],
@@ -263,10 +259,6 @@ const LEGEND: PandaShape = {
   outfit: true,
   view: 1.16,
   frameUp: 0.3,
-  // Its waving paw rises lower, the upper arm a little shorter and the shoulder not lifting, so
-  // it waves beside the hat's brim, never over it, and from the side its top stays well under
-  // the brim.
-  waveLive: { ...ADULT.waveLive!, reach: -0.2, lift: 0 },
 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {
