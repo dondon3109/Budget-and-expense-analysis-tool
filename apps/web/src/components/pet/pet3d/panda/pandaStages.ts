@@ -387,6 +387,7 @@ const ADULT: PandaShape = {
     reach: 0.3,
     lift: 0.15,
     sway: 1,
+    elbowLed: true,
   },
   waveBodyLean: 0.02,
   // A white oval on the belly, clear of the arms and wholly below the shawl so its edges stay

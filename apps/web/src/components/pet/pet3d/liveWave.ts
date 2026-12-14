@@ -27,6 +27,12 @@ export interface LiveWavePose {
    * 1: straight out), rolling a hoof so its split faces out rather than showing from the side.
    */
   palmOut?: number;
+  /**
+   * Lift elbow first, for an arm that hangs out from a sloping shoulder: the forearm folds up
+   * from beside and behind the hip with the upper arm near its rest, and the upper arm then lifts
+   * with the elbow still bent, so the arm never swings out nearly straight (see `ELBOW`).
+   */
+  elbowLed?: boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -51,6 +57,25 @@ const FOLD = {
  */
 const OUT = { out: 0.85, up: 0.35, ahead: -0.3 };
 const STANDING = { out: 0.9, up: 1, ahead: 0 };
+
+/**
+ * The elbow-led lift (`elbowLed`), as shares of the fold: the forearm folds up by `fold`, the
+ * upper arm lifts from `lift` to `settle` (`pre` of the way while the forearm folds), and the
+ * forearm opens out into the wave over the rest. Its stops, as shares out to the side, up, and
+ * toward the viewer: back beside the hip (`out`), where the elbow bends from the start rather
+ * than first straightening out sideways along a sloping upper arm, and the forearm stays out of
+ * a round belly; standing over the low elbow leaning out (`standing`); and about upright over
+ * the raised one (`upright`), so the elbow stays bent until the arm is up.
+ */
+const ELBOW = {
+  fold: 0.55,
+  lift: 0.45,
+  settle: 0.9,
+  pre: 0.2,
+  out: { out: 0.25, up: -0.1, ahead: -0.95 },
+  standing: { out: 0.3, up: 1, ahead: -0.1 },
+  upright: { out: 0.1, up: 1, ahead: 0 },
+} as const;
 
 /**
  * How far a waving forearm has folded up (0: hanging as at rest, 1: in the wave) `waving` seconds
@@ -127,6 +152,13 @@ export function liveWave(
   const through = new THREE.Vector3(side * OUT.out, OUT.up, OUT.ahead).normalize();
   const standing = new THREE.Vector3(side * STANDING.out, STANDING.up, STANDING.ahead).normalize();
   const level = hang.angleTo(through) / (hang.angleTo(through) + through.angleTo(standing));
+  const stop = (v: { out: number; up: number; ahead: number }) =>
+    new THREE.Vector3(side * v.out, v.up, v.ahead).normalize();
+  const elbowOut = stop(ELBOW.out);
+  const elbowStanding = stop(ELBOW.standing);
+  const elbowUpright = stop(ELBOW.upright);
+  const elbowLevel =
+    hang.angleTo(elbowOut) / (hang.angleTo(elbowOut) + elbowOut.angleTo(elbowStanding));
   const turnBy = new THREE.Quaternion();
   const still = new THREE.Quaternion();
   /** The direction a share `k` of the way along the great circle from `from` to `to`. */
@@ -159,9 +191,11 @@ export function liveWave(
     fore: THREE.Quaternion,
   ) => {
     const { smoothstep } = THREE.MathUtils;
-    const low = cruise(fold, 0, FOLD.low);
-    const lifting = cruise(fold, FOLD.lift, 1);
-    const raise = Math.max(up, 0) * lifting;
+    const led = pose.elbowLed === true;
+    const low = led ? cruise(fold, 0, ELBOW.fold) : cruise(fold, 0, FOLD.low);
+    const lifting = led ? cruise(fold, ELBOW.lift, ELBOW.settle) : cruise(fold, FOLD.lift, 1);
+    const settling = led ? cruise(fold, ELBOW.settle, 1) : lifting;
+    const raise = Math.max(up, 0) * (led ? ELBOW.pre * low + (1 - ELBOW.pre) * lifting : lifting);
     // It turns toward the viewer early, so it rises forward and out, not straight out sideways.
     const ahead = smoothstep(raise, 0, 0.5);
     const a =
@@ -177,7 +211,15 @@ export function liveWave(
     toward(topAt + middle - half * follow, topAhead, f);
     // Folding, the forearm turns along its path (each leg at one rate, so the hand never jumps),
     // and lifting it turns on from there; coming down it retraces both, the upper arm first.
-    if (lifting < 1) {
+    if (led && settling < 1) {
+      // Elbow first: the forearm folds up behind and beside the hip, stands over the elbow while
+      // the upper arm lifts it, and opens out into the wave only once the arm is up.
+      const target = f.clone();
+      if (low < elbowLevel) arc(hang, elbowOut, low / elbowLevel, f);
+      else arc(elbowOut, elbowStanding, (low - elbowLevel) / (1 - elbowLevel), f);
+      if (lifting > 0) arc(f.clone(), elbowUpright, lifting, f);
+      if (settling > 0) arc(f.clone(), target, settling, f);
+    } else if (!led && lifting < 1) {
       const target = f.clone();
       if (low < level) arc(hang, through, low / level, f);
       else arc(through, standing, (low - level) / (1 - level), f);
