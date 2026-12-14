@@ -29,7 +29,7 @@ export interface LiveWavePose {
   palmOut?: number;
   /**
    * Lift elbow first, for an arm that hangs out from a sloping shoulder: the forearm folds up
-   * from beside and behind the hip with the upper arm near its rest, and the upper arm then lifts
+   * up the front of the body with the upper arm near its rest, and the upper arm then lifts
    * with the elbow still bent, so the arm never swings out nearly straight (see `ELBOW`).
    */
   elbowLed?: boolean;
@@ -60,20 +60,25 @@ const STANDING = { out: 0.9, up: 1, ahead: 0 };
 
 /**
  * The elbow-led lift (`elbowLed`), as shares of the fold: the forearm folds up by `fold`, the
- * upper arm lifts from `lift` to `settle` (`pre` of the way while the forearm folds), and the
- * forearm opens out into the wave over the rest. Its stops, as shares out to the side, up, and
- * toward the viewer: back beside the hip (`out`), where the elbow bends from the start rather
- * than first straightening out sideways along a sloping upper arm, and the forearm stays out of
- * a round belly; standing over the low elbow leaning out (`standing`); and about upright over
- * the raised one (`upright`), so the elbow stays bent until the arm is up.
+ * upper arm lifts from `lift` to `settle`, and the forearm opens out into the wave over the rest.
+ * While the forearm folds, the elbow eases `spread` degrees out off the flank. The forearm's
+ * stops, as shares out to the side, up, and toward the viewer: forward and down in front of the
+ * belly, then forward and up toward the chest (`path`), so it folds up the front of the body
+ * rather than out sideways along a sloping upper arm or back past the hip, where it reads as a
+ * wing; standing over the low elbow (`standing`); and about upright over the raised one
+ * (`upright`), so the elbow stays bent until the arm is up. The fold runs as fast as the hand's
+ * top speed allows, so the forearm still points down in front for its first frames.
  */
 const ELBOW = {
-  fold: 0.55,
-  lift: 0.45,
+  fold: 0.6,
+  lift: 0.5,
   settle: 0.9,
-  pre: 0.2,
-  out: { out: 0.25, up: -0.1, ahead: -0.95 },
-  standing: { out: 0.3, up: 1, ahead: -0.1 },
+  spread: 20,
+  path: [
+    { out: 0.4, up: -1.1, ahead: 0.85 },
+    { out: -0.3, up: 0.5, ahead: 0.85 },
+  ],
+  standing: { out: 0.3, up: 1, ahead: 0.2 },
   upright: { out: 0.1, up: 1, ahead: 0 },
 } as const;
 
@@ -154,11 +159,12 @@ export function liveWave(
   const level = hang.angleTo(through) / (hang.angleTo(through) + through.angleTo(standing));
   const stop = (v: { out: number; up: number; ahead: number }) =>
     new THREE.Vector3(side * v.out, v.up, v.ahead).normalize();
-  const elbowOut = stop(ELBOW.out);
-  const elbowStanding = stop(ELBOW.standing);
+  // The elbow-led fold's stops from the hang, and how far along the fold each is reached (by the
+  // angle turned, so the forearm turns at one rate).
+  const elbowStops = [hang, ...ELBOW.path.map(stop), stop(ELBOW.standing)];
   const elbowUpright = stop(ELBOW.upright);
-  const elbowLevel =
-    hang.angleTo(elbowOut) / (hang.angleTo(elbowOut) + elbowOut.angleTo(elbowStanding));
+  const elbowTurns = elbowStops.slice(1).map((v, i) => elbowStops[i]!.angleTo(v));
+  const elbowTotal = elbowTurns.reduce((sum, turn) => sum + turn, 0);
   const turnBy = new THREE.Quaternion();
   const still = new THREE.Quaternion();
   /** The direction a share `k` of the way along the great circle from `from` to `to`. */
@@ -195,11 +201,17 @@ export function liveWave(
     const low = led ? cruise(fold, 0, ELBOW.fold) : cruise(fold, 0, FOLD.low);
     const lifting = led ? cruise(fold, ELBOW.lift, ELBOW.settle) : cruise(fold, FOLD.lift, 1);
     const settling = led ? cruise(fold, ELBOW.settle, 1) : lifting;
-    const raise = Math.max(up, 0) * (led ? ELBOW.pre * low + (1 - ELBOW.pre) * lifting : lifting);
+    const raise = Math.max(up, 0) * lifting;
     // It turns toward the viewer early, so it rises forward and out, not straight out sideways.
     const ahead = smoothstep(raise, 0, 0.5);
+    // Elbow first, the elbow eases out off the flank while the forearm folds, so the forearm
+    // passes in front of the belly instead of through it.
+    const spread = led ? ELBOW.spread * DEG * smoothstep(low, 0, 0.7) * (1 - raise) : 0;
     const a =
-      upperAt + (pose.rise * DEG - upperAt) * raise - pose.sway * DEG * swing * Math.min(raise, 1);
+      upperAt +
+      spread +
+      (pose.rise * DEG - upperAt) * raise -
+      pose.sway * DEG * swing * Math.min(raise, 1);
     toward(a, upperLean + (pose.ahead - upperLean) * ahead, u);
     const middle = ((pose.bendIn + pose.bendOut) / 2) * DEG;
     const half = ((pose.bendIn - pose.bendOut) / 2) * DEG;
@@ -212,11 +224,13 @@ export function liveWave(
     // Folding, the forearm turns along its path (each leg at one rate, so the hand never jumps),
     // and lifting it turns on from there; coming down it retraces both, the upper arm first.
     if (led && settling < 1) {
-      // Elbow first: the forearm folds up behind and beside the hip, stands over the elbow while
-      // the upper arm lifts it, and opens out into the wave only once the arm is up.
+      // Elbow first: the forearm folds up the front of the body, stands over the elbow while the
+      // upper arm lifts it, and opens out into the wave only once the arm is up.
       const target = f.clone();
-      if (low < elbowLevel) arc(hang, elbowOut, low / elbowLevel, f);
-      else arc(elbowOut, elbowStanding, (low - elbowLevel) / (1 - elbowLevel), f);
+      let left = low * elbowTotal;
+      let leg = 0;
+      while (leg < elbowTurns.length - 1 && left > elbowTurns[leg]!) left -= elbowTurns[leg++]!;
+      arc(elbowStops[leg]!, elbowStops[leg + 1]!, Math.min(left / elbowTurns[leg]!, 1), f);
       if (lifting > 0) arc(f.clone(), elbowUpright, lifting, f);
       if (settling > 0) arc(f.clone(), target, settling, f);
     } else if (!led && lifting < 1) {
