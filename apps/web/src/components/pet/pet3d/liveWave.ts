@@ -33,6 +33,11 @@ export interface LiveWavePose {
    * with the elbow still bent, so the arm never swings out nearly straight (see `ELBOW`).
    */
   elbowLed?: boolean;
+  /**
+   * For a thick arm whose elbow stays low and close: the forearm comes forward and up on its way
+   * to the wave (`TUCK`), so the paw rises in an arc and never passes through a level bar.
+   */
+  tucked?: boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -81,6 +86,9 @@ const ELBOW = {
   standing: { out: 0.3, up: 1, ahead: 0.2 },
   upright: { out: 0.1, up: 1, ahead: 0 },
 } as const;
+
+/** A tucked wave's way up for the forearm: out to the side, up, and well toward the viewer. */
+const TUCK = { out: 0.5, up: 0.72, ahead: 0.66 };
 
 /**
  * How far a waving forearm has folded up (0: hanging as at rest, 1: in the wave) `waving` seconds
@@ -165,6 +173,7 @@ export function liveWave(
   const elbowUpright = stop(ELBOW.upright);
   const elbowTurns = elbowStops.slice(1).map((v, i) => elbowStops[i]!.angleTo(v));
   const elbowTotal = elbowTurns.reduce((sum, turn) => sum + turn, 0);
+  const tucking = new THREE.Vector3(side * TUCK.out, TUCK.up, TUCK.ahead).normalize();
   const turnBy = new THREE.Quaternion();
   const still = new THREE.Quaternion();
   /** The direction a share `k` of the way along the great circle from `from` to `to`. */
@@ -233,6 +242,11 @@ export function liveWave(
       arc(elbowStops[leg]!, elbowStops[leg + 1]!, Math.min(left / elbowTurns[leg]!, 1), f);
       if (lifting > 0) arc(f.clone(), elbowUpright, lifting, f);
       if (settling > 0) arc(f.clone(), target, settling, f);
+    } else if (pose.tucked) {
+      // Quick off the hang, where it points down and out; it is up by halfway through the fold.
+      const target = f.clone();
+      if (fold < 0.45) arc(hang, tucking, cruise(fold, 0, 0.45), f);
+      else arc(tucking, target, cruise(fold, 0.45, 1), f);
     } else if (!led && lifting < 1) {
       const target = f.clone();
       if (low < level) arc(hang, through, low / level, f);

@@ -222,7 +222,7 @@ const ADULT: PandaShape = {
   grown: true,
   // A thick arm bent far at the elbow pinches to a waist on a narrow blend, and bends like a hose
   // on one much wider than this.
-  elbowBlend: [-0.28, 0.28],
+  elbowBlend: [-0.4, 0.4],
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
@@ -230,20 +230,19 @@ const ADULT: PandaShape = {
   shadow: [3.45, 1.9, 0.2],
   // Only its left arm waves; the other rests at its side.
   oneHand: true,
-  // A lively wave: the forearm folds up out to the side while the elbow stays low, then the upper
-  // arm rises only to about level, so the arm leaves the shoulder low and the paw waves beside the
-  // cheek, well clear of the face, palm to the viewer. The forearm does the waving from the elbow,
-  // leaning out from upright and a little forward, clear of the ear and eye from the side. The
-  // body leans toward it and the head tilts a little further.
+  // A friendly wave with the elbow kept low and close: the forearm comes forward and up, so the
+  // paw rises in an arc, then waves from side to side beside the cheek, palm to the viewer, clear
+  // of the face. The upper arm only turns a little, so the shoulder stays one soft slope.
   waveLive: {
-    rise: 8,
-    ahead: 0.05,
-    foreAhead: 0.08,
-    bendIn: 70,
-    bendOut: 48,
-    reach: 0.05,
+    rise: -34,
+    ahead: 0.16,
+    foreAhead: 0.12,
+    bendIn: 122,
+    bendOut: 58,
+    reach: 0,
     lift: 0,
     sway: 4,
+    tucked: true,
   },
   waveBodyLean: 0.045,
   // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
