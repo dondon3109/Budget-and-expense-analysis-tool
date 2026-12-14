@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { liveWave, waveFold } from "../liveWave";
 import { grownPigModel, grownPigPalette } from "../pigGrown";
+import { dressPig } from "../pigOutfit";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
 import { eye, mouth } from "./pandaFace";
@@ -284,7 +285,7 @@ export function mountPigScene(
   // The panda draws at every stage, and the grown pig is built the same way (pigGrown.ts); the
   // young pig only at the stages `pigModel` has (PetModel.tsx).
   const panda = species === "panda" ? pandaModel(stage) : null;
-  const figure = panda ?? (stage === "adult" ? grownPigModel() : null);
+  const figure = panda ?? (stage === "adult" || stage === "legend" ? grownPigModel(stage) : null);
   const model = figure ?? pigModel(stage as PigStage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
@@ -387,6 +388,10 @@ export function mountPigScene(
         scene.environment,
       )
     : null;
+  const sash =
+    !panda && figure?.outfit
+      ? dressPig(figure, { head: pet.head, body: pet.body }, scene.environment)
+      : null;
   // A grown panda waves only its left hand: two raised arms read as hands up, and the Legend's
   // other fist keeps its staff upright, which a raised, turned fist could not hold along its grip.
   const waveArms = model.waves
@@ -624,7 +629,8 @@ export function mountPigScene(
       const waveArm = waveArms[i];
       if (!waveArm) return;
       if (soft && i === 0) {
-        soft.pose(fold, up, wag, follow, pet.body.scale);
+        const lay = soft.pose(fold, up, wag, follow, pet.body.scale);
+        sash?.drape(lay);
         return;
       }
       if (liveArms[i]) {

@@ -22,8 +22,14 @@ export interface PosedArm {
    * Draws the wave at `fold` (0 hanging as at rest, 1 up), `up` the shoulder's spring, the upper
    * arm's sway `wag`, the forearm's swing `follow`, and the body's breathing `scale`.
    */
-  pose(fold: number, up: number, wag: number, follow: number, scale: THREE.Vector3): void;
+  pose(fold: number, up: number, wag: number, follow: number, scale: THREE.Vector3): Lay | null;
 }
+
+/**
+ * Moves a point on the body's surface up onto the waving arm's root where the root now covers it,
+ * turning `normal` with it, so what is worn over the shoulder stays on top.
+ */
+export type Lay = (p: THREE.Vector3, normal: THREE.Vector3) => void;
 
 /** The arm it replaces (the right one; this draws its mirror on the left). */
 export interface SoftArmShape {
@@ -262,7 +268,7 @@ export function softArm(shape: SoftArmShape, body: Field): SoftArm {
         const on = fold > 0.001;
         flatten.swap(on);
         mesh.visible = on;
-        if (!on) return;
+        if (!on) return null;
         const k = THREE.MathUtils.smoothstep(fold, 0.2, 1);
         // The forearm leads and the elbow drops as it comes out, so the arm is always bent.
         const lead = THREE.MathUtils.smoothstep(fold, 0, 0.6);
@@ -369,6 +375,14 @@ export function softArm(shape: SoftArmShape, body: Field): SoftArm {
         position.needsUpdate = true;
         normal.needsUpdate = true;
         hoof.needsUpdate = true;
+        return (p, n) => {
+          const width = Math.max(melt(p.y), 0.02);
+          if (arm(p.x, p.y, p.z) >= width) return;
+          const joined: Field = (x, y, z) => smin(body(x, y, z), arm(x, y, z), width);
+          // Enough steps to climb out from the thickest part of the root.
+          settle(joined, p, 0, 16);
+          slope(joined, p.x, p.y, p.z, n).normalize();
+        };
       },
     };
   };

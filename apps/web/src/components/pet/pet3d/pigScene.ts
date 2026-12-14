@@ -4,7 +4,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { grinMesh, liveWave, waveFold } from "./liveWave";
 import { mountPigScene as mountGrownScene } from "./panda/pigScene";
-import { dressPig } from "./pigOutfit";
 import { pigModel, type PigModel, type PigStage } from "./pigShape";
 
 // PROTOTYPE: the pig at every stage as a real 3D figure, modeled on a soft clay toy (the
@@ -539,9 +538,10 @@ export function mountPigScene(
   canvas: HTMLCanvasElement,
   { body, still, stage }: { body: string; still: boolean; stage: PigStage },
 ): PigScene {
-  // The Adult is modeled and rigged like the grown panda (pigGrown.ts), so it runs in the panda's
-  // scene. The Legend still draws here.
-  if (stage === "adult") return mountGrownScene(canvas, { body, still, stage });
+  // A grown pig is modeled and rigged like the grown panda (pigGrown.ts), so it runs in the
+  // panda's scene.
+  if (stage === "adult" || stage === "legend")
+    return mountGrownScene(canvas, { body, still, stage });
   const model = pigModel(stage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
@@ -615,7 +615,6 @@ export function mountPigScene(
 
   const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
-  if (model.outfit) dressPig(model, { head: pet.head, body: pet.body }, scene.environment);
   const waveArms = model.waves
     ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
     : [];

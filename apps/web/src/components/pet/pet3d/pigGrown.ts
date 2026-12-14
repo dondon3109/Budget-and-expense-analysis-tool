@@ -415,8 +415,11 @@ export function grownPigPalette(body: string): Palette {
 
 let model: PandaModel | null = null;
 
-/** The grown pig, built once per page. */
-export function grownPigModel(): PandaModel {
+/**
+ * The grown pig, built once per page. The Legend is the same figure in its outfit (pigOutfit.ts),
+ * framed from further back for the top hat.
+ */
+export function grownPigModel(stage: "adult" | "legend"): PandaModel {
   model ??= buildModel(STAGE, figure());
-  return model;
+  return stage === "legend" ? { ...model, outfit: true, view: 1.2 } : model;
 }
