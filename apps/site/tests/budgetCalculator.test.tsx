@@ -11,6 +11,8 @@ import {
   SITEMAP_ENTRIES,
 } from "../src/seo/siteMetadata";
 import { BudgetCalculator } from "../src/views/tools/BudgetCalculator";
+import { BudgetCalculatorPage } from "../src/views/tools/BudgetCalculatorPage";
+import { BUDGET_CALCULATOR_FAQ } from "../src/views/tools/budgetCalculatorFaq";
 
 const CALCULATOR_PATH = "/tools/50-30-20-calculator";
 
@@ -28,6 +30,48 @@ describe("budget calculator route", () => {
 
   it("appears in the sitemap", () => {
     expect(SITEMAP_ENTRIES.map((entry) => entry.path)).toContain(CALCULATOR_PATH);
+  });
+
+  it("describes the calculator as a free web application", () => {
+    const graph = PUBLIC_ROUTE_METADATA[CALCULATOR_PATH].structuredData!["@graph"];
+    expect(graph.filter((node) => node["@type"] === "WebApplication")).toEqual([
+      expect.objectContaining({
+        "@id": "https://zoption.site/tools/50-30-20-calculator#calculator",
+        applicationCategory: "FinanceApplication",
+        isAccessibleForFree: true,
+        isPartOf: { "@id": "https://zoption.site/#website" },
+      }),
+    ]);
+  });
+});
+
+describe("BudgetCalculatorPage", () => {
+  afterEach(cleanup);
+
+  it("renders the same FAQ text that its FAQPage markup carries", () => {
+    render(<BudgetCalculatorPage />);
+    const graph = PUBLIC_ROUTE_METADATA[CALCULATOR_PATH].structuredData!["@graph"];
+    const faq = graph.find((node) => node["@type"] === "FAQPage");
+    const questions = faq?.mainEntity as {
+      name: string;
+      acceptedAnswer: { text: string };
+    }[];
+
+    expect(questions).toHaveLength(BUDGET_CALCULATOR_FAQ.length);
+    for (const question of questions) {
+      expect(screen.getByRole("heading", { level: 3, name: question.name })).toBeInTheDocument();
+      expect(screen.getByText(question.acceptedAnswer.text)).toBeInTheDocument();
+    }
+  });
+
+  it("shows the team byline and example rows from ₱15,000 to ₱100,000", () => {
+    render(<BudgetCalculatorPage />);
+
+    expect(screen.getByText(/By Zoption Personal Finance Team/)).toBeInTheDocument();
+    const rows = screen.getAllByRole("rowheader").map((cell) => cell.textContent);
+    expect(rows[0]).toBe("₱15,000");
+    expect(rows.at(-1)).toBe("₱100,000");
+    expect(rows).toHaveLength(9);
   });
 });
 
