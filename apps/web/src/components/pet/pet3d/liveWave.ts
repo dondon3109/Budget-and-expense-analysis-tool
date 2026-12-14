@@ -268,6 +268,9 @@ export function grinMesh(
   color: string,
   // How far it stands off the surface, so a tongue can lie just in front of a mouth.
   lift = 0.006,
+  // Only a part of the grin, for a tongue inside it: its half width as a share of the grin's,
+  // and where each of its columns starts, as a share of the way down the grin (`u` -1 to 1).
+  part?: { half: number; from: (u: number) => number },
 ) {
   const width = smile.halfWidth * 1.6;
   const height = (2 * width) / 1.6;
@@ -279,12 +282,14 @@ export function grinMesh(
     const positions: number[] = [];
     for (let j = 0; j <= rows; j += 1) {
       for (let i = 0; i <= columns; i += 1) {
-        const u = -1 + (2 * i) / columns;
+        const along = -1 + (2 * i) / columns;
+        const u = along * (part?.half ?? 1);
+        const from = part?.from(along) ?? 0;
         const edge = top - dip * (1 - u * u);
         const deep = (height - dip) * Math.max(0, 1 - u * u) ** 0.55;
         const { point, normal } = onSurface(
           u * width * (0.6 + 0.4 * open),
-          edge - (j / rows) * deep * open,
+          edge - (from + (j / rows) * (1 - from)) * deep * open,
         );
         positions.push(
           point[0] + normal[0] * lift - headAt.x,

@@ -46,9 +46,9 @@ function nose(model: PandaModel, snout: THREE.Object3D) {
     new THREE.SphereGeometry(1, 40, 24),
     new THREE.MeshPhysicalMaterial({
       color: "#0B0909",
-      roughness: 0.55,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.35,
+      roughness: 0.68,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.5,
       envMapIntensity: 0.6,
     }),
   );
