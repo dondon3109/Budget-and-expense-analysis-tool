@@ -175,6 +175,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // system finished the activity instead of popping the native stack,
       // closing the app whenever the user pressed back from a pushed screen.
       predictiveBackGestureEnabled: false,
+      // Play asks for a declaration and demo video whenever the bundle holds a
+      // foreground service permission. WorkManager (via expo-background-task)
+      // merges FOREGROUND_SERVICE in from its library manifest, although
+      // background sync runs as plain periodic work and never calls
+      // setForeground. Removing these in the merged manifest keeps them out.
+      blockedPermissions: [
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      ],
       ...(push ? { googleServicesFile: push.googleServicesFile } : {}),
     },
     plugins: [
