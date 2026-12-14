@@ -1,12 +1,11 @@
-import { PET_REACTION_MOTION, type PetReaction } from "@zoption/shared";
+import { PET_REACTION_MOTION, type PetHatchedStage, type PetReaction } from "@zoption/shared";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { grinMesh, liveWave, waveFold } from "./liveWave";
 import { mountPigScene as mountGrownScene } from "./panda/pigScene";
-import { pigModel, type PigModel, type PigStage } from "./pigShape";
+import { pigModel, type PigModel } from "./pigShape";
 
-// PROTOTYPE: the pig at every stage as a real 3D figure, modeled on a soft clay toy (the
+// PROTOTYPE: the young pig as a real 3D figure, modeled on a soft clay toy (the
 // shapes are in pigShape.ts): one seamless, smoothly blended body in matte pastel peach with a soft
 // velvet sheen, a deeper snout with deep nostrils, rose-brown split hooves, round soles or trotters,
 // wide-set glossy brown eyes with one highlight, a thin smile, and soft blush, lit like a bright
@@ -88,43 +87,6 @@ function pigColors(regions: Float32Array, o: Palette) {
 }
 
 /**
- * A raised arm shades the skin just behind it, the head or the body it passes in front of, the
- * way it blocks the light around it there (each bone of the arm an occluding capsule), so from the
- * side it reads as a limb held off the head rather than pressed flat on it. The shade is a deeper
- * tone of the skin's own color, never grey, `strength` strong and darkening at most `cap` of the
- * brightness, and it fades in softly, so from the front it leaves no band beside the arm. The
- * arm's own surface faces away from its axis, so it never shades itself.
- */
-const ARM_SHADE = { strength: 0.32, cap: 0.12, upperR: 0.4, foreR: 0.36 };
-const ARM_SHADE_GLSL = `uniform vec3 armA;
-uniform vec3 armB;
-uniform vec3 armC;
-uniform float armShade;
-float armCapsule( vec3 p, vec3 n, vec3 a, vec3 b, float r ) {
-	vec3 ab = b - a;
-	vec3 v = a + ab * clamp( dot( p - a, ab ) / dot( ab, ab ), 0.0, 1.0 ) - p;
-	float d = max( length( v ), r );
-	return saturate( dot( n, v / d ) ) * r * r / ( d * d );
-}
-vec3 armShading( vec3 p, vec3 n, vec3 color ) {
-	if ( armShade <= 0.0 ) return vec3( 1.0 );
-	float o = armCapsule( p, n, armA, armB, ${ARM_SHADE.upperR.toFixed(3)} ) + armCapsule( p, n, armB, armC, ${ARM_SHADE.foreR.toFixed(3)} );
-	float drop = min( armShade * smoothstep( 0.0, 1.0, saturate( o ) ), ${ARM_SHADE.cap.toFixed(3)} );
-	// Deepen toward the skin's own hue, then scale so the brightness falls by exactly \`drop\`.
-	const vec3 luma = vec3( 0.2126, 0.7152, 0.0722 );
-	float lum = max( dot( color, luma ), 1e-4 );
-	vec3 tint = mix( vec3( 1.0 ), color / lum, 0.35 * drop / ${ARM_SHADE.cap.toFixed(3)} );
-	return tint * ( 1.0 - drop ) * lum / max( dot( color * tint, luma ), 1e-4 );
-}`;
-/** The uniforms that place a raised arm's shade: its shoulder, elbow, and wrist, and strength. */
-const armShadeUniforms = () => ({
-  armA: { value: new THREE.Vector3() },
-  armB: { value: new THREE.Vector3() },
-  armC: { value: new THREE.Vector3() },
-  armShade: { value: 0 },
-});
-
-/**
  * Soft matte clay with a velvet sheen, like a flocked vinyl toy: light rolls off its edges in a
  * pale glow instead of a shine, and some of the surface color is added back everywhere, as light
  * scattering inside soft material would. The squared term adds back more of the color's own hue
@@ -139,12 +101,7 @@ function softSkin(o: Palette, waves: boolean) {
     sheenRoughness: 0.5,
     sheenColor: new THREE.Color(mix(o.body, "#FFF4EE", 0.6)),
   });
-  // A raised arm's shade on what lies just behind it (see `ARM_SHADE`): its shoulder, elbow, and
-  // wrist in view space, and how strongly it shades (0 while the arm rests).
-  const armShade = armShadeUniforms();
-  material.userData.armShade = armShade;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, armShade);
     // The hoof caps and soles: the hoof color cut at the hoof field's 0.5 level, antialiased over
     // one pixel, so the edge is as crisp as the eyes' however coarse the mesh is there. Where an
     // arm or a leg meets the body, an ear meets the head, and the head sits on the body, and down
@@ -175,16 +132,12 @@ function softSkin(o: Palette, waves: boolean) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;\n${ARM_SHADE_GLSL}`,
+        `#include <common>\nuniform vec3 hoofColor;\nuniform vec3 creaseColor;\nvarying vec3 vHoof;\nvarying vec3 vCrease;`,
       )
       .replace(
         "#include <color_fragment>",
         "#include <color_fragment>\n\tfloat hoofEdge = fwidth( vHoof.x ) * 0.75;\n\tfloat onHoof = smoothstep( 0.5 - hoofEdge, 0.5 + hoofEdge, vHoof.x );\n\tfloat split = exp( -abs( vHoof.y ) / 0.01 ) * smoothstep( 0.1, 0.9, vHoof.z ) * onHoof;\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, hoofColor, onHoof );\n\tfloat creaseReach = vCrease.x < 0.0 ? CREASE_UNDER : CREASE_OVER;\n\tfloat creaseDepth = vCrease.x < 0.0 ? CREASE_UNDER_DARK : CREASE_OVER_DARK;\n\tfloat creaseDark = CREASE_CORE_DARK * exp( -abs( vCrease.x ) / CREASE_CORE ) * vCrease.y + creaseDepth * exp( -abs( vCrease.x ) / creaseReach ) * vCrease.z + CREASE_BASE;\n\tvec3 creaseOcclusion = mix( vec3( 1.0 ), creaseColor, clamp( creaseDark, 0.0, 1.0 ) ) * ( 1.0 - 0.75 * split );",
       );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      "outgoingLight *= armShading( -vViewPosition, normal, diffuseColor.rgb );\n\t#include <opaque_fragment>",
-    );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.08 + diffuseColor.rgb * diffuseColor.rgb * 0.56;",
@@ -344,15 +297,7 @@ function mouth(model: PigModel, head: THREE.Object3D, headAt: THREE.Vector3) {
   open.add(inside);
   open.scale.setScalar(0.001);
   head.add(open);
-  const grin = grinMesh(
-    (x, y) => model.onSurface(x, y),
-    model.face.smile,
-    scale,
-    headAt,
-    "#5a1f2b",
-  );
-  head.add(grin);
-  return { smile, open, grin };
+  return { smile, open };
 }
 
 function buildPig(model: PigModel, o: Palette) {
@@ -375,8 +320,7 @@ function buildPig(model: PigModel, o: Palette) {
     bones[i]!.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
     if (parent >= 0) bones[parent]!.add(bones[i]!);
   });
-  const material = softSkin(o, model.waves);
-  const skin = new THREE.SkinnedMesh(geometry, material);
+  const skin = new THREE.SkinnedMesh(geometry, softSkin(o, model.waves));
   // It casts the floor shadow but takes none itself: a shadow map speckles a curved surface, and
   // the crease shading (`CREASE`) already darkens the folds more softly.
   skin.castShadow = true;
@@ -391,7 +335,7 @@ function buildPig(model: PigModel, o: Palette) {
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
   const eyes = [eye(-1, model, head, headAt), eye(1, model, head, headAt)];
-  const { smile, open, grin } = mouth(model, head, headAt);
+  const { smile, open } = mouth(model, head, headAt);
 
   return {
     root,
@@ -405,8 +349,6 @@ function buildPig(model: PigModel, o: Palette) {
     eyes,
     smile,
     open,
-    grin,
-    armShade: material.userData.armShade as ReturnType<typeof armShadeUniforms>,
   };
 }
 
@@ -458,20 +400,17 @@ const WAVE = 1.6;
  * pigShape.ts) the shortest way from hanging to raised, so it sweeps out and up beside the body:
  * raised, it leans out from upright by its stage's `wavePose` and tips `ahead` forward, so the paws
  * come up wide of the face, its forearm curling back in by the pose's curl. Raised, the whole arm
- * sways out and in by `sway`, `rate` times a second, the elbow held.
+ * sways out and in by `sway`, `rate` times a second.
  */
 export const WAVE_POSE = {
   ahead: 0.05,
   sway: 0.2,
   rate: 2.6,
-  // How far (seconds) a lively wave's forearm trails its shoulder's sway.
-  lag: 0.045,
 } as const;
 
 /**
- * A waving arm's raised turn, and the turn that sets its forearm on the upper arm's line curled by
- * the pose's curl, both in the arm's own frame: its rest bend is taken out as it lifts, the curl
- * put in, and the elbow holds through the wag.
+ * A waving arm's raised turn, and the turn that sets its forearm on the upper arm's line, both in
+ * the arm's own frame: its rest bend is taken out as it lifts.
  */
 function waveArm(model: PigModel, i: number) {
   const side = i === 0 ? -1 : 1;
@@ -481,37 +420,11 @@ function waveArm(model: PigModel, i: number) {
   );
   const upper = elbow.clone().sub(shoulder).normalize();
   const forearm = new THREE.Vector3(...model.hands[i]!.wrist).sub(elbow).normalize();
-  const { lean, curl, ahead, flex } = model.wavePose ?? {
-    lean: 1.1,
-    curl: 0,
-    ahead: WAVE_POSE.ahead,
-    reach: 0,
-    twist: 0,
-    flex: 0,
-    grow: 0,
-    slim: 0,
-  };
+  const { lean, ahead } = model.wavePose;
   const up = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), ahead).normalize();
-  const raised = new THREE.Quaternion().setFromUnitVectors(upper, up);
-  // The curl turns the raised arm's line on toward upright, about an axis taken back into the
-  // arm's rest frame.
-  const axis = up
-    .clone()
-    .cross(new THREE.Vector3(0, 1, 0))
-    .normalize();
-  const back = raised.clone().invert();
-  const curled = upper.clone().applyAxisAngle(axis.applyQuaternion(back), curl);
-  // The forearm then tips toward the viewer by `flex`, so the hoof's sole faces the camera.
-  const flexed = curled
-    .clone()
-    .applyQuaternion(raised)
-    .add(new THREE.Vector3(0, 0, flex))
-    .normalize()
-    .applyQuaternion(back);
   return {
-    raised,
-    forearm,
-    straight: new THREE.Quaternion().setFromUnitVectors(forearm, flexed),
+    raised: new THREE.Quaternion().setFromUnitVectors(upper, up),
+    straight: new THREE.Quaternion().setFromUnitVectors(forearm, upper),
   };
 }
 
@@ -536,7 +449,7 @@ function lifted(waving: number, fall: number, length: number) {
  */
 export function mountPigScene(
   canvas: HTMLCanvasElement,
-  { body, still, stage }: { body: string; still: boolean; stage: PigStage },
+  { body, still, stage }: { body: string; still: boolean; stage: PetHatchedStage },
 ): PigScene {
   // A grown pig is modeled and rigged like the grown panda (pigGrown.ts), so it runs in the
   // panda's scene.
@@ -568,7 +481,6 @@ export function mountPigScene(
   const camera = new THREE.PerspectiveCamera(25, canvas.clientWidth / canvas.clientHeight, 0.1, 50);
   camera.position.set(0, 2.0 * model.view, 9.4 * model.view);
   camera.lookAt(0, 1.66 * model.view, 0.2);
-  camera.updateMatrixWorld();
 
   // Bright white studio lighting like a product shot: a strong key low from the right that leaves
   // the left side in warm shade, a rim behind, a glow along the right edge, and a little bounce
@@ -615,30 +527,7 @@ export function mountPigScene(
 
   const pet = buildPig(model, pigPalette(body));
   scene.add(pet.root);
-  const waveArms = model.waves
-    ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
-    : [];
-  // Where each elbow rests along its upper arm; a raised arm reaches by sliding it out.
-  const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
-  // Each wrist in its forearm's frame, for the raised arm's shade.
-  const wristFromElbow = model.hands.map(({ wrist }, i) =>
-    new THREE.Vector3(...wrist).sub(new THREE.Vector3(...model.bones[10 + i]!.at)),
-  );
-  // A lively wave's arms follow their own path (liveWave.ts) instead of blending a raised pose in.
-  const live = model.wavePose?.live;
-  const liveArms = waveArms.map((waving, i) => {
-    if (!waving || !live) return undefined;
-    return liveWave(
-      i === 0 ? -1 : 1,
-      new THREE.Vector3(...model.bones[6 + i]!.at),
-      new THREE.Vector3(...model.bones[10 + i]!.at),
-      new THREE.Vector3(...model.hands[i]!.wrist),
-      new THREE.Vector3(...model.hands[i]!.front),
-      live,
-    );
-  });
-  const armTurn = new THREE.Quaternion();
-  const foreTurn = new THREE.Quaternion();
+  const waveArms = model.waves ? [waveArm(model, 0), waveArm(model, 1)] : [];
   const turn = new THREE.Quaternion();
   const swayAxis = new THREE.Vector3();
 
@@ -657,8 +546,6 @@ export function mountPigScene(
   let waveLength = WAVE;
   let upFrom = 0;
   let lastUp = 0;
-  let foldFrom = 0;
-  let lastFold = 0;
   // How high the pet was when a tap restarted its hop, so it hops on from there, not the floor.
   let liftFrom = 0;
   let lastLift = 0;
@@ -683,12 +570,10 @@ export function mountPigScene(
       const p = (t - reaction.start) / (motion.ms / 1000);
       if (p >= 1) reaction = null;
       else {
-        // A lively wave keeps its feet planted: it leans into the wave instead of hopping.
-        const hops = !(live && reaction.kind === "happy");
-        lift = hops ? -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view : 0;
+        lift = -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view;
         lift += liftFrom * (1 - THREE.MathUtils.smoothstep(p, 0, 0.35));
-        tilt = hops ? (keyed(motion.at, motion.tilt, p) * Math.PI) / 180 : 0;
-        squash = hops ? keyed(motion.at, motion.squash, p) : 0;
+        tilt = (keyed(motion.at, motion.tilt, p) * Math.PI) / 180;
+        squash = keyed(motion.at, motion.squash, p);
         if (reaction.kind === "happy" || reaction.kind === "combo") joy = Math.sin(Math.PI * p);
       }
     }
@@ -740,42 +625,19 @@ export function mountPigScene(
     const waving = t - waveStart;
     let up = 0;
     let wag = 0;
-    let follow = 0;
-    let hold = 0;
     let cheer = 0;
-    let fold = 0;
     if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
       up = Math.max(lifted(waving, 0.5, waveLength), upFrom * (1 - smoothstep(waving, 0, 0.3)));
-      fold = waveFold(waving, waveLength, foldFrom);
       const wagging =
         smoothstep(waving, 0.3, 0.55) *
         (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
-      // A lively wave's forearm swings a beat behind its upper arm, so the hand trails each swing.
-      follow = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);
-      // Its eyes squint shut happily as the arm comes up and stay so until it starts down.
-      hold = live
-        ? smoothstep(waving, 0.05, 0.15) *
-          (1 - smoothstep(waving, waveLength - 0.4, waveLength - 0.1))
-        : 0;
       // The pet keeps smiling while it waves, not only for the hop.
       cheer =
         smoothstep(waving, 0, 0.12) * (1 - smoothstep(waving, waveLength - 0.45, waveLength - 0.1));
     }
     lastUp = up;
-    lastFold = fold;
-    const { bodyLean = 0 } = model.wavePose ?? {};
-    // A lively wave leans the body and tilts the head toward the waving arm as it rises, the head
-    // a little further and a moment later, and bobs the body down a touch on each swing; the
-    // turn is about the feet, so they stay planted.
-    if (bodyLean) {
-      const toward = waveArms[0] ? -1 : 1;
-      const eased = THREE.MathUtils.smootherstep(Math.min(up, 1), 0, 1);
-      pet.root.rotation.z += -toward * bodyLean * eased;
-      pet.head.rotation.z += -toward * bodyLean * 1.4 * eased;
-      pet.root.position.y -= bodyLean * 0.12 * eased * Math.abs(wag);
-    }
     pet.arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       // Set whole: the wave's turn below leaves the arm turned about y, which must not carry over.
@@ -788,51 +650,13 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      const liveArm = liveArms[i];
-      if (liveArm) {
-        const raised = Math.min(liveArm(up, wag, follow, fold, armTurn, foreTurn), 1);
-        arm.quaternion.premultiply(armTurn);
-        arm.scale.setScalar(1);
-        arm.position.y += live!.lift * raised;
-        pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar(1 + live!.reach * raised);
-        pet.forearms[i]!.scale.setScalar(1);
-        pet.forearms[i]!.quaternion.copy(foreTurn);
-        return;
-      }
       // The arm turns to its raised pose, straightening as it goes, and sways with the wag.
       arm.quaternion.premultiply(turn.identity().slerp(waveArm.raised, up));
       arm.quaternion.premultiply(
         turn.setFromAxisAngle(swayAxis.set(0, 0, side), wag * WAVE_POSE.sway),
       );
-      // Raised, the upper arm stretches by the pose's `reach`, so a short arm's hoof clears the
-      // head, and the wrist turns about the forearm by its `twist`, so the hoof faces the viewer.
-      const { reach = 0, twist = 0, grow = 0, slim = 0 } = model.wavePose ?? {};
-      const raised = Math.min(up, 1);
-      // A raised arm slims by `slim`, so the thick root it swings out of the body shows no ball,
-      // and its forearm swells by `grow` past that, so the two read as one even limb and the hoof
-      // reads. The elbow is set back out by the slimming, so the arm keeps its length.
-      const thin = 1 - slim * raised;
-      arm.scale.setScalar(thin);
-      pet.forearms[i]!.position.copy(elbowAt[i]!).multiplyScalar((1 + reach * raised) / thin);
-      pet.forearms[i]!.scale.setScalar((1 + grow * raised) / thin);
-      pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, raised);
-      pet.forearms[i]!.quaternion.multiply(
-        turn.setFromAxisAngle(waveArm.forearm, -side * twist * raised),
-      );
+      pet.forearms[i]!.quaternion.identity().slerp(waveArm.straight, Math.min(up, 1));
     });
-
-    // A raised arm shades what lies just behind it, in view space, fading in as it rises.
-    const shading = waveArms.findIndex((waving) => waving);
-    const raisedBy = shading >= 0 && live ? Math.min(lastUp, 1) : 0;
-    pet.armShade.armShade.value = ARM_SHADE.strength * raisedBy;
-    if (raisedBy > 0) {
-      pet.root.updateMatrixWorld(true);
-      const view = camera.matrixWorldInverse;
-      const fore = pet.forearms[shading]!;
-      pet.arms[shading]!.getWorldPosition(pet.armShade.armA.value).applyMatrix4(view);
-      fore.getWorldPosition(pet.armShade.armB.value).applyMatrix4(view);
-      fore.localToWorld(pet.armShade.armC.value.copy(wristFromElbow[shading]!)).applyMatrix4(view);
-    }
 
     // The snout squishes on landing and twitches on its own every few seconds.
     if (t > twitchAt + 0.45) twitchAt = t + 2.5 + Math.random() * 4;
@@ -842,15 +666,10 @@ export function mountPigScene(
     pet.snout.position.y = snoutY + twitching * 0.012;
     pet.snout.rotation.z = twitching * 0.05;
 
-    // The mouth opens into a happy smile with the joy curve. A lively wave grins instead (see
-    // `grinMesh`), its top edge taking over from the smile line.
-    const openness = Math.max(joy, cheer * 0.8, 0);
-    const grin = live ? openness : 0;
-    const open = live ? 0 : openness;
+    // The mouth opens into a happy smile with the joy curve.
+    const open = Math.max(joy, cheer * 0.8, 0);
     pet.open.scale.set(open, open, open || 0.001);
-    pet.grin.visible = grin > 0.02;
-    pet.grin.morphTargetInfluences![0] = 1 - grin;
-    pet.smile.scale.setScalar(1 - Math.max(open, grin) * 0.9);
+    pet.smile.scale.setScalar(1 - open * 0.9);
 
     // The shadow shrinks while the pet is up.
     const s = 1 - lift * 0.9;
@@ -861,10 +680,8 @@ export function mountPigScene(
     // shut into happy arches; the highlight goes with the open eye.
     if (t > blinkAt + 0.16) blinkAt = t + 2.5 + Math.random() * 3.5;
     const blink = t > blinkAt ? Math.sin(Math.PI * Math.min((t - blinkAt) / 0.16, 1)) : 0;
-    // A lively wave holds the happy squint while its arm is up (`hold`), easing open after.
-    const squint = Math.max(joy, hold);
-    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - squint * 1.6));
-    const arched = THREE.MathUtils.smoothstep(squint, 0.3, 0.6);
+    const eyeOpen = Math.max(0.02, Math.min(1 - blink * 0.88, 1 - joy * 1.6));
+    const arched = THREE.MathUtils.smoothstep(joy, 0.3, 0.6);
     for (const eye of pet.eyes) {
       eye.bead.scale.y = eye.size * eyeOpen;
       eye.spark.visible = eyeOpen > 0.45;
@@ -910,7 +727,6 @@ export function mountPigScene(
       if (waving < waveLength - 0.5) waveLength = waving + WAVE - 0.3;
       else {
         upFrom = waving < waveLength ? lastUp : 0;
-        foldFrom = waving < waveLength ? lastFold : 0;
         waveStart = now;
         waveLength = WAVE;
       }

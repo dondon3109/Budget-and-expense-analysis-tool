@@ -1,9 +1,9 @@
 import type { PetHatchedStage } from "@zoption/shared";
 
-import type { LiveWavePose } from "./liveWave";
 import type { Vec3 } from "./sdfMesh";
 
-// The pig's stages: each one's proportions, which pigShape.ts builds the figure from.
+// The young pig's stages: each one's proportions, which pigShape.ts builds the figure from. A grown
+// pig is modeled outright (pigGrown.ts).
 
 /**
  * The Baby's proportions, fitted to the reference toy's photo (its outline and where its features
@@ -16,11 +16,6 @@ const BABY = {
   headRz: 0.92,
   headTaper: 0.21,
   headP: 2.2,
-  // Swellings melted onto the skull over `lobeBlend` (in head space): each an ellipsoid at
-  // (`x`, `y`, `z`) with radii (`rx`, `ry`, `rz`), mirrored across the middle when `x` is not 0.
-  // A grown pig's full cheeks, round back of the skull, and domed crown are drawn this way.
-  headLobes: [] as readonly (readonly [number, number, number, number, number, number])[],
-  lobeBlend: 0.2,
   // The head and everything on it (ears, snout, eyes, mouth, blush) is modeled at the Baby's size
   // around the head's middle (head space); an older pig's is scaled by `headScale` around `headY`.
   headScale: 1,
@@ -37,18 +32,8 @@ const BABY = {
   tummyRy: 0.55,
   tummyRz: 0.6,
   tummyBlend: 0.3,
-  // A swelling of the back melted in like the tummy: its middle height and depth (z) and its half
-  // width, height, and depth (all 0: none).
-  back: [0, 0, 0, 0, 0] as readonly [number, number, number, number, number],
   // How wide a blend melts each leg into the body.
   legBlend: 0.06,
-  // A standing pig's arm that hugs the body's side (see `pigArm`): how far off the body it lies, as
-  // a share of its thickness (0: it follows its bowed curve and settles instead).
-  hug: 0,
-  // A haunch over each leg's top, melted into it: an ellipsoid's middle height and depth (z) and
-  // its half width, height, and depth, so from the side the rump flows into a round thigh rather
-  // than tucking into the leg (all 0: the leg alone).
-  haunch: [0, 0, 0, 0, 0] as readonly [number, number, number, number, number],
   // Each arm follows a curve from the shoulder, sunk into the body's side under the cheek (so its
   // top never rises toward the neck in a shrug), bowed out toward the elbow point (which it does
   // not reach) so it hugs the side, to the wrist on the belly. It tapers only gently from `armR`
@@ -84,31 +69,12 @@ const BABY = {
   // and skinned apart from the body, like a jointed toy's, and turns about the center of the ball
   // at its root, so the ball turns in place in its cup and no skin stretches.
   waves: false,
-  // Whether a tap waves only the left arm (the viewer's left), the other resting at its side.
-  oneHand: false,
   // How much the breath scales the body across, up, and forward (about the floor).
   breath: [0.012, 0.02, 0.012] as Vec3,
-  // A waving arm's raised pose (see `wavePose` on the model): its lean out from upright and its
-  // forearm's curl back in (radians). The Juvenile's short arm waves straight and wide.
+  // A waving arm's raised pose (see `waveArm` in pigScene.ts): its lean out from upright
+  // (radians), and how far it tips forward so its hoof can clear the face.
   waveLean: 1.1,
-  waveCurl: 0,
-  // How far a raised arm tips forward (negative: back), so its hoof can clear the face.
   waveAhead: 0.05,
-  // How much longer a raised arm's upper arm stretches (a share of its length), and how far its
-  // wrist turns about the forearm (radians).
-  waveReach: 0,
-  waveTwist: 0,
-  // How far a raised arm's forearm tips toward the viewer, as a share of its length.
-  waveFlex: 0,
-  // How much a raised arm's forearm swells, and how much its whole arm slims, as shares of its
-  // size: slimmed, the thick root it swings out of the body is no wider than the forearm.
-  waveGrow: 0,
-  waveSlim: 0,
-  // A lively wave (null: the arm swings up whole to its raised pose and wags there): the path its
-  // upper arm and forearm follow (see liveWave.ts), and how far the body leans toward the waving
-  // arm (radians). A lively wave also grins, holds a happy squint, and keeps its feet planted.
-  waveLive: null as LiveWavePose | null,
-  waveBodyLean: 0,
   // Where the skin blends from the upper arm to the forearm: from and to, as a share of the arm's
   // length past the elbow (negative is before it). A waving arm's forearm wags, and a thick arm
   // needs a wide blend there, or the inside of its elbow crumples.
@@ -123,16 +89,10 @@ const BABY = {
   hoofStart: -0.02,
   hoofPoint: 0.3,
   hoofBack: 0.1,
-  // How far a trotter's split turns from facing forward to facing the body (0 to 1), so from
-  // behind its two toes lie one behind the other instead of showing as two prongs.
-  hoofIn: 0,
   // A standing pig's arm instead ends in a round mitten: the arm narrows from `armR` to `handR` at
   // the wrist and swells again to `pawR` over its last `pawLen` (0: no mitten, the Baby's taper).
   pawR: 0,
   pawLen: 0.3,
-  // How the mitten arm's narrowing is spread along it: 1 evenly, 2 mostly past the elbow, so the
-  // upper arm stays full and the forearm narrows toward the wrist.
-  armTaper: 1,
   // How far out (sideways) a mitten arm bows at its middle, off the straight shoulder-to-paw line.
   armBow: 0.04,
   // A mitten paw's trotter: two blunt toes side by side down its end, each `toeR` of the paw's
@@ -194,8 +154,6 @@ const BABY = {
   // and the soft floor shadow's width, depth, and how far forward it sits.
   view: 1,
   shadow: [3.4, 1.9, 0.25] as Vec3,
-  // Whether it wears the Legend's outfit (pigOutfit.ts).
-  outfit: false,
 };
 
 export type PigShape = typeof BABY;
@@ -268,155 +226,7 @@ const JUVENILE: PigShape = {
   shadow: [2.6, 1.4, 0.15],
 };
 
-/**
- * The Juvenile grown up. The Adult itself is now modeled outright (pigGrown.ts); these proportions
- * remain only as the base of the Legend, until it moves onto the grown figure too.
- */
-const ADULT: PigShape = {
-  ...JUVENILE,
-  // An upright bean in the panda's proportions: the head is a little over a third of its height.
-  headY: 3.03,
-  headScale: 0.78,
-  // A deeper jaw, so the chin sits about two fifths of the way down like the panda's and the
-  // cheeks fill down to the shoulders.
-  headRy: 1.12,
-  // A narrower skull, so the head is about as wide as the panda's. The ears sit a little higher
-  // and fold outward, so from behind they stand clear of the skull rather than hugging it.
-  headRx: 1.06,
-  earX: 0.74,
-  earUp: 0.3,
-  earFoldX: 0.22,
-  // The head is shaped by its form, not by lines: the jaw juts a little over the throat so a soft
-  // shadow falls under it, full low cheeks stand just past the neck so the outline dips in a soft
-  // notch under them, and the back of the skull and the crown round out a little.
-  headLobes: [
-    [0, 0.15, -0.4, 0.8, 0.6, 0.6],
-    [0, 0.78, -0.1, 0.55, 0.38, 0.55],
-    [0, -0.64, 0.42, 0.7, 0.38, 0.5],
-    [0.6, -0.3, 0.15, 0.52, 0.42, 0.5],
-  ],
-  lobeBlend: 0.3,
-  // A chubby bean like the panda's: the torso stands upright and the belly swells to its widest
-  // low down, just above short stubby legs with a clear gap between them from the front. From the
-  // side the belly bulges a little forward.
-  bodyY: 1.82,
-  bodyRx: 0.9,
-  bodyRy: 1.02,
-  bodyRz: 0.76,
-  bodyTaper: 0.45,
-  tummyY: 1.12,
-  tummyZ: 0.42,
-  tummyRx: 1.2,
-  tummyRy: 0.5,
-  tummyRz: 0.5,
-  // A rounded back low down, so from the side the body bulges well behind the skull, like the
-  // panda's, rather than running flush with it in one slab.
-  back: [1.6, -0.48, 0.65, 0.6, 0.45],
-  shoulderX: 0.76,
-  shoulderZ: 0.12,
-  yoke: [0.4, 0.15, 0.15, 0.28],
-  shoulderY: 2.0,
-  elbowX: 0.98,
-  elbowY: 1.5,
-  elbowZ: 0.35,
-  // Plump arms start at the shoulders and rest against the sides of the belly (`hug`): from the
-  // side each hangs at about the middle of the body's depth or a little forward, its hoof down
-  // on the side of the belly. Each is a round tube, full to the elbow, its forearm narrowing to
-  // about four fifths of that at the wrist so a raised arm reads as a limb, then a short dark hoof
-  // cap (`hoofStart`).
-  wristX: 0.88,
-  wristY: 1.2,
-  wristZ: 0.35,
-  armR: 0.3,
-  handR: 0.19,
-  armTaper: 2,
-  pawR: 0.2,
-  hoofStart: 0.12,
-  hipX: 0.55,
-  hipY: 1.1,
-  hipZ: 0.09,
-  footX: 0.56,
-  footY: 0.37,
-  footZ: 0.27,
-  legR: 0.42,
-  footR: 0.41,
-  trotter: 0.18,
-  // The arm's ball melts wide into the arm, so the top of the shoulder is one rounded cap with no
-  // flat cut where the arm leaves the body.
-  ballBlend: 0.5,
-  shoulderBlend: 0.3,
-  top: 4.2,
-  box: [1.85, 1.35, 1.6],
-  view: 1.14,
-  shadow: [3.1, 1.7, 0.17],
-  // One arm waves, its upper arm out and up and its forearm curled up from the elbow to about
-  // ear height beside the head; two raised arms read as hands up.
-  oneHand: true,
-  // A tall body breathes forward: scaled up or out about the floor, it would pull its shoulders
-  // away from the head and widen its hips with every breath.
-  breath: [0.005, 0.005, 0.025],
-  waveLean: 0.75,
-  waveCurl: 0.95,
-  yokeEnd: 0.92,
-  // The hooves sit on the belly, mostly forward of it, so from the side they stay behind its front.
-  armRest: 0.35,
-  restOut: 0.2,
-  // The jaw melts into the chest and the nape into the back (`neckBack`) over narrow blends, so
-  // the outline dips in a soft neck under the cheeks and behind the skull, one smooth curve with
-  // no crease; the shoulders' slope (`yoke`) starts low enough that the cheeks stand past it.
-  chinBlend: 0.42,
-  neckBack: 0.45,
-  armBow: 0.2,
-  tummyBlend: 0.5,
-  restFrom: 0.15,
-  restOver: 0.4,
-  ballR: 1.0,
-  waveAhead: -1.6,
-  // A rounder skull, so the crown arches instead of reading as a flat-topped block.
-  headP: 2.0,
-  // The belly's underside rounds into the thighs in one curve, not a shelf over the legs, and
-  // from the side the rump fills into the thigh with a soft fillet, not a notch.
-  legBlend: 0.2,
-  // Deep haunches, narrow across, so from the side the rump and belly flow into round thighs with
-  // no notch over the legs, while from the front the legs stay as wide as before.
-  haunch: [0.9, 0.08, 0.3, 0.45, 0.36],
-  hug: 0.05,
-  // The older wave's raised pose, which the lively wave (`waveLive`) replaces for this stage.
-  waveReach: 1.6,
-  waveTwist: 1.6,
-  waveFlex: 0.2,
-  waveGrow: 0,
-  waveSlim: 0.1,
-  // The hooves' split faces the body, so from behind no two prongs show.
-  hoofIn: 1,
-  // A lively wave: the shoulder barely rises and the upper arm stands about 50 degrees out from
-  // upright, tipped about 11 degrees back, and reaches about a quarter longer, so the hoof waves
-  // just under eye height with the armpit under the chin. The forearm leans well back too, so
-  // from the side the arm crosses only the back of the skull and the hoof sits behind the ear
-  // with a clear gap, never touching it or the face. The forearm
-  // does the waving: it tips a little in over the head's side and opens about 35 degrees
-  // outward. The hoof rolls its split outward, so from the side only the toes' rim shows, not
-  // the dark sole. The upper arm sways only a little, and the body leans about 3 degrees toward it.
-  waveLive: {
-    rise: 36,
-    ahead: -0.2,
-    foreAhead: -1.2,
-    bendIn: 62,
-    bendOut: 22,
-    reach: 0.55,
-    lift: 0.15,
-    sway: 4,
-    palmOut: 0.6,
-  },
-  waveBodyLean: 0.06,
-};
-
-/** The Legend: the Adult in its outfit, framed taller for the top hat. */
-const LEGEND: PigShape = { ...ADULT, outfit: true, view: 1.2 };
-
-export const SHAPES: Record<PetHatchedStage, PigShape> = {
+export const SHAPES: Record<Extract<PetHatchedStage, "baby" | "juvenile">, PigShape> = {
   baby: BABY,
   juvenile: JUVENILE,
-  adult: ADULT,
-  legend: LEGEND,
 };

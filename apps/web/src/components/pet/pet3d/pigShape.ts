@@ -1,6 +1,5 @@
 import type { PetHatchedStage } from "@zoption/shared";
 
-import type { LiveWavePose } from "./liveWave";
 import { pigArm } from "./pigArm";
 import { SHAPES, type PigShape } from "./pigStages";
 import {
@@ -43,8 +42,8 @@ import {
 // head with full cheeks on a chubby round body, ears that rise from the top corners and flop
 // forward, little arms resting on the belly ending in split hooves, stubby legs, and a short snout
 // with deep nostrils. The Baby sits with its legs stretched forward showing round soles; the
-// Juvenile is the same toy a little older, standing on its legs, and the Adult older again, taller
-// on longer legs. Every part melts into its neighbor (`smin`), so the figure is one seamless piece
+// Juvenile is the same toy a little older, standing on its legs (a grown pig is modeled in
+// pigGrown.ts). Every part melts into its neighbor (`smin`), so the figure is one seamless piece
 // with soft creases, like the toy; the Baby's arms (pigArm.ts) melt in only at the shoulder, and a
 // standing pig's are jointed pieces of their own.
 //
@@ -53,7 +52,7 @@ import {
 export type Field = (x: number, y: number, z: number) => number;
 
 /** The stages that draw as the 3D pig. */
-export type PigStage = PetHatchedStage;
+export type PigStage = Extract<PetHatchedStage, "baby" | "juvenile">;
 
 export type { PigShape };
 
@@ -150,41 +149,12 @@ export interface PigModel {
   };
   /** Whether a tap waves the arms (only arms that hang clear of the body can). */
   waves: boolean;
-  /** Whether a tap waves only the left arm, the right one resting at its side. */
-  oneHand: boolean;
   /** How much the breath scales the body across, up, and forward (about the floor). */
   breath: Vec3;
-  /**
-   * Whether a waving arm rises straight from the shoulder, its elbow kept at its rest bend (a
-   * mittened panda's soft limb), rather than folding its forearm over the other way.
-   */
-  straightWave?: boolean;
-  /**
-   * A standing pig's raised arm: how far it leans out from upright, and how far its forearm then
-   * curls back in toward upright (radians), so it waves in a soft curve rather than a rod, how
-   * far it tips forward, how much longer its upper arm stretches while raised (a share of its
-   * length), how far its wrist turns about the forearm (radians), and how far its forearm then
-   * tips toward the viewer (a share of its length), so the hoof's sole faces the camera, and how
-   * much its forearm swells and its whole arm slims while raised (shares of their size).
-   */
-  wavePose?: {
-    lean: number;
-    curl: number;
-    ahead: number;
-    reach: number;
-    twist: number;
-    flex: number;
-    grow: number;
-    slim: number;
-    live?: LiveWavePose;
-    bodyLean?: number;
-  };
-  /** Each forearm's wrist (left, right) and which way its hoof's front (the toe split) faces. */
-  hands: readonly { wrist: Vec3; front: Vec3 }[];
-  /** Whether it wears the Legend's outfit, and the body and skull fields the outfit is fitted to. */
-  outfit: boolean;
-  torso: Field;
-  skull: Field;
+  /** A raised arm's lean out from upright (radians), and how far it tips forward. */
+  wavePose: { lean: number; ahead: number };
+  /** Each forearm's wrist (left, right). */
+  hands: readonly { wrist: Vec3 }[];
   /** The camera's distance as a share of the Baby's view, and the floor shadow's size and place. */
   view: number;
   shadow: Vec3;
@@ -219,24 +189,18 @@ function buildModel(S: PigShape): PigModel {
   /** A head-space point placed on the figure. */
   const fromHead = (p: Vec3): Vec3 => [p[0] * hs, S.headY + p[1] * hs, p[2] * hs];
 
-  const [by, bz, brx, bry, brz] = S.back;
   const torso = (x: number, y: number, z: number) => {
-    let d = smin(
+    const d = smin(
       egg(x, y - S.bodyY, z - 0.02, S.bodyRx, S.bodyRy, S.bodyRz, S.bodyTaper, S.bodyP),
       ellipsoid(x, y - S.tummyY, z - S.tummyZ, S.tummyRx, S.tummyRy, S.tummyRz),
       S.tummyBlend,
     );
-    if (brx) d = smin(d, ellipsoid(x, y - by, z - bz, brx, bry, brz), S.tummyBlend);
     return smax(d, 0.03 - y, 0.16);
   };
 
-  /** The skull, in head space, with its lobes melted on. */
-  const skull = (x: number, y: number, z: number) => {
-    let d = egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
-    for (const [lx, ly, lz, rx, ry, rz] of S.headLobes)
-      d = smin(d, ellipsoid(lx ? Math.abs(x) - lx : x, y - ly, z - lz, rx, ry, rz), S.lobeBlend);
-    return d;
-  };
+  /** The skull, in head space. */
+  const skull = (x: number, y: number, z: number) =>
+    egg(x, y, z, S.headRx, S.headRy, S.headRz, S.headTaper, S.headP);
 
   /**
    * A leg on `side`: a short thick stump from the hip, either stretched forward to a flat round
@@ -247,23 +211,15 @@ function buildModel(S: PigShape): PigModel {
     const foot = mirror(side, [S.footX, S.footY, S.footZ]);
     const dir = unit(sub(foot, hip));
     const cone = roundCone(hip, foot, S.legR, S.footR);
-    const [hy, hz, hrx, hry, hrz] = S.haunch;
-    const thigh: Vec3 = [hip[0], hy, hz];
-    const stump: Field = hrx
-      ? (x, y, z) =>
-          smin(cone(x, y, z), ellipsoid(x - thigh[0], y - hy, z - hz, hrx, hry, hrz), S.legBlend)
-      : cone;
     const [fx, fy, fz] = foot;
     return {
       foot,
       dir,
-      bound: hrx
-        ? bound([hip, foot, thigh], [S.legR, S.footR, Math.max(hrx, hry, hrz)])
-        : bound([hip, foot], [S.legR, S.footR]),
+      bound: bound([hip, foot], [S.legR, S.footR]),
       distance(x: number, y: number, z: number) {
-        if (S.stands) return smax(stump(x, y, z), -y, 0.08);
+        if (S.stands) return smax(cone(x, y, z), -y, 0.08);
         const along = (x - fx) * dir[0] + (y - fy) * dir[1] + (z - fz) * dir[2];
-        return smax(stump(x, y, z), along - 0.13, 0.1);
+        return smax(cone(x, y, z), along - 0.13, 0.1);
       },
     };
   }
@@ -368,8 +324,7 @@ function buildModel(S: PigShape): PigModel {
     if (!yr)
       return (x, y, z) => Math.hypot(x - shoulder[0], y - shoulder[1], z - shoulder[2]) - cupR;
     // The slope ends `yokeEnd` of the ball: just over it, so the outline runs from the neck down
-    // over the shoulder into the arm with no notch where the ball would stand proud of the body;
-    // or, on a grown pig, inside it, so the shoulder a raised arm leaves behind still slopes.
+    // over the shoulder into the arm with no notch where the ball would stand proud of the body.
     const overBall = S.armR * S.ballR * S.yokeEnd;
     return roundCone([(side ? 1 : -1) * yx, S.shoulderY + up, yz], shoulder, yr, overBall);
   });
@@ -383,15 +338,6 @@ function buildModel(S: PigShape): PigModel {
       ? S.chinBlend + (S.neckBack - S.chinBlend) * smooth(0.35, -0.2, z)
       : S.chinBlend;
     return smin(torso(x, y, z), head(x, y, z), neck);
-  };
-  /**
-   * The body with its shoulders, which the sash is laid on: the head's blend included, since a
-   * full neck swells over the top of the chest and would swallow a band laid on the torso alone.
-   */
-  const shoulders: Field = (x, y, z) => {
-    let d = trunk(x, y, z);
-    if (S.waves) for (const cup of cups) d = smin(d, cup(x, y, z), S.shoulderBlend);
-    return d;
   };
   const legs = [leg(-1), leg(1)];
   const ears = [ear(-1), ear(1)];
@@ -629,24 +575,9 @@ function buildModel(S: PigShape): PigModel {
     ],
     face,
     waves: S.waves,
-    oneHand: S.oneHand,
     breath: S.breath,
-    wavePose: {
-      lean: S.waveLean,
-      curl: S.waveCurl,
-      ahead: S.waveAhead,
-      reach: S.waveReach,
-      twist: S.waveTwist,
-      flex: S.waveFlex,
-      grow: S.waveGrow,
-      slim: S.waveSlim,
-      live: S.waveLive ?? undefined,
-      bodyLean: S.waveBodyLean,
-    },
-    hands: arms.map(({ wrist, front }) => ({ wrist, front })),
-    outfit: S.outfit,
-    torso: shoulders,
-    skull: inHead(skull),
+    wavePose: { lean: S.waveLean, ahead: S.waveAhead },
+    hands: arms.map(({ wrist }) => ({ wrist })),
     view: S.view,
     shadow: S.shadow,
     mesh,

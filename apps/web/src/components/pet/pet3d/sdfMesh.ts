@@ -375,38 +375,3 @@ export function bound(points: Vec3[], radii: number[]) {
   const reach = Math.max(...points.map((p, i) => Math.hypot(...sub(p, center)) + radii[i]!));
   return { center, reach };
 }
-
-/**
- * A limb's line hugging a body's side: points from `from` to `to` (only their heights and depths
- * are kept), each set out sideways from the middle plane, on `from`'s side, until it is `gap(t)`
- * off the body's surface. Seen from the side the line is exactly the straight run from `from` to
- * `to`, whatever the body's shape; from the front it follows the body's own curve.
- */
-export function hugLine(
-  body: Sdf,
-  from: Vec3,
-  to: Vec3,
-  steps: number,
-  gap: (t: number) => number,
-) {
-  const side = Math.sign(from[0]) || 1;
-  return Array.from({ length: steps + 1 }, (_, i): Vec3 => {
-    const t = i / steps;
-    const y = from[1] + (to[1] - from[1]) * t;
-    const z = from[2] + (to[2] - from[2]) * t;
-    const want = gap(t);
-    // March out from the middle to the first point past the gap, then halve back onto it.
-    let lo = 0;
-    let hi = 0;
-    while (hi < 4 && body(side * hi, y, z) < want) {
-      lo = hi;
-      hi += 0.05;
-    }
-    for (let k = 0; k < 20; k += 1) {
-      const mid = (lo + hi) / 2;
-      if (body(side * mid, y, z) < want) lo = mid;
-      else hi = mid;
-    }
-    return [side * hi, y, z];
-  });
-}
