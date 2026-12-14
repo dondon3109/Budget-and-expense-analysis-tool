@@ -28,13 +28,13 @@ const CHEST = { y: 2.18, z: 0, rx: 0.72, ry: 0.68, rz: 0.6, blend: 0.45 };
  * A slope from beside the neck to each shoulder's pivot, so the outline runs from under the cheek
  * into the arm in one curve, and a raised arm leaves a rounded shoulder behind.
  */
-const SLOPE = { from: [0.24, 2.5, -0.05] as Vec3, r: 0.38, to: 0.3, blend: 0.24 };
+const SLOPE = { from: [0.24, 2.5, -0.05] as Vec3, r: 0.38, to: 0.31, blend: 0.24 };
 /**
  * Each arm (the right one; the left mirrors it): a ball at the pivot inside the shoulder, and a
  * thick limb bowed out from it that tapers gently to the wrist.
  */
 const ARM = {
-  pivot: [0.6, 2.3, -0.02] as Vec3,
+  pivot: [0.51, 2.3, -0.02] as Vec3,
   bow: [1.1, 2.02, -0.02] as Vec3,
   wrist: [1.13, 1.34, 0.08] as Vec3,
   shoulderR: 0.31,

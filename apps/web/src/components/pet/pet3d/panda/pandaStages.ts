@@ -220,6 +220,8 @@ const JUVENILE: PandaShape = {
 const ADULT: PandaShape = {
   ...JUVENILE,
   grown: true,
+  // A thick arm bent far at the elbow needs a wide blend, or it pinches to a waist there.
+  elbowBlend: [-0.38, 0.38],
   top: 4.2,
   box: [1.85, 1.35, 1.6],
   view: 1.14,
@@ -229,7 +231,7 @@ const ADULT: PandaShape = {
   // forearm bent up at the elbow so its paw rises beside its brow, palm to the viewer, while the
   // other rests at its side.
   oneHand: true,
-  // A lively wave: the shoulder barely rises and the upper arm stands about 55 to 60 degrees out
+  // A lively wave: the shoulder barely rises and the upper arm stands about 65 degrees out
   // from upright, tipped a little back, so the armpit stays under the chin and the paw waves
   // about level with the ears' tops, palm to the viewer, its edge outside the ear from the front
   // and at 35 degrees and clear of the frame's top. From the side it waves back over the ear,
@@ -237,12 +239,12 @@ const ADULT: PandaShape = {
   // the head's side and opens about 40 degrees outward, while the upper arm barely sways. The body
   // leans about 1 degree toward it, so the head does not tip its ear into the paw.
   waveLive: {
-    rise: 30,
+    rise: 24,
     ahead: -0.05,
     foreAhead: -0.1,
-    bendIn: 43,
-    bendOut: 2,
-    reach: 0.3,
+    bendIn: 56,
+    bendOut: 18,
+    reach: 0.1,
     lift: 0.15,
     sway: 1,
     elbowLed: true,
