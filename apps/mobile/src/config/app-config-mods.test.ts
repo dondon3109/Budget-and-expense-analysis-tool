@@ -16,6 +16,7 @@ interface IntrospectedConfig {
       android: {
         manifest: {
           manifest: {
+            "uses-permission"?: { $: Record<string, string> }[];
             "uses-feature"?: { $: Record<string, string> }[];
             application: {
               "meta-data"?: { $: Record<string, string> }[];
@@ -73,6 +74,14 @@ describe("native config produced by prebuild", () => {
     // wrote, while release builds always prebuild with --clean.
     const services = manifest.application[0]?.service ?? [];
     expect(services.filter((entry) => entry.$["android:foregroundServiceType"])).toEqual([]);
+
+    // WorkManager's library manifest merges FOREGROUND_SERVICE in, so the app
+    // manifest must remove it during the manifest merge.
+    const permissions = (manifest["uses-permission"] ?? []).map((entry) => entry.$);
+    expect(permissions).toContainEqual({
+      "android:name": "android.permission.FOREGROUND_SERVICE",
+      "tools:node": "remove",
+    });
   }, 60_000);
 
   it("marks implied Android hardware features as optional", async () => {
