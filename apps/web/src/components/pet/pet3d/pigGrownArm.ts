@@ -108,6 +108,9 @@ function flattened(
   const geometry = skin.geometry;
   const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
   const names = ["position", "normal", "color", "hoof", "crease", "skinIndex", "skinWeight"];
+  // Copies of its own: the skin's arrays are the model's, shared by every mount, and one disposed
+  // mid-wave would leave the next without its arm.
+  for (const name of names) geometry.setAttribute(name, geometry.getAttribute(name).clone());
   const attributes = names.map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
   const rest = attributes.map((a) => a.array.slice());
   const flat = attributes.map((a) => a.array.slice());
