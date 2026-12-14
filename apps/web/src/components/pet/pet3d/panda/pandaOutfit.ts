@@ -74,31 +74,29 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
 }
 
 /**
- * The straw hat: a shallow cone sitting level on the crown between the ears, tipped a touch
- * forward. A lathed profile with sides that curve down into a drooping brim and a
- * rolled edge, plus a darker woven band laid flat on the cone round the crown.
+ * The straw hat: a shallow cone seated on the crown of the head. A lathed profile: straight straw
+ * sides down to a thin rolled edge, and an underside that runs back down to sit on the head. The
+ * brim rests level over the ears at its sides and bends down front and back to follow the head, so
+ * the ears stay beneath the straw and no daylight shows under it. A darker woven band lies flat on
+ * the cone round the crown.
  */
 function strawHat(model: PandaModel) {
-  const s = model.face.scale;
   const crown = exit(model.skull, [0, model.bones[2]!.at[1], -0.05], [0, 1, 0]);
-  // Its brim spans about the gap between the ears, so a waving paw, which rises beside the head,
-  // passes clear of it.
-  const brim = 0.8 * s;
-  const tall = 0.4 * s;
-  /** The cone's height `t` of the way out to the brim, which droops to follow the head. */
-  const cone = (t: number) => tall * (1 - t) - 0.18 * s * t * t;
-  const profile: [number, number][] = [[0, tall]];
-  for (let i = 1; i <= 10; i += 1) {
-    const t = i / 10;
-    // Straight sides from the tip, curving down toward the brim.
-    profile.push([brim * t, cone(t)]);
-  }
+  // Heights are from the top of the head.
+  const brim = 0.74;
+  const [tip, edge] = [0.42, 0.1];
+  /** The cone's height `t` of the way out to the brim, its sides bowed in a touch. */
+  const cone = (t: number) => tip + (edge - tip) * t - 0.03 * Math.sin(Math.PI * t);
+  const profile: [number, number][] = [];
+  for (let i = 0; i <= 10; i += 1) profile.push([(brim * i) / 10, cone(i / 10)]);
   profile.push(
-    [brim * 1.015, cone(1) - 0.016 * s],
-    [brim * 0.99, cone(1) - 0.036 * s],
-    [brim * 0.9, cone(0.9) - 0.03 * s],
-    [brim * 0.75, cone(0.75) - 0.03 * s],
-    [0, 0.07 * s],
+    [brim * 1.012, edge - 0.015],
+    [brim * 0.985, edge - 0.032],
+    [brim * 0.75, 0.02],
+    // Where it rests on the head, inside the ears.
+    [0.36, -0.08],
+    [0.2, -0.02],
+    [0, -0.01],
   );
   const hat = new THREE.Group();
   hat.add(
@@ -118,10 +116,10 @@ function strawHat(model: PandaModel) {
   );
   // The woven band where the crown narrows: a strip of the cone itself, standing a hair proud of
   // it, so it lies flat on the straw instead of floating round it as a ring.
-  const lift = 0.006 * s;
+  const lift = 0.005;
   const band = new THREE.Mesh(
     new THREE.LatheGeometry(
-      [0.6, 0.52, 0.44, 0.44, 0.6].map(
+      [0.54, 0.47, 0.4, 0.4, 0.54].map(
         (t, i) => new THREE.Vector2(brim * t, cone(t) + (i < 3 ? lift : -lift)),
       ),
       96,
@@ -129,9 +127,13 @@ function strawHat(model: PandaModel) {
     cloth(STRAW_BAND, "#d9a95a"),
   );
   hat.add(band);
-  // Pulled down over the crown, its drooping brim close over the head between the ears.
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.09 * s, 0));
-  hat.rotation.set(-0.05, 0, 0);
+  // Bent down front and back, the more the farther out.
+  for (const { geometry } of hat.children as THREE.Mesh[]) {
+    const at = geometry.getAttribute("position");
+    for (let i = 0; i < at.count; i += 1) at.setY(i, at.getY(i) - 0.22 * (at.getZ(i) / brim) ** 2);
+    geometry.computeVertexNormals();
+  }
+  hat.position.copy(crown).add(new THREE.Vector3(0, -0.04, 0));
   hat.traverse((o) => (o.castShadow = true));
   return hat;
 }
