@@ -630,6 +630,12 @@ jobs:
         env:
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # IndexNow gets only the pages this release changes, so save the sitemap that is live now.
+      # Best effort: without a snapshot the submit step sends nothing.
+      - name: Snapshot the live sitemap for IndexNow
+        if: steps.deployment.outputs.skip_deploy != 'true'
+        continue-on-error: true
+        run: node scripts/submit-indexnow.mjs snapshot "$RUNNER_TEMP/sitemap-before.xml"
       # Deployed from apps/site so wrangler compiles its functions/ directory (the /ingest proxy).
       - name: Deploy production public site
         if: steps.deployment.outputs.site_deployed != 'true'
@@ -693,10 +699,10 @@ jobs:
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Best effort: a search-engine ping must never block or fail a release.
-      - name: Submit URLs to IndexNow
+      - name: Submit changed URLs to IndexNow
         if: steps.deployment.outputs.skip_deploy != 'true'
         continue-on-error: true
-        run: node scripts/submit-indexnow.mjs
+        run: node scripts/submit-indexnow.mjs submit "$RUNNER_TEMP/sitemap-before.xml"
       - name: Record successful production deployment
         if: steps.deployment.outputs.skip_deploy != 'true'
         run: node scripts/github-production-deployment.mjs finish success

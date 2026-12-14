@@ -27,7 +27,7 @@ root Vitest `scripts` project (`pnpm vitest run --project scripts`).
 | `smoke-production`              | `pnpm smoke:production`             | Read-only smoke checks of production or preview; uses `deployment-smoke-helpers`                                         |
 | `worker-canary`                 | Production Release                  | Plans, probes, and soaks the gradual production Worker rollout                                                           |
 | `rollback-pages`                | Production Rollback                 | Rolls a Pages project back to the production deployment of a release commit                                              |
-| `submit-indexnow`               | Production Release                  | Submits the live sitemap URLs to IndexNow (Bing) after a deploy; never fails a release                                   |
+| `submit-indexnow`               | Production Release                  | Submits only the sitemap URLs a deploy added or re-dated to IndexNow (Bing); never fails a release                       |
 | `android-release-metadata`      | Android Play Bundle                 | Resolves the signed Android release identity from the two version sources                                                |
 | `validate-mobile-telemetry-env` | Android Play Bundle                 | Rejects a release build with an unapproved PostHog host or flag                                                          |
 | `freeze-mobile-sync-contract`   | By hand at a mobile bump            | Records a release's sync contract for the API compatibility test                                                         |
