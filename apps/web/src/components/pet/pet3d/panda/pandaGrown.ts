@@ -1,5 +1,5 @@
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
-import { pandaHand, pandaMitten, STAFF_R } from "./pandaHand";
+import { pandaMitten } from "./pandaHand";
 import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, ELBOW_AT, HEAD } from "./pigSkin";
 import type { Claw, Field, Figure } from "./pandaShape";
 import type { PandaShape } from "./pandaStages";
@@ -144,15 +144,14 @@ function arm(side: number, grips: boolean) {
   const wrist = points[steps]!;
   const forearm = unit(sub(wrist, points[steps - 3]!));
   // The pad turns in toward the thigh at rest, so a raised arm shows it to the viewer. The
-  // Legend's right paw grips its staff instead.
-  const hand = grips
-    ? pandaHand(wrist, forearm, mirror(side, [-1, 0, 0]), 0.33, STAFF_R)
-    : pandaMitten(
-        wrist,
-        forearm,
-        mirror(side, [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
-        ARM.paw,
-      );
+  // Legend's right paw holds its staff, its pad turned in.
+  const hand = pandaMitten(
+    wrist,
+    forearm,
+    mirror(side, grips ? [-1, 0, 0] : [-Math.sin(PALM_IN), 0, Math.cos(PALM_IN)]),
+    ARM.paw,
+    grips,
+  );
   const segments = points
     .slice(1)
     .map((end, i) => roundCone(points[i]!, end, radius(i / steps), radius((i + 1) / steps)));

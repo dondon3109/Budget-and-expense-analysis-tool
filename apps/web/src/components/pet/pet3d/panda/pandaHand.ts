@@ -1,4 +1,4 @@
-import { ellipsoid, roundCone, smin, smooth } from "./sdfMesh";
+import { ellipsoid, smin, smooth } from "./sdfMesh";
 
 type Vec3 = readonly [number, number, number];
 
@@ -25,7 +25,7 @@ const offset = (o: Vec3, ...terms: [Vec3, number][]): Vec3 => {
   return p;
 };
 
-/** How thick the Legend's bamboo staff is (pandaOutfit.ts), which its right paw closes round. */
+/** How thick the Legend's bamboo staff is (pandaOutfit.ts), which its right paw holds. */
 export const STAFF_R = 0.055;
 
 // A standing panda's paw, like a soft vinyl toy bear's: a padded palm a little wider than the
@@ -64,87 +64,21 @@ const HAND = {
   padFlare: 0.22,
   beanR: 0.15,
   beanTurn: 0.3,
-  // A paw gripping a staff points forward (`gripDroop` down, plus `gripBend` of the forearm's
-  // line), its knuckles `knuckleAt` down the hand, and each finger wraps `gripWrap` (radians) round
-  // the staff in `gripSteps` capsules, snug at `gripSnug` of its thickness off the staff,
-  // thinning by `gripTaper` a finger toward the little one, with softer creases (`gripBlend`).
-  gripDroop: 0.2,
-  gripBend: 0.3,
-  knuckleAt: 0.9,
-  gripWrap: 3.4,
-  gripSteps: 5,
-  gripSnug: 0.95,
-  gripTaper: 0.08,
-  gripBlend: 0.05,
 } as const;
 
 /**
  * The paw at the end of an arm `size` thick at the shoulder: its wrist at `wrist`, the hand running
  * down `forearm`, its palm facing `palmHint` (made square to the hand). `distance` is its field (to
  * be melted onto the arm) and `pad` how pink a surface point with `normal` is (0 to 1).
- *
- * Given `staffR`, the paw instead closes round an upright staff that thick: bent forward at the
- * wrist so its knuckles stack up the staff, each finger curling round it from the knuckle to the
- * far side. `staff` is then a point on the staff's line, where the outfit stands it.
  */
-export function pandaHand(
-  wrist: Vec3,
-  forearm: Vec3,
-  palmHint: Vec3,
-  size: number,
-  staffR?: number,
-) {
+export function pandaHand(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: number) {
   const H = HAND;
-  // A gripping paw points forward and a little down, so its knuckles run nearly upright.
-  const down = staffR ? unit(offset([0, -H.gripDroop, 1], [forearm, H.gripBend])) : forearm;
+  const down = forearm;
   const palm = unit(offset(palmHint, [down, -dot(palmHint, down)]));
   const across = unit(cross(down, palm));
   const palmAt = offset(wrist, [down, H.palmAt * size], [palm, -H.palmFlat * size]);
   const fingerR = H.fingerR * size;
-  const spread = [-1.5, -0.5, 0.5, 1.5];
-  const knuckle = (s: number) =>
-    offset(wrist, [down, H.knuckleAt * size], [across, s * H.gap * size]);
-  // The staff stands up through the fist, beside the middle knuckles on the palm side.
-  const curlR = staffR ? staffR + fingerR * H.gripSnug : 0;
-  const staff = staffR ? offset(knuckle(0), [palm, curlR]) : null;
-
-  const fingers = spread.map((s) => {
-    if (staff) {
-      // A finger curls round the staff at its knuckle's height, from the knuckle, round the
-      // staff's front, to its far side, as a chain of short capsules.
-      const k = knuckle(s);
-      const center: Vec3 = [staff[0], k[1], staff[2]];
-      const outward = [k[0] - center[0], 0, k[2] - center[2]] as const;
-      const r = Math.max(Math.hypot(outward[0], outward[2]), curlR);
-      const u1 = unit(outward);
-      const flat = unit([down[0], 0, down[2]]);
-      const u2 = unit(offset(flat, [u1, -dot(flat, u1)]));
-      const arc = Array.from({ length: H.gripSteps + 1 }, (_, i) => {
-        const angle = (i / H.gripSteps) * H.gripWrap;
-        return offset(center, [u1, r * Math.cos(angle)], [u2, r * Math.sin(angle)]);
-      });
-      // The fingers thin a little toward the little finger, the lowest, and each toward its tip.
-      const thick = fingerR * (1 - H.gripTaper * Math.max(s, 0));
-      const joints = arc
-        .slice(1)
-        .map((end, i) =>
-          roundCone(arc[i]!, end, thick, thick * (i === H.gripSteps - 1 ? 0.92 : 1)),
-        );
-      const at = arc[H.gripSteps - 1]!;
-      const end = arc[H.gripSteps]!;
-      const along = unit(sub(end, at));
-      return {
-        points: arc,
-        claw: { at: offset(end, [along, thick * 0.92]), dir: along },
-        distance: (x: number, y: number, z: number) => {
-          let d = Infinity;
-          for (const joint of joints) d = Math.min(d, joint(x, y, z));
-          return d;
-        },
-        bean: offset(at, [unit(sub(center, at)), fingerR]),
-        out: unit(sub(center, at)),
-      };
-    }
+  const fingers = [-1.5, -0.5, 0.5, 1.5].map((s) => {
     const angle = s * H.fan;
     // Down the finger, fanned out across the hand and curled a little toward the palm.
     const dir = unit(
@@ -177,7 +111,7 @@ export function pandaHand(
   });
   const padAt = offset(wrist, [down, H.padAt * size], [palm, H.palmThick * size]);
 
-  const creaseK = (staffR ? H.gripBlend : H.fingerBlend) * size;
+  const creaseK = H.fingerBlend * size;
   function distance(x: number, y: number, z: number) {
     const [u, v, n] = local([x, y, z], palmAt, across, down, palm);
     const hand = ellipsoid(u, v, n, H.palmWide * size, H.palmLong * size, H.palmThick * size);
@@ -207,7 +141,8 @@ export function pandaHand(
     pad,
     /** Which way the palm faces, square to the forearm. */
     palm,
-    staff,
+    // It grips nothing: only the grown Legend holds a staff (`pandaMitten`).
+    staff: null as Vec3 | null,
     // Every finger's far points, for the arm's bounding sphere.
     tips: fingers.flatMap(({ points }) => points),
     /** Where each fingertip's surface is and which way its claw points. */
@@ -222,10 +157,17 @@ export function pandaHand(
  * A grown panda's paw: one soft mitten running down from the wrist, `size` half as wide, a little
  * flatter than it is wide, ending in three low toe bumps with a short claw each, and on the palm
  * (`palmHint`, made square to the hand) a pad and a bean for each toe. The same shape as
- * `pandaHand`'s paw, without fingers.
+ * `pandaHand`'s paw, without fingers. With `grip` it holds an upright staff.
  */
-export function pandaMitten(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: number) {
-  const down = forearm;
+export function pandaMitten(
+  wrist: Vec3,
+  forearm: Vec3,
+  palmHint: Vec3,
+  size: number,
+  grip = false,
+) {
+  // Holding a staff it bends forward, so the cane stands in front of the arm.
+  const down = grip ? unit(offset([0, -0.2, 1], [forearm, 0.3])) : forearm;
   const palm = unit(offset(palmHint, [down, -dot(palmHint, down)]));
   const across = unit(cross(down, palm));
   const [wide, long, thick] = [size * 0.98, size * 1.05, size * 0.74];
@@ -253,6 +195,8 @@ export function pandaMitten(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: nu
       return d;
     },
     pad(p: Vec3, normal: Vec3) {
+      // A paw round a staff shows its knuckles, not its pads.
+      if (grip) return 0;
       const [u, v] = local(p, padAt, across, down, palm);
       const r = Math.hypot(u / (size * 0.5), v / (size * 0.42));
       let pink = smooth(1.1, 0.9, r);
@@ -264,7 +208,8 @@ export function pandaMitten(wrist: Vec3, forearm: Vec3, palmHint: Vec3, size: nu
       return pink * smooth(0.25, 0.55, dot(normal, palm));
     },
     palm,
-    staff: null,
+    /** A point on the line of the staff it holds, which stands up through the paw. */
+    staff: grip ? offset(palmAt, [down, size * 0.3]) : null,
     tips: claws.map(({ at }) => at),
     claws,
     fingerR: toeR,
