@@ -160,6 +160,8 @@ export interface Figure {
   noseBead: PandaModel["nose"];
   claws: readonly Claw[];
   softArm?: SoftArm;
+  /** Ears that run into the head with no fold line. */
+  smoothEars?: boolean;
   /**
    * How black (0 to 1) the fur is at surface point `p`, from its distances `d` to the parts, the
    * `nearest` of them, and how far into the muzzle it lies.
@@ -761,6 +763,7 @@ export function buildModel(
       // A grown panda's arms leave its shoulders with no fold line: a shadow baked between them
       // would show as a seam, and stay on the body when an arm rises.
       if (S.grown && (b === ARM_L || b === ARM_R)) creases[v * 3 + 1] = 0;
+      if (figure.smoothEars && (b === EAR_L || b === EAR_R)) creases[v * 3 + 1] = 0;
 
       // Colors: the muzzle where it stands out of the face, keeping its exact normals, the nose,
       // the black fur, pink paw pads, and a soft blush on each cheek.
