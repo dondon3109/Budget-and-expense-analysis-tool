@@ -13,7 +13,9 @@ import { roundCone, smin, smooth } from "./sdfMesh";
 // forearm's swing is (-1 to 1). The elbow's bend swings with every wag, and a shape settled at one
 // bend rolls up at another, so the raised arm has one at each end of the swing too.
 const AT = [
-  { raise: 0.5, swing: 0 },
+  { raise: 0.3, swing: 0 },
+  { raise: 0.55, swing: 0 },
+  { raise: 0.8, swing: 0 },
   { raise: 1, swing: -1 },
   { raise: 1, swing: 0 },
   { raise: 1, swing: 1 },
@@ -136,6 +138,9 @@ export function shoulderMorph(o: ShoulderPose) {
   // The skin settled, and how much of the settled shape each vertex takes.
   const vertices: number[] = [];
   const mask: number[] = [];
+  // How much of the settled shape's shading each takes: the shoulder's, not the arm's, whose
+  // own shading runs on over the elbow, where a shape's would show as a line.
+  const lit: number[] = [];
   // The bones that carry the arm: its own, its forearm's, and its half shoulder's.
   const carries = new Set([o.arm, o.forearm, o.half].map((b) => skin.skeleton.bones.indexOf(b)));
   for (let v = 0; v < positions.count; v += 1) {
@@ -152,6 +157,7 @@ export function shoulderMorph(o: ShoulderPose) {
     if (m <= 0) continue;
     vertices.push(v);
     mask.push(m);
+    lit.push(smooth(REACH[1], REACH[0], far));
   }
   const count = vertices.length;
   const place = new Int32Array(positions.count).fill(-1);
@@ -277,7 +283,7 @@ export function shoulderMorph(o: ShoulderPose) {
       n.fromBufferAttribute(normals, v)
         .applyMatrix3(turn)
         .normalize()
-        .lerp(gradient.normalize(), smooth(0, 0.6, mask[s]!))
+        .lerp(gradient.normalize(), smooth(0, 0.6, lit[s]!))
         .applyMatrix3(turn.invert())
         .normalize();
       normal[v * 3] = n.x - normals.getX(v);
@@ -293,13 +299,23 @@ export function shoulderMorph(o: ShoulderPose) {
   geometry.morphAttributes.normal = morphs.map((m) => new THREE.BufferAttribute(m.normal, 3));
   skin.updateMorphTargets();
   const influences = skin.morphTargetInfluences!;
-  const half = AT[0].raise;
+  // Below the full lift the shape is blended between the poses it was made at, as close together
+  // as the elbow's bend allows: one far from the pose it is worn in raises a spur at the elbow.
+  const steps = AT.filter((at) => at.raise < 1).map((at) => at.raise);
+  const full = AT.length - 3;
   return (raised: number, swing: number) => {
-    influences[0] = raised < half ? raised / half : Math.max(0, (1 - raised) / (1 - half));
-    const full = Math.max(0, (raised - half) / (1 - half));
+    steps.forEach((at, i) => {
+      const before = steps[i - 1] ?? 0;
+      const after = steps[i + 1] ?? 1;
+      influences[i] =
+        raised < at
+          ? Math.max(0, (raised - before) / (at - before))
+          : Math.max(0, (after - raised) / (after - at));
+    });
+    const up = Math.max(0, (raised - steps[steps.length - 1]!) / (1 - steps[steps.length - 1]!));
     const out = Math.min(Math.max(swing, -1), 1);
-    influences[1] = full * Math.max(-out, 0);
-    influences[2] = full * (1 - Math.abs(out));
-    influences[3] = full * Math.max(out, 0);
+    influences[full] = up * Math.max(-out, 0);
+    influences[full + 1] = up * (1 - Math.abs(out));
+    influences[full + 2] = up * Math.max(out, 0);
   };
 }

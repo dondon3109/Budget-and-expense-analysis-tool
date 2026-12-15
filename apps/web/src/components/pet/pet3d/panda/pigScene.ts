@@ -466,7 +466,7 @@ export function mountPigScene(
           pose(raise, swing) {
             pet.arms[0]!.quaternion.identity();
             pet.arms[0]!.position.copy(armAt[0]!);
-            if (raise > 0) liftArm(0, raise, 0, swing, 1);
+            if (raise > 0) liftArm(0, raise, 0, swing, raise);
             else {
               pet.forearms[0]!.position.copy(elbowAt[0]!);
               pet.forearms[0]!.quaternion.identity();
@@ -650,8 +650,10 @@ export function mountPigScene(
       const waveArm = waveArms[i];
       if (!waveArm) return;
       if (liveArms[i]) {
-        const raised = liftArm(i, up, wag, follow, fold);
-        if (i === 0) reshape?.(raised, follow);
+        liftArm(i, up, wag, follow, fold);
+        // The shoulder's shapes are modeled with the forearm folded as far as the arm is up, as
+        // the wave does, so it is `up` they follow.
+        if (i === 0) reshape?.(Math.min(up, 1), follow);
         return;
       }
       // The upper arm turns the shortest way to its raised pose and sways with the wag. The
