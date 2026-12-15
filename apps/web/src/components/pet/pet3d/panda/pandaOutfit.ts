@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { STAFF_R } from "./pandaHand";
 import type { Field, PandaModel } from "./pandaShape";
+import { smin } from "./sdfMesh";
 
 // The Legend panda's outfit, an original martial-arts master's: loose ochre trousers gathered at
 // the ankles over linen wraps, a wide indigo waist sash knotted at the front with two hanging ends,
@@ -77,6 +78,8 @@ interface Ring {
   off: number;
   /** A fold in the cloth: the ring's offset follows `sin(count * angle)` by this much. */
   fold?: number;
+  /** How much further out the cloth stands in the ring's direction at angle `a` (default none). */
+  shape?: (a: number) => number;
 }
 
 /**
@@ -88,12 +91,12 @@ function tube(field: Field, rings: Ring[], material: THREE.Material, around = 72
   const positions: number[] = [];
   const indices: number[] = [];
   const dir = new THREE.Vector3();
-  rings.forEach(({ at, u, v, off, fold = 0 }) => {
+  rings.forEach(({ at, u, v, off, fold = 0, shape }) => {
     for (let k = 0; k < around; k += 1) {
       const a = (2 * Math.PI * k) / around;
       dir.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
       const edge = exit(field, [at.x, at.y, at.z], [dir.x, dir.y, dir.z]);
-      edge.addScaledVector(dir, off + fold * Math.sin(folds * a));
+      edge.addScaledVector(dir, off + (shape?.(a) ?? 0) + fold * Math.sin(folds * a));
       positions.push(edge.x, edge.y, edge.z);
     }
   });
@@ -138,53 +141,113 @@ function legAxis(side: number, y: number, leg: Vec3, ankle: Vec3) {
 const HIP: Vec3 = [0.5, 0.95, -0.06];
 const ANKLE: Vec3 = [0.56, 0.34, 0];
 /** Where the trousers end above the ankle wraps, and where the wraps end. */
-const HEM = 0.5;
+const HEM = 0.47;
 const SOLE = 0.27;
 /** The waist sash's height and its middle. */
-const WAIST = { top: 1.12, bottom: 0.86 };
+const WAIST = { top: 1.42, bottom: 1.16 };
 const WAIST_MID = (WAIST.top + WAIST.bottom) / 2;
 
 /**
- * One trouser leg: a wide, loose tube from the hip down the thigh, bulging out over the calf and
- * gathered in at the hem, which rests on the ankle wrap below it. The wrap is a snug linen tube
- * with ridges where the strips cross.
+ * One trouser leg: a loose, full tube from the sash down the thigh and knee, standing out further
+ * on its outer side than its inner so a split shows between the legs, falling in long soft folds
+ * and gathered in at the hem, which rests on the ankle wrap below it.
  */
 function trouserLeg(side: number, field: Field) {
   const leg = new THREE.Group();
-  const tubeAt = (y: number, off: number, fold = 0): Ring => ({
-    at: legAxis(side, y, HIP, ANKLE),
-    u: X,
-    v: Z,
-    off,
-    fold,
+  const rings = levels(1.24, HEM, 24).map((y) => {
+    const s = clamp((1.0 - y) / (1.0 - HEM), 0, 1);
+    // Full through the thigh and knee, narrowing to the gather.
+    const full = 0.13 * smoothstep(s, 0, 0.25) * (1 - 0.72 * smoothstep(s, 0.3, 1));
+    return {
+      at: legAxis(side, y, HIP, ANKLE),
+      u: X,
+      v: Z,
+      off: 0.03 + (y === HEM ? -0.015 : 0),
+      // The inner side stands out less, which leaves a gap between the legs.
+      shape: (a: number) =>
+        full * (0.25 + 0.75 * smoothstep(side * Math.cos(a), -0.7, 0.5)) +
+        0.02 *
+          smoothstep(s, 0.05, 0.4) *
+          (1 - 0.6 * smoothstep(s, 0.7, 1)) *
+          Math.sin(6 * a + 0.8 * s),
+    };
   });
-  const loose = (y: number) => {
-    const s = clamp((y - HEM) / (1 - HEM), 0, 1);
-    return 0.05 + 0.15 * smoothstep(s, 0, 0.3) * (1 - 0.5 * smoothstep(s, 0.6, 1));
-  };
-  const pants = levels(1.0, HEM, 16).map((y, i, all) => {
-    const hem = i === all.length - 1 ? -0.02 : 0;
-    return tubeAt(y, loose(y) + hem, 0.008 * smoothstep((y - HEM) / (1 - HEM), 0, 0.3));
-  });
-  leg.add(tube(field, pants, twoSided(TROUSERS, "#e3a76c")));
-  // The wrap: strips wound up the ankle, a ridge at each turn.
-  const wraps = levels(HEM + 0.04, SOLE, 10).map((y, i) =>
-    tubeAt(y, 0.034 + 0.008 * Math.sin((i * Math.PI) / 10)),
+  leg.add(tube(field, rings, twoSided(TROUSERS, "#e3a76c"), 96));
+  // The ankle wrap: a strip of linen wound up the ankle from the sole, each turn lapping the last.
+  leg.add(
+    coil(
+      field,
+      (y) => legAxis(side, y, HIP, ANKLE),
+      X,
+      Z,
+      { from: HEM + 0.02, to: SOLE, turns: 4.5, half: 0.034, base: 0.03 },
+      twoSided(LINEN, "#fff4da"),
+    ),
   );
-  leg.add(tube(field, wraps, twoSided(LINEN, "#fff4da"), 48));
   return leg;
 }
 
+/**
+ * A strip of cloth wound round an axis in a helix, `turns` times from `from` to `to` along it, its
+ * lower edge a little proud of its upper so each turn laps the one above and shows its edge.
+ */
+function coil(
+  field: Field,
+  axisAt: (h: number) => THREE.Vector3,
+  u: THREE.Vector3,
+  v: THREE.Vector3,
+  {
+    from,
+    to,
+    turns,
+    half,
+    base,
+  }: { from: number; to: number; turns: number; half: number; base: number },
+  material: THREE.Material,
+) {
+  const steps = Math.round(turns * 28);
+  const across = [-1, -0.5, 0, 0.5, 1];
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const dir = new THREE.Vector3();
+  for (let i = 0; i <= steps; i += 1) {
+    const f = i / steps;
+    const angle = 2 * Math.PI * turns * f;
+    dir.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(v, Math.sin(angle));
+    // The strip's ends taper in, so it starts and finishes on a point of the turn.
+    const end = Math.min(f, 1 - f);
+    const width = half * smoothstep(end, 0, 0.06);
+    for (const c of across) {
+      const at = axisAt(from + (to - from) * f - c * width);
+      const edge = exit(field, [at.x, at.y, at.z], [dir.x, dir.y, dir.z]);
+      edge.addScaledVector(dir, base + 0.008 * (1 - c) * 0.5);
+      positions.push(edge.x, edge.y, edge.z);
+    }
+  }
+  const n = across.length;
+  for (let i = 0; i < steps; i += 1)
+    for (let k = 0; k + 1 < n; k += 1) {
+      const a = i * n + k;
+      indices.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 /** The part of the trousers on the body, from the waist down over the belly's lower part. */
-function pelvis(model: PandaModel) {
-  const rings = levels(1.02, 0.5, 12).map((y) => ({
+function pelvis(model: PandaModel, hips: Field) {
+  const rings = levels(1.34, 0.5, 16).map((y) => ({
     at: new THREE.Vector3(0, y, 0),
     u: X,
     v: Z,
-    off: 0.05,
-    fold: 0,
+    off: 0.06,
   }));
-  return tube(model.torso, rings, twoSided(TROUSERS, "#e3a76c"), 96, 9);
+  return tube(hips, rings, twoSided(TROUSERS, "#e3a76c"), 96, 9);
 }
 
 /** The waist sash: a wide band round the hips, over the top of the trousers. */
@@ -263,18 +326,19 @@ function sashKnot(model: PandaModel) {
   return group;
 }
 
-/** A linen wrap round a wrist: a snug band behind the paw with a ridge at each strip's turn. */
+/** A linen wrap round a wrist: a strip wound up the forearm behind the paw, each turn lapping the last. */
 function wristWrap(wrist: Vec3, forearm: Vec3, field: Field) {
   const along = new THREE.Vector3(...forearm).normalize();
   const u = new THREE.Vector3().crossVectors(along, Y).normalize();
   const v = new THREE.Vector3().crossVectors(along, u).normalize();
-  const rings = levels(0.05, 0.22, 8).map((back) => ({
-    at: new THREE.Vector3(...wrist).addScaledVector(along, -back),
+  return coil(
+    field,
+    (back) => new THREE.Vector3(...wrist).addScaledVector(along, -back),
     u,
     v,
-    off: 0.016,
-  }));
-  return tube(field, rings, twoSided(LINEN, "#fff4da"), 40, 0);
+    { from: 0.04, to: 0.22, turns: 3, half: 0.032, base: 0.018 },
+    twoSided(LINEN, "#fff4da"),
+  );
 }
 
 /**
@@ -326,8 +390,11 @@ export function dressPanda(
     bone.add(piece);
   };
   const fit = model.fit!;
+  // The body with its thighs joined on, so the trousers' hips run over both without a groove.
+  const hips: Field = (x, y, z) =>
+    smin(model.torso(x, y, z), Math.min(fit.legs[0]!(x, y, z), fit.legs[1]!(x, y, z)), 0.12);
   const worn = new THREE.Group();
-  worn.add(pelvis(model), sashKnot(model));
+  worn.add(pelvis(model, hips), sashKnot(model));
   const legs = [-1, 1].map((side, i) => trouserLeg(side, fit.legs[i]!));
   legs.forEach((leg, i) => hang(leg, bones.legs[i]!, model.bones[8 + i]!.at));
   const union: Field = (x, y, z) =>
