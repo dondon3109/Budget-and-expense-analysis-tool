@@ -26,6 +26,12 @@ describe("planVerification", () => {
       full: false,
       scopes: ["scripts"],
     });
+    expect(
+      planVerification([
+        "apps/web/src/components/pet/pet3d/pigScene.ts",
+        "apps/mobile/assets/pet3d/pet3d.html",
+      ]),
+    ).toEqual({ full: false, scopes: ["web", "mobile", "scripts"] });
   });
 
   it("escalates shared and root configuration changes to the full verify", () => {

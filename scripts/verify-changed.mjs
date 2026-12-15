@@ -32,6 +32,12 @@ const SCOPES = [
   { scope: "site", pattern: /^(apps\/site|packages\/web-common)\// },
   { scope: "mobile", pattern: /^apps\/mobile\// },
   { scope: "scripts", pattern: /^(scripts|\.github)\// },
+  // The phone's offline 3D pet page is built from the web scene; its staleness test is a script's.
+  {
+    scope: "scripts",
+    pattern:
+      /^apps\/(web\/pet-embed\.html|web\/src\/components\/pet\/pet3d\/|mobile\/assets\/pet3d\/)/,
+  },
 ];
 
 /** Decides which verify commands prove a change to `paths` (repo-relative POSIX paths). */
@@ -39,9 +45,13 @@ export function planVerification(paths) {
   if (paths.some((path) => FULL_VERIFY.some((pattern) => pattern.test(path)))) {
     return { full: true, scopes: [] };
   }
-  const scopes = SCOPES.filter(({ pattern }) => paths.some((path) => pattern.test(path))).map(
-    ({ scope }) => scope,
-  );
+  const scopes = [
+    ...new Set(
+      SCOPES.filter(({ pattern }) => paths.some((path) => pattern.test(path))).map(
+        ({ scope }) => scope,
+      ),
+    ),
+  ];
   return { full: false, scopes };
 }
 
