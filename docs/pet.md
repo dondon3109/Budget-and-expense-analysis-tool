@@ -67,9 +67,9 @@ pet is alive), `POST /api/app/pet/hatch` (409 `egg_not_ready` unless a ready egg
 ## Pet page
 
 Web `pages/PetPage.tsx` and mobile `features/pet/PetScreen.tsx` (playful parts in
-`PetPlayground.tsx`) show the same pieces: the pet on stage with a tap-to-pet hint (web: the plain
-card, so the figure and its own contact shadow are all that show; mobile: a spotlight of a flat
-disc, ground shadow, and drifting sparkles), status chips (egg streak, or points, health, and today's
+`PetPlayground.tsx`) show the same pieces: the pet on stage with a tap-to-pet hint (on the plain
+page or card, with no disc, ground line, or sparkles, so the figure and its own contact shadow are
+all that show), status chips (egg streak, or points, health, and today's
 points), chunky meters, health and heal-cost hints (`petHealthHint`), a tombstone memorial card
 after a pet passes away (`diedAt`), the Egg to Legend growth path (`petStageEmoji`), and the
 earning rules as tiles (`petEarningRows`).
