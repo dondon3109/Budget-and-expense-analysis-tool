@@ -151,8 +151,9 @@ the figure, or the tombstone.
   settle) while its ground shadow shrinks and fades under it, and blinks (closed eyes for about
   130ms every 3.4s). A sick pet shivers and a fading one barely breathes. A tap's reaction plays on
   top. Reduced motion stills all of it.
-- Prototype, web only: a healthy pig at any stage draws as a live 3D figure instead
-  (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js). The Baby is modeled on a
+- Prototype, web and mobile: a healthy pig at any stage draws as a live 3D figure instead
+  (`components/pet/PetFigure3D.tsx`, scene in `pet3d/pigScene.ts`, three.js; on the phone see
+  "3D on the phone" below). The Baby is modeled on a
   soft clay toy: a big round head with full cheeks, wider than it is tall and domed on top, on a
   chubby round body nearly as wide as the head, widest at the hips and narrowing a little toward
   the neck (each an egg-like form,
@@ -275,7 +276,7 @@ the figure, or the tombstone.
   between them; while three.js loads the space stays empty instead of flashing the SVG. three.js
   loads lazily only for that pet, the pop-up and reduced motion render one still frame, and a
   browser without WebGL2 keeps the SVG figure.
-- Prototype, web only: a healthy panda draws as a live 3D figure at every stage, Baby through
+- Prototype, web and mobile: a healthy panda draws as a live 3D figure at every stage, Baby through
   Legend (`PetModel`). The Baby panda is built the same way as the Baby pig (`pet3d/pandaShape.ts`, a copy of the pig's builder
   with a panda's parts, so the two can be tuned apart until both are approved and share one
   builder). It keeps the Baby pig's body, arms, legs, and rig, with a rounder head
@@ -312,6 +313,34 @@ the figure, or the tombstone.
   with the body every frame, so a wave lifts it like a banner and it never crosses the face.
 - The figure is returned in parts (`shadow`, `body`, `eyes`, `blink`) so the shadow stays on the
   ground while the body moves and the eyes can swap for a blink.
+
+### 3D on the phone
+
+The phone draws the web's own 3D scene, not a copy of it: both mount through
+`pet3d/mountPetScene.ts`. `apps/web/pet-embed.html` and `pet3d/embed/petEmbed.ts` are bundled
+by `pnpm --filter @zoption/web build:pet-embed` (`scripts/pet-embed.mjs`) into one offline page,
+`apps/mobile/assets/pet3d/pet3d.html` (about 700 KB, three.js included), with its script inline
+and a Content Security Policy that loads nothing from anywhere and runs only that script. The build
+also writes `pet3d.manifest.json`, a hash of every module it bundled and the versions of its
+packages; `scripts/pet-embed.test.mjs` (in `pnpm verify`) fails when any of them, or the page
+itself, no longer matches, so rebuild and commit the page after touching the scene.
+
+The mobile `PetModel` (`src/features/pet/PetModel.tsx`) picks the 3D figure where the web's does
+(a healthy pig or panda, `canShowPet3D`) on the pet page and the pop-up (one still frame there).
+It reads the page from the bundled asset once per session and shows it in a `react-native-webview`
+WebView with a transparent background, no file, storage, cookie, zoom, scroll, or text access, no
+new windows, every navigation refused, and remote debugging only in development builds. The flat
+SVG figure stays on screen until the page reports its first 3D frame, and stays for good if the
+page reports no WebGL2 (remembered for the session), a lost context or an error, its process dies,
+or 20 seconds pass. The WebView takes no touches: the flat figure's `Pressable` still handles each
+tap (voice, buzz, burst, and the five-tap dance), and the page only plays the matching reaction.
+
+The bridge (`packages/shared/src/schemas/pet-embed.ts`): the app sends `show` (species, stage,
+color, still), `react`, and `pause` by injecting a JSON string into `window.zoptionPet`; the page
+answers `boot`, `ready` (with its time to the first frame), or `failed` through
+`ReactNativeWebView.postMessage`. Both sides parse every message with those strict schemas and drop
+anything else. The app pauses the page (it holds the scene's animation frames) while the pet's
+screen is not focused or the app is in the background, and unmounting frees the WebView.
 
 ### Colors
 
