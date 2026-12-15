@@ -14,6 +14,7 @@ export * from "./user-account";
 export * from "./admin";
 export * from "./workspace";
 export * from "./pet";
+export * from "./pet-embed";
 export * from "./push";
 export * from "./monthly-report";
 export * from "./sharing";

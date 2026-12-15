@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "pnpm typecheck && vite build",
+    "build:pet-embed": "node ../../scripts/pet-embed.mjs build",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run --root ../.. --project web"
   },

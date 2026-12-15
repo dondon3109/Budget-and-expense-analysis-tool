@@ -10,11 +10,12 @@ import {
   type PetView,
 } from "@zoption/shared";
 import { useEffect, useId, useRef, useState } from "react";
-import { Animated, Easing, Pressable } from "react-native";
+import { Animated, Easing, Pressable, View } from "react-native";
 
 import { useReduceMotion } from "@/ui/reduce-motion";
 
 import { PetArtSvg } from "./PetArtSvg";
+import { PetModel } from "./PetModel";
 import { playPetReaction, warmUpPetVoices } from "./pet-sounds";
 import { ReactionBurst } from "./PetPlayground";
 
@@ -62,7 +63,8 @@ interface PetPictureProps {
  * stretch over a shadow that shrinks as it lifts, and blinks; a sick one shivers; a fading one
  * barely breathes. A tap answers by mood with motion, a burst, the species' voice, and a buzz;
  * five quick taps make a healthy pet dance. Petting is local only. Every motion runs on the native
- * driver, and Reduce Motion keeps it still but keeps the voice.
+ * driver, and Reduce Motion keeps it still but keeps the voice. A healthy pig or panda shows as the
+ * live 3D figure instead (`PetModel`), which plays the same tap inside its scene.
  */
 export function PetPicture({ pet, size, accessibilityLabel }: PetPictureProps) {
   const reduceMotion = useReduceMotion();
@@ -135,7 +137,8 @@ export function PetPicture({ pet, size, accessibilityLabel }: PetPictureProps) {
     setTap((last) => ({ reaction: result.reaction, id: (last?.id ?? 0) + 1 }));
   };
 
-  const art = petFigureArt(species, stage, petFigureHealth(pet), pet.color);
+  const health = petFigureHealth(pet);
+  const art = petFigureArt(species, stage, health, pet.color);
   const keyframes = PET_REACTION_MOTION[tap?.reaction ?? "happy"];
   const reacting = (outputRange: number[] | string[]) =>
     react.interpolate({ inputRange: keyframes.at, outputRange });
@@ -182,38 +185,51 @@ export function PetPicture({ pet, size, accessibilityLabel }: PetPictureProps) {
       onPress={onPress}
       style={{ width: size, height: size }}
     >
-      <Animated.View
-        style={[
-          box,
-          origin,
-          mood === "cute"
-            ? {
-                opacity: bouncing(BOUNCE.shade),
-                transform: [{ scale: bouncing(BOUNCE.shadow) }],
-              }
-            : null,
-        ]}
+      {/* The 3D figure plays the tap inside its own scene; this motion is the flat figure's. */}
+      <PetModel
+        species={species}
+        stage={stage}
+        health={health}
+        color={pet.color}
+        size={size}
+        still={reduceMotion !== false}
+        tap={tap}
       >
-        <PetArtSvg layers={[art.shadow]} size={size} idBase={`${idBase}s`} />
-      </Animated.View>
-      <Animated.View style={[box, origin, { transform: motion }]}>
-        <PetArtSvg layers={art.body} size={size} idBase={`${idBase}b`} />
-        <Animated.View
-          style={[
-            box,
-            art.blink
-              ? { opacity: blink.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }
-              : null,
-          ]}
-        >
-          <PetArtSvg layers={[art.eyes]} size={size} idBase={`${idBase}e`} />
-        </Animated.View>
-        {art.blink ? (
-          <Animated.View style={[box, { opacity: blink }]}>
-            <PetArtSvg layers={[art.blink]} size={size} idBase={`${idBase}k`} />
+        <View style={{ width: size, height: size }}>
+          <Animated.View
+            style={[
+              box,
+              origin,
+              mood === "cute"
+                ? {
+                    opacity: bouncing(BOUNCE.shade),
+                    transform: [{ scale: bouncing(BOUNCE.shadow) }],
+                  }
+                : null,
+            ]}
+          >
+            <PetArtSvg layers={[art.shadow]} size={size} idBase={`${idBase}s`} />
           </Animated.View>
-        ) : null}
-      </Animated.View>
+          <Animated.View style={[box, origin, { transform: motion }]}>
+            <PetArtSvg layers={art.body} size={size} idBase={`${idBase}b`} />
+            <Animated.View
+              style={[
+                box,
+                art.blink
+                  ? { opacity: blink.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }
+                  : null,
+              ]}
+            >
+              <PetArtSvg layers={[art.eyes]} size={size} idBase={`${idBase}e`} />
+            </Animated.View>
+            {art.blink ? (
+              <Animated.View style={[box, { opacity: blink }]}>
+                <PetArtSvg layers={[art.blink]} size={size} idBase={`${idBase}k`} />
+              </Animated.View>
+            ) : null}
+          </Animated.View>
+        </View>
+      </PetModel>
       {tap && reduceMotion === false ? (
         <ReactionBurst key={tap.id} reaction={tap.reaction} />
       ) : null}

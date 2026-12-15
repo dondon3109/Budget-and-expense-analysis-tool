@@ -12,11 +12,10 @@ import {
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
-import { useReduceMotion } from "@/ui/reduce-motion";
 import { useZoptionTheme } from "@/ui/theme-provider";
 import { radii, spacing, typography } from "@/ui/tokens";
 
-// The playful pieces of the pet page: the spotlight the pet stands in, what floats up from it
+// The playful pieces of the pet page: the space the pet stands in, what floats up from it
 // when petted, its status chips, the growth path, and the earning tiles.
 
 type Tone = "brand" | "health" | "sick" | "fading" | "sun";
@@ -45,87 +44,21 @@ export function useToneColors(): Record<Tone, { fill: string; soft: string }> {
   };
 }
 
-const SPARKLES = [
-  { glyph: "✦", top: "6%", left: "8%", size: 20 },
-  { glyph: "★", top: "12%", right: "6%", size: 16 },
-  { glyph: "✧", bottom: "20%", left: "2%", size: 20 },
-  { glyph: "♥", bottom: "24%", right: "4%", size: 14 },
-] as const;
-
-/** A soft disc with a ground shadow and drifting sparkles; the pet stands in the middle. */
+/**
+ * The plain panel the pet stands on, like the web's pet card, with room around the figure for its
+ * hop and what floats up when it is petted. Its soft brand tone keeps a figure's dark parts (a
+ * panda's black arms and legs, the pig's trousers) visible on the dark theme's near-black page.
+ */
 export function PetSpotlight({ size, children }: { size: number; children: ReactNode }) {
   const theme = useZoptionTheme();
-  const reduceMotion = useReduceMotion();
-  const drift = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reduceMotion !== false) {
-      drift.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(drift, {
-          toValue: 1,
-          duration: 1600,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(drift, {
-          toValue: 0,
-          duration: 1600,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [drift, reduceMotion]);
-
   const stage = size * 1.35;
-  const sparkleColors = [
-    theme.colors.warning,
-    theme.colors.budget,
-    theme.colors.info,
-    theme.colors.expense,
-  ];
-  const groundColor = theme.dark ? "rgba(0, 0, 0, 0.35)" : "rgba(0, 0, 0, 0.12)";
   return (
-    <View style={[styles.spotlight, { width: stage, height: stage }]}>
-      <View
-        style={[
-          styles.disc,
-          { backgroundColor: theme.colors.brandSoft },
-          theme.clay ? { boxShadow: "inset 0px -10px 0px rgba(107, 63, 217, 0.1)" } : null,
-        ]}
-      />
-      <View style={[styles.ground, { backgroundColor: groundColor, width: size * 0.6 }]} />
-      {SPARKLES.map((sparkle, index) => (
-        <Animated.Text
-          key={sparkle.glyph}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={[
-            styles.sparkle,
-            sparkle,
-            {
-              color: sparkleColors[index],
-              fontSize: sparkle.size,
-              transform: [
-                {
-                  translateY: drift.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: index % 2 === 0 ? [4, -6] : [-6, 4],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          {sparkle.glyph}
-        </Animated.Text>
-      ))}
+    <View
+      style={[
+        styles.spotlight,
+        { width: stage, height: stage, backgroundColor: theme.colors.brandSoft },
+      ]}
+    >
       {children}
     </View>
   );
@@ -338,17 +271,7 @@ export function EarnTiles() {
 }
 
 const styles = StyleSheet.create({
-  spotlight: { alignItems: "center", justifyContent: "center" },
-  disc: {
-    position: "absolute",
-    top: "6%",
-    left: "6%",
-    right: "6%",
-    bottom: "6%",
-    borderRadius: radii.round,
-  },
-  ground: { position: "absolute", bottom: "17%", height: 12, borderRadius: radii.round },
-  sparkle: { position: "absolute" },
+  spotlight: { alignItems: "center", justifyContent: "center", borderRadius: radii.sheet },
   hearts: { position: "absolute", top: "30%", left: 0, right: 0, alignItems: "center" },
   heart: { position: "absolute", fontSize: 24 },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },

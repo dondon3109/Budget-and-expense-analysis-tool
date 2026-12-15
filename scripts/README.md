@@ -11,6 +11,7 @@ root Vitest `scripts` project (`pnpm vitest run --project scripts`).
 | `check-structure`        | `pnpm verify`, CI `static`        | Enforces the 1000 line file limit (with shrink-only ceilings) and one-line app routes       |
 | `verify-changed`         | `pnpm verify:changed`             | Runs only the scoped `verify:<scope>` commands the current diff needs                       |
 | `bugfix-scrub`           | Bugfix Draft, Preview Failure Fix | Fails a draft whose added lines or paths carry user identifiers, or that adds a binary hunk |
+| `pet-embed`              | `build:pet-embed`, `pnpm verify`  | Bundles the web's 3D pet scene into the phone's offline page; its test fails when stale     |
 | `preview-failures`       | Preview Failure Fix workflow      | Summarizes the preview audit's failed Playwright tests for the triage and fix models        |
 
 ## Release and deployment (run by workflows)

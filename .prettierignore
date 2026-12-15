@@ -24,4 +24,6 @@ apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/modules/*/android/build/
 pnpm-lock.yaml
+# The offline 3D pet page and its manifest, written by scripts/pet-embed.mjs.
+apps/mobile/assets/pet3d/
 db/migrations/meta/

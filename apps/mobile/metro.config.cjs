@@ -18,4 +18,8 @@ config.transformer.getTransformOptions = async () => ({
   },
 });
 
+// The offline 3D pet page (assets/pet3d/pet3d.html) ships as an asset, read at runtime and handed
+// to its WebView as a string (src/features/pet/pet3d-page.ts).
+config.resolver.assetExts.push("html");
+
 module.exports = withNativeWind(config, { input: "./src/styles/global.css" });

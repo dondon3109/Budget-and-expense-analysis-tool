@@ -14,6 +14,7 @@ import { elevation, radii, spacing, typography } from "@/ui/tokens";
 import { EggSprite } from "./EggSprite";
 import { PetArtSvg } from "./PetArtSvg";
 import { PetFigureView } from "./PetFigureView";
+import { PetModel } from "./PetModel";
 import { usePetMoment } from "./use-pet-moment";
 
 /**
@@ -69,13 +70,22 @@ export function PetMomentModal() {
               still
             />
           ) : (
-            <PetFigureView
+            <PetModel
               species={pet.species}
               stage={pet.stage}
               health={petFigureHealth(pet)}
               color={pet.color}
               size={200}
-            />
+              still
+            >
+              <PetFigureView
+                species={pet.species}
+                stage={pet.stage}
+                health={petFigureHealth(pet)}
+                color={pet.color}
+                size={200}
+              />
+            </PetModel>
           )}
           <Text
             accessibilityRole="header"
