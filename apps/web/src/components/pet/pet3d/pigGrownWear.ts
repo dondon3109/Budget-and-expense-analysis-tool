@@ -334,59 +334,85 @@ export function fabric(color: string, roughness: number, sheen: string) {
 
 /** How far the cloth stays from the arm's skin, and how far out its give reaches. */
 const CLEARANCE = 0.025;
-const GIVE = 0.14;
+const GIVE = 0.3;
+const SOFT = 0.09;
+/** How much of the flank beyond the half-width folds in when the arm is fully raised. */
+const TUCK = 0.8;
 /** The half-width the vest keeps at the flank when the arm is raised. */
-const TUCK_FROM = 0.82;
+const TUCK_FROM = 0.93;
 
 /**
  * Makes cloth ride on the waving arm: every vertex that the arm's balls (shoulder to fingertips)
  * would reach is pushed out to just clear of the skin, easing in with the arm's lift `weight`, so
  * the armhole and strap follow the arm and nothing is pierced. Each geometry must be its own.
  */
-function followArm(geometries: THREE.BufferGeometry[]) {
+function followArm(geometries: THREE.BufferGeometry[], rings: boolean[]) {
   const positions = geometries.map((g) => g.getAttribute("position") as THREE.BufferAttribute);
   const rest = positions.map((p) => (p.array as Float32Array).slice());
   const p = new THREE.Vector3();
   const c = new THREE.Vector3();
   const ab = new THREE.Vector3();
-  const out = new THREE.Vector3();
+  const hub = new THREE.Vector3(-SHOULDER[0], SHOULDER[1], SHOULDER[2]);
+  const dir = new THREE.Vector3();
+  const sum = new THREE.Vector3();
   return (trail: Ball[], weight: number) => {
     positions.forEach((attribute, g) => {
       const base = rest[g]!;
       const array = attribute.array as Float32Array;
       for (let i = 0; i < array.length; i += 3) {
         p.set(base[i]!, base[i + 1]!, base[i + 2]!);
-        // The flank that hung behind the resting arm folds in against the body as the arm leaves.
-        if (p.x < -TUCK_FROM) {
-          const hold = THREE.MathUtils.smoothstep(p.y, 1.9, 2.4) * weight * 0.9;
-          p.x += (-TUCK_FROM - p.x) * hold;
+        if (rings[g]) {
+          // The piping round the armhole draws in to the shoulder as the arm lifts out of it.
+          p.lerp(hub, THREE.MathUtils.smoothstep(weight, 0.1, 0.6));
+          array[i] = p.x;
+          array[i + 1] = p.y;
+          array[i + 2] = p.z;
+          continue;
         }
-        let gap = GIVE;
+        // The flank that hung behind the resting arm eases in toward the body as the arm leaves,
+        // one smooth surface (never past the body, so the skin stays covered).
+        const e = -p.x - TUCK_FROM;
+        if (e > 0) {
+          const hold = THREE.MathUtils.smoothstep(p.y, 1.9, 2.4) * weight * TUCK;
+          p.x += e * hold * THREE.MathUtils.smoothstep(e, 0, 0.12);
+        }
+        // Each ball pushes the cloth out of the arm by a smooth max, fading well before it
+        // touches; the pushes are blended, so the cloth swells round the arm instead of cratering.
+        let most = 0;
+        sum.set(0, 0, 0);
         for (let s = 0; s + 1 < trail.length; s += 1) {
           const a = trail[s]!;
           const b = trail[s + 1]!;
           ab.subVectors(b.at, a.at);
-          const t = THREE.MathUtils.clamp(
-            p.clone().sub(a.at).dot(ab) / Math.max(ab.lengthSq(), 1e-9),
-            0,
-            1,
-          );
+          const t =
+            THREE.MathUtils.clamp(
+              (p.x - a.at.x) * ab.x + (p.y - a.at.y) * ab.y + (p.z - a.at.z) * ab.z,
+              0,
+              Math.max(ab.lengthSq(), 1e-9),
+            ) / Math.max(ab.lengthSq(), 1e-9);
           c.copy(a.at).addScaledVector(ab, t);
           const reach = THREE.MathUtils.lerp(a.r, b.r, t) + CLEARANCE;
           const d = p.distanceTo(c);
-          if (d - reach >= gap) continue;
-          gap = d - reach;
-          out.subVectors(p, c);
-          if (out.lengthSq() < 1e-8) out.set(0, 1, 0);
-          out.normalize();
-          // Pushed to a smooth max of its distance and the reach, so the cloth rolls off the arm.
-          const eased = 0.5 * (d + reach + Math.hypot(d - reach, 0.04)) - d;
-          out.multiplyScalar(eased * weight);
+          const gap = d - reach;
+          const push =
+            0.5 *
+            (Math.hypot(gap, SOFT) - gap) *
+            (1 - THREE.MathUtils.smoothstep(gap, 0, GIVE)) *
+            // Cloth buried deep in the arm (hidden under it) is left, not flung out the far side.
+            THREE.MathUtils.smoothstep(gap, -0.2, -0.1);
+          if (push <= 1e-5) continue;
+          dir.subVectors(p, c);
+          if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
+          sum.addScaledVector(dir.normalize(), push);
+          most = Math.max(most, push);
         }
-        if (gap >= GIVE) array.set([p.x, p.y, p.z], i);
-        else array.set([p.x + out.x, p.y + out.y, p.z + out.z], i);
+        if (most > 0 && sum.lengthSq() > 0) p.addScaledVector(sum.normalize(), most * weight);
+        array[i] = p.x;
+        array[i + 1] = p.y;
+        array[i + 2] = p.z;
       }
       attribute.needsUpdate = true;
+      if (!rings[g]) geometries[g]!.computeVertexNormals();
     });
   };
 }
@@ -488,7 +514,16 @@ export function wearClothes(
     );
   });
 
-  const ride = followArm([sheet, ...edges, ...pieces]);
+  // The left armhole's piping (the arm that waves) is the loop centred on that shoulder.
+  const hole = new THREE.Vector3(-SHOULDER[0], SHOULDER[1], SHOULDER[2]);
+  const isHole = (g: THREE.BufferGeometry) => {
+    g.computeBoundingSphere();
+    return g.boundingSphere!.center.distanceTo(hole) < 0.2;
+  };
+  const ride = followArm(
+    [sheet, ...edges, ...pieces],
+    [false, ...edges.map(isHole), ...pieces.map(() => false)],
+  );
   let riding = false;
   return (trail: Ball[], lift: number) => {
     if (lift <= 0.001 && !riding) return;
