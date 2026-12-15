@@ -98,6 +98,13 @@ function skinned(geometry: THREE.BufferGeometry, color: THREE.Color, count: numb
   return geometry;
 }
 
+/** A ball along the arm (figure space) that the clothes must stay clear of. */
+export interface Ball {
+  at: THREE.Vector3;
+  r: number;
+}
+const TRAIL = 12;
+
 /** The arm on `side` (-1 the viewer's left), in its bone's frame (the shoulder at the origin). */
 function arm(side: number, material: THREE.Material, color: THREE.Color) {
   const flip = (v: THREE.Vector3) => new THREE.Vector3(v.x * side, v.y, v.z);
@@ -143,6 +150,11 @@ function arm(side: number, material: THREE.Material, color: THREE.Color) {
     group.add(mesh);
   }
 
+  // Where the arm is now, as balls from the shoulder to the fingertips: the clothes ride on it.
+  const trail: Ball[] = Array.from({ length: TRAIL + 2 }, () => ({
+    at: new THREE.Vector3(),
+    r: 0,
+  }));
   const at = new THREE.Vector3();
   const tangent = new THREE.Vector3();
   const u = new THREE.Vector3();
@@ -186,8 +198,14 @@ function arm(side: number, material: THREE.Material, color: THREE.Color) {
     }
     position.needsUpdate = true;
     normal.needsUpdate = true;
+    for (let k = 0; k <= TRAIL; k += 1) {
+      path.getPointAt(k / TRAIL, trail[k]!.at).add(shoulder);
+      trail[k]!.r = thickness(k / TRAIL);
+    }
     // The hand carries on from the wrist, its palm as near `palm` as the forearm allows.
     hand.position.copy(end).addScaledVector(fore, -0.015);
+    trail[TRAIL + 1]!.at.copy(end).add(shoulder).addScaledVector(fore, 0.17);
+    trail[TRAIL + 1]!.r = 0.15;
     u.copy(palm).addScaledVector(fore, -palm.dot(fore)).normalize();
     v.crossVectors(fore, u);
     basis.makeBasis(v, fore, u);
@@ -217,6 +235,7 @@ function arm(side: number, material: THREE.Material, color: THREE.Color) {
 
   return {
     group,
+    trail,
     /**
      * Draws the wave at `fold` (0 hanging as at rest, 1 up), with the upper arm's sway `wag` and
      * the forearm's swing `follow`.
@@ -253,5 +272,5 @@ export function grownArms(
 ) {
   const arms = [arm(-1, material, color), arm(1, material, color)];
   arms.forEach(({ group }, i) => bones[i]!.add(group));
-  return arms[0]!.pose;
+  return { pose: arms[0]!.pose, trail: arms[0]!.trail };
 }

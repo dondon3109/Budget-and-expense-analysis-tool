@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { cutSheet, ribbon, type Stitch } from "./pigGrownCloth";
 import { SHOULDER, SHOULDER_R, torso, type Field } from "./pigGrownShape";
+import type { Ball } from "./pigGrownArm";
 import {
   ellipsoid,
   meshNeighbors,
@@ -331,6 +332,65 @@ export function fabric(color: string, roughness: number, sheen: string) {
   });
 }
 
+/** How far the cloth stays from the arm's skin, and how far out its give reaches. */
+const CLEARANCE = 0.025;
+const GIVE = 0.14;
+/** The half-width the vest keeps at the flank when the arm is raised. */
+const TUCK_FROM = 0.82;
+
+/**
+ * Makes cloth ride on the waving arm: every vertex that the arm's balls (shoulder to fingertips)
+ * would reach is pushed out to just clear of the skin, easing in with the arm's lift `weight`, so
+ * the armhole and strap follow the arm and nothing is pierced. Each geometry must be its own.
+ */
+function followArm(geometries: THREE.BufferGeometry[]) {
+  const positions = geometries.map((g) => g.getAttribute("position") as THREE.BufferAttribute);
+  const rest = positions.map((p) => (p.array as Float32Array).slice());
+  const p = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  return (trail: Ball[], weight: number) => {
+    positions.forEach((attribute, g) => {
+      const base = rest[g]!;
+      const array = attribute.array as Float32Array;
+      for (let i = 0; i < array.length; i += 3) {
+        p.set(base[i]!, base[i + 1]!, base[i + 2]!);
+        // The flank that hung behind the resting arm folds in against the body as the arm leaves.
+        if (p.x < -TUCK_FROM) {
+          const hold = THREE.MathUtils.smoothstep(p.y, 1.9, 2.4) * weight * 0.9;
+          p.x += (-TUCK_FROM - p.x) * hold;
+        }
+        let gap = GIVE;
+        for (let s = 0; s + 1 < trail.length; s += 1) {
+          const a = trail[s]!;
+          const b = trail[s + 1]!;
+          ab.subVectors(b.at, a.at);
+          const t = THREE.MathUtils.clamp(
+            p.clone().sub(a.at).dot(ab) / Math.max(ab.lengthSq(), 1e-9),
+            0,
+            1,
+          );
+          c.copy(a.at).addScaledVector(ab, t);
+          const reach = THREE.MathUtils.lerp(a.r, b.r, t) + CLEARANCE;
+          const d = p.distanceTo(c);
+          if (d - reach >= gap) continue;
+          gap = d - reach;
+          out.subVectors(p, c);
+          if (out.lengthSq() < 1e-8) out.set(0, 1, 0);
+          out.normalize();
+          // Pushed to a smooth max of its distance and the reach, so the cloth rolls off the arm.
+          const eased = 0.5 * (d + reach + Math.hypot(d - reach, 0.04)) - d;
+          out.multiplyScalar(eased * weight);
+        }
+        if (gap >= GIVE) array.set([p.x, p.y, p.z], i);
+        else array.set([p.x + out.x, p.y + out.y, p.z + out.z], i);
+      }
+      attribute.needsUpdate = true;
+    });
+  };
+}
+
 /**
  * Dresses the grown pig: each piece hangs on the bone it moves with, and the pants are skinned to
  * the figure's skeleton. `skin` colors the shins, `skinColor` as the body does.
@@ -364,12 +424,17 @@ export function wearClothes(
   // The inside is a dark suede, so the gap beside the belly reads as shade.
   leather.side = THREE.FrontSide;
   const lining = new THREE.MeshBasicMaterial({ color: LINING, side: THREE.BackSide });
-  bones.body.add(mesh(vest.sheet, leather), mesh(vest.sheet, lining));
-  for (const edge of vest.piping) bones.body.add(mesh(edge, piping));
+  // Its own copies, since they bend with the waving arm.
+  const own = (g: THREE.BufferGeometry) => g.clone();
+  const sheet = own(vest.sheet);
+  const edges = vest.piping.map(own);
+  const pieces = sash.cloth.map(own);
+  bones.body.add(mesh(sheet, leather), mesh(sheet, lining));
+  for (const edge of edges) bones.body.add(mesh(edge, piping));
 
   const orange = fabric(SASH, 0.72, "#FFC46B");
   orange.emissiveIntensity = 0.12;
-  for (const piece of sash.cloth) bones.body.add(mesh(piece, orange));
+  for (const piece of pieces) bones.body.add(mesh(piece, orange));
   // A full knot: two bunched lobes under a wrap of the cloth.
   for (const [x, y, z, sx, sy, sz] of [
     [-0.015, 0, 0, 0.13, 0.112, 0.098],
@@ -422,4 +487,12 @@ export function wearClothes(
       ),
     );
   });
+
+  const ride = followArm([sheet, ...edges, ...pieces]);
+  let riding = false;
+  return (trail: Ball[], lift: number) => {
+    if (lift <= 0.001 && !riding) return;
+    riding = lift > 0.001;
+    ride(trail, THREE.MathUtils.smoothstep(lift, 0, 0.12));
+  };
 }

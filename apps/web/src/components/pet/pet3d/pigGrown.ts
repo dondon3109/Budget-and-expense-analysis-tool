@@ -234,7 +234,7 @@ const model: GrownPigModel = {
   headBob: 0.004,
   straightPose: { lift: 0, curl: 0, reach: 0, twist: 0, bodyLean: 0.02 },
   hands: wrists.map((wrist) => ({ wrist, front: [0, 0, 1], palm: [0, 0, 1] })),
-  view: 1.22,
+  view: 1.28,
   frameUp: 0.3,
   shadow: [3, 1.7, 0.15],
   outfit: false,
@@ -250,8 +250,12 @@ const model: GrownPigModel = {
   onSurface,
   wear({ root, head, body, arms, legs }, skin, palette) {
     const color = new THREE.Color().fromArray(pigColors(new Float32Array(3), palette));
-    wearClothes({ root, head, body, legs }, skin, color);
-    return grownArms(arms, skin.material as THREE.Material, color);
+    const ride = wearClothes({ root, head, body, legs }, skin, color);
+    const { pose, trail } = grownArms(arms, skin.material as THREE.Material, color);
+    return (fold, wag, follow) => {
+      pose(fold, wag, follow);
+      ride(trail, fold);
+    };
   },
   features: (head) => {
     // The face is modeled in head space: the surface there, under a group that draws it in size.
