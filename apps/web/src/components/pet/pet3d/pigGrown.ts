@@ -64,7 +64,7 @@ let cached: PigMesh | null = null;
 
 function mesh(): PigMesh {
   if (cached) return cached;
-  const skin = meshSdf(figure, [-1.3, 1.24, -0.86], [1.3, 4.0, 1.2], 0.023);
+  const skin = meshSdf(figure, [-1.3, 1.24, -0.86], [1.3, 4.0, 1.2], 0.025);
   const count = skin.positions.length / 3;
   const neighbors = meshNeighbors(skin.indices, count);
   relaxMesh(skin, neighbors, 3, 2);

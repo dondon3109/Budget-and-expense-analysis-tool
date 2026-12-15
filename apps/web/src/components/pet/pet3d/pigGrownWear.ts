@@ -60,15 +60,20 @@ const opening = byHeight([
  */
 const hang: Field = (x, y, z) => {
   const half = 0.8 + 0.2 * smooth(1.7, 2.0, y) - 0.1 * smooth(2.45, 2.9, y);
-  const q = ((x / half) ** 4 + ((z + 0.1) / 0.7) ** 4) ** 0.25;
-  return smax(smax((q - 1) * 0.7, y - 2.85, 0.3), 1.5 - y, 0.05);
+  const q = (Math.abs(x / half) ** 2.2 + Math.abs((z + 0.08) / 0.7) ** 2.2) ** (1 / 2.2);
+  return smax(smax((q - 1) * 0.7, y - 2.85, 0.3), 1.5 - y, 0.12);
 };
 const drape: Field = (x, y, z) => smin(torso(x, y, z), hang(x, y, z), 0.07);
 
 /** Negative where the vest covers: all but the neck, the open front, and the armholes. */
 const vestRegion: Field = (x, y, z) => {
   // Its hem tucks in behind the sash.
-  const hem = 1.74 - 0.08 * smooth(0, 0.6, z) - y;
+  const hem =
+    1.74 -
+    0.08 * smooth(0, 0.6, z) +
+    0.1 * smooth(0.55, 0.9, Math.abs(x)) +
+    0.05 * smooth(-0.2, -0.62, z) -
+    y;
   const collar = Math.min(0.57 - Math.hypot(x, z + 0.05), y - 3.0);
   const front = Math.min(opening(y) - Math.abs(x), z + 0.02);
   // No wider than the arm, so the leather closes round it and no seam in the skin shows.
@@ -85,15 +90,14 @@ const vestRegion: Field = (x, y, z) => {
  */
 function trouserLeg(side: number): Field {
   const x0 = side * LEG_X;
-  const thigh = roundCone([side * 0.38, 1.38, 0], [x0, 1.0, 0.02], 0.45, 0.38);
-  const blouse = roundCone([x0, 0.9, 0.03], [x0, 0.6, 0.03], 0.4, 0.285);
+  const thigh = roundCone([side * 0.38, 1.38, 0], [x0, 0.95, 0.02], 0.45, 0.35);
+  const blouse = roundCone([x0, 0.95, 0.03], [x0, 0.5, 0.03], 0.35, 0.3);
   return (x, y, z) => {
-    const pouch = ellipsoid(x - x0, y - 0.86, z - 0.04, 0.4, 0.28, 0.42);
-    const d = smin(smin(thigh(x, y, z), pouch, 0.12), blouse(x, y, z), 0.1);
+    const d = smin(thigh(x, y, z), blouse(x, y, z), 0.12);
     const round = Math.atan2(z, x - x0);
     // Soft folds: slack across the knee, and the cloth drawn in toward the hem.
-    const knee = Math.sin(y * 30 + round * 2 * side) * 0.01 * smooth(0.2, 0.05, Math.abs(y - 0.95));
-    const drawn = Math.sin(round * 6) * 0.014 * smooth(0.78, 0.62, y);
+    const knee = Math.sin(y * 30 + round * 2 * side) * 0.01 * smooth(0.2, 0.05, Math.abs(y - 0.9));
+    const drawn = Math.sin(round * 6) * 0.014 * smooth(0.62, 0.5, y);
     return d + knee + drawn;
   };
 }
@@ -107,7 +111,7 @@ const pants: Field = (x, y, z) => {
   const top = 1.75 - 0.11 * smooth(0, 0.6, z);
   const hips = smax(smin(torso(x, y, z) - 0.035, seat, 0.1), y - top, 0.04);
   const d = smin(hips, smin(legL(x, y, z), legR(x, y, z), 0.05), 0.1);
-  return smax(d, 0.52 - y, 0.05);
+  return smax(d, 0.4 - y, 0.05);
 };
 
 /** What the sash is tied round: the body, its pants, and the vest's hem behind. */
@@ -155,7 +159,7 @@ function geometryOf({ positions, normals, indices }: SdfMesh) {
 }
 
 function vestShapes() {
-  const body = meshed(drape, [-1.3, 1.5, -0.86], [1.3, 3.55, 1.2], 0.036);
+  const body = meshed(drape, [-1.3, 1.5, -0.86], [1.3, 3.55, 1.2], 0.038);
   const { geometry, loops } = cutSheet(body, vestRegion, VEST_LIFT);
   const piping = loops.map((loop) =>
     ribbon(
@@ -253,15 +257,15 @@ function sashShapes() {
 /** A shin in the skin's color (with the attributes its material reads) on a dark split hoof. */
 function footShapes(side: number) {
   const x0 = side * LEG_X;
-  const shinCone = roundCone([x0, 0.7, 0.02], [x0 * 1.02, 0.22, 0.05], 0.18, 0.14);
+  const shinCone = roundCone([x0, 0.7, 0.02], [x0 * 1.02, 0.2, 0.05], 0.22, 0.16);
   const shin = meshed(shinCone, [x0 - 0.24, 0.06, -0.2], [x0 + 0.24, 0.8, 0.26], 0.024);
-  const collar = roundCone([x0 * 1.02, 0.24, 0.05], [x0 * 1.02, 0.15, 0.06], 0.15, 0.168);
+  const collar = roundCone([x0 * 1.02, 0.2, 0.05], [x0 * 1.02, 0.11, 0.06], 0.14, 0.15);
   const toes = [-1, 1].map((k) =>
     roundCone(
-      [x0 * 1.02 + k * 0.058, 0.115, 0.06],
-      [x0 * 1.08 + k * 0.078, 0.058, 0.31],
-      0.102,
-      0.054,
+      [x0 * 1.02 + k * 0.055, 0.085, 0.06],
+      [x0 * 1.06 + k * 0.07, 0.04, 0.26],
+      0.085,
+      0.04,
     ),
   );
   const hoof = meshed(
@@ -275,8 +279,8 @@ function footShapes(side: number) {
         0.025,
       ),
     [x0 - 0.3, -0.04, -0.14],
-    [x0 + 0.3, 0.44, 0.44],
-    0.016,
+    [x0 + 0.3, 0.36, 0.4],
+    0.018,
   );
   return { shin, hoof: geometryOf(hoof) };
 }
@@ -284,7 +288,7 @@ function footShapes(side: number) {
 let shapes: ReturnType<typeof build> | null = null;
 
 function build() {
-  const trousers = meshed(pants, [-1.1, 0.5, -0.8], [1.1, 1.85, 1.12], 0.029);
+  const trousers = meshed(pants, [-1.1, 0.36, -0.8], [1.1, 1.85, 1.12], 0.03);
   const count = trousers.positions.length / 3;
   const index = new Uint16Array(count * 4);
   const weight = new Float32Array(count * 4);

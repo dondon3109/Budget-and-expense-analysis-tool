@@ -57,8 +57,8 @@ const NAVEL_Z = 1.02;
 /** The ears (the right one): a cupped leaf from the head's top corner, flopping out and down. */
 export const EAR = {
   root: [0.37, 3.72, -0.07] as Vec3,
-  tip: [1.1, 3.6, 0.0] as Vec3,
-  half: 0.27,
+  tip: [1.02, 3.6, 0.0] as Vec3,
+  half: 0.235,
   droop: 0.14,
   cup: 0.095,
   thick: 0.042,
