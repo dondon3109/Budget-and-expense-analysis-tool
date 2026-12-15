@@ -236,6 +236,7 @@ const model: GrownPigModel = {
   hands: wrists.map((wrist) => ({ wrist, front: [0, 0, 1], palm: [0, 0, 1] })),
   view: 1.28,
   frameUp: 0.3,
+  floor: 0,
   shadow: [3, 1.7, 0.15],
   outfit: false,
   grown: true,
