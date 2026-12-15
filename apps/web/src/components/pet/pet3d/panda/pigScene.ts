@@ -532,9 +532,10 @@ export function mountPigScene(
     lastLift = lift;
 
     const breath = Math.sin((t / BREATH) * Math.PI * 2);
-    pet.root.position.y = lift;
-    pet.root.rotation.z = tilt;
     const sy = 1 + squash;
+    // A panda with longer legs has its floor below its origin; scaling keeps the floor planted.
+    pet.root.position.y = lift - (panda?.floor ?? 0) * sy;
+    pet.root.rotation.z = tilt;
     pet.root.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
     const [bx, by, bz] = model.breath ?? [0.012, 0.02, 0.012];
     pet.body.scale.set(1 + breath * bx, 1 + breath * by, 1 + breath * bz);

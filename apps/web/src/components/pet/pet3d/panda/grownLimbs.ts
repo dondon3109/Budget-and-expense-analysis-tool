@@ -155,7 +155,7 @@ export interface GrownLeg {
 }
 
 /** The leg on `side`: a short thick thigh, a haunch behind it, and a foot flat on the floor. */
-export function grownLeg(side: number, LEG: GrownLeg) {
+export function grownLeg(side: number, LEG: GrownLeg, floor = 0) {
   const hip = mirror(side, LEG.hip);
   const ankle = mirror(side, LEG.ankle);
   const foot = mirror(side, LEG.foot);
@@ -174,7 +174,7 @@ export function grownLeg(side: number, LEG: GrownLeg) {
     distance: (x: number, y: number, z: number) =>
       smax(
         smin(smin(thigh(x, y, z), sole(x, y, z), LEG.footBlend), haunch(x, y, z), 0.22),
-        -y,
+        floor - y,
         0.07,
       ),
   };

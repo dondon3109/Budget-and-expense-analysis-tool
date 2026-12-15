@@ -138,13 +138,15 @@ function legAxis(side: number, y: number, leg: Vec3, ankle: Vec3) {
 }
 
 // The right leg's hip and ankle (pandaGrown.ts), which its trousers follow down.
+/** How far the Legend's legs reach below the Adult's (`legExtra` in pandaStages.ts). */
+const LEG_EXTRA = 0.35;
 const HIP: Vec3 = [0.5, 0.95, -0.06];
-const ANKLE: Vec3 = [0.56, 0.34, 0];
+const ANKLE: Vec3 = [0.56 + LEG_EXTRA * 0.3, 0.34 - LEG_EXTRA, 0];
 /** Where the trousers end above the ankle wraps, and where the wraps end. */
-const HEM = 0.47;
-const SOLE = 0.27;
+const HEM = 0.22;
+const SOLE = -0.02;
 /** The waist sash's height and its middle. */
-const WAIST = { top: 1.42, bottom: 1.16 };
+const WAIST = { top: 1.2, bottom: 0.94 };
 const WAIST_MID = (WAIST.top + WAIST.bottom) / 2;
 
 /**
@@ -154,7 +156,7 @@ const WAIST_MID = (WAIST.top + WAIST.bottom) / 2;
  */
 function trouserLeg(side: number, field: Field) {
   const leg = new THREE.Group();
-  const rings = levels(1.24, HEM, 24).map((y) => {
+  const rings = levels(1.08, HEM, 24).map((y) => {
     const s = clamp((1.0 - y) / (1.0 - HEM), 0, 1);
     // Full through the thigh and knee, narrowing to the gather.
     const full = 0.13 * smoothstep(s, 0, 0.25) * (1 - 0.72 * smoothstep(s, 0.3, 1));
@@ -241,7 +243,7 @@ function coil(
 
 /** The part of the trousers on the body, from the waist down over the belly's lower part. */
 function pelvis(model: PandaModel, hips: Field) {
-  const rings = levels(1.34, 0.5, 16).map((y) => ({
+  const rings = levels(1.12, 0.5, 16).map((y) => ({
     at: new THREE.Vector3(0, y, 0),
     u: X,
     v: Z,
@@ -414,8 +416,9 @@ export function dressPanda(
   grip.position.set(...model.staff!);
   // Its top stands a little over a cane's length above the wrist and its foot rests on the floor.
   const top = model.hands[1]!.wrist[1] + 1.2;
-  const staff = bambooStaff(top, environment);
-  staff.position.y = top / 2 - model.staff![1];
+  const length = top - model.floor;
+  const staff = bambooStaff(length, environment);
+  staff.position.y = model.floor + length / 2 - model.staff![1];
   grip.add(staff);
   hang(grip, bones.forearms[1]!, model.bones[11]!.at);
   return { staff: grip };

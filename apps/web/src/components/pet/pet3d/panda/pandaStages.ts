@@ -145,6 +145,9 @@ const BABY = {
   shadow: [3.4, 1.9, 0.25] as Vec3,
   // Whether it wears the Legend's outfit (pandaOutfit.ts).
   outfit: false,
+  // How much longer its legs are than the Adult's (figure units): the grown panda's feet and floor
+  // lie this far below y = 0 in its own frame, and the scene stands it up by as much.
+  legExtra: 0,
   // How much higher the camera stands and aims (figure units), so a big figure keeps its headroom
   // for the hop with less floor below it.
   frameUp: 0,
@@ -258,8 +261,9 @@ const ADULT: PandaShape = {
 const LEGEND: PandaShape = {
   ...ADULT,
   outfit: true,
-  view: 1.16,
-  frameUp: 0.3,
+  legExtra: 0.35,
+  view: 1.32,
+  frameUp: 0.35,
 };
 
 export const SHAPES: Record<PetHatchedStage, PandaShape> = {

@@ -6,7 +6,7 @@ All notable product changes are documented here.
 
 ### Added
 
-- Web: the Legend panda now dresses as a martial-arts master, in ochre trousers wrapped at the ankles, an indigo waist sash with a knot and hanging ends, and linen wrist wraps, instead of the straw hat and red sash. It still holds the golden bamboo staff.
+- Web: the Legend panda now dresses as a martial-arts master, in ochre trousers wrapped at the ankles, an indigo waist sash with a knot and hanging ends, and linen wrist wraps, instead of the straw hat and red sash. It still holds the golden bamboo staff and, unlike the Adult, stands on longer legs so the trousers have a thigh and shin to hang on.
 - Browser AI agents that support WebMCP can use the zoption.site 50/30/20 calculator and, in the web app, filter transactions and fill in new bills, debts, calendar events, and budget occasions. The agent only fills those forms in; you still press Save.
 - The Guides and Tutorials pages on zoption.site and in the web app are easier to browse.
 - Android: Zoption checks Google Play for newer releases and pops up an update modal with Update (opening the Play listing) or Not now.

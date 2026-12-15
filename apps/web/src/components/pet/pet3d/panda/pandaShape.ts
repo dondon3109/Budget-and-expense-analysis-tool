@@ -122,6 +122,8 @@ export interface PandaModel extends PigModel {
   staff: Vec3 | null;
   /** How much higher the camera stands and aims, in figure units (see `frameUp` on the shapes). */
   frameUp: number;
+  /** How far below y = 0 its floor lies in its own frame (longer legs), which the scene undoes. */
+  floor: number;
   /** Whether it is the grown panda (pandaGrown.ts). */
   grown: boolean;
   /** A grown panda's nose, drawn as its own glossy bead over the clay's (center and radii). */
@@ -669,7 +671,7 @@ export function buildModel(
     const ARM_CELL = 0.014;
     const mesh = meshSdf(
       figure.distance,
-      [-S.box[0], -0.1, -S.box[1]],
+      [-S.box[0], -0.1 - S.legExtra, -S.box[1]],
       [S.box[0], S.top, S.box[2]],
       S.cell,
     );
@@ -871,6 +873,7 @@ export function buildModel(
     shoulders: arms.map(({ shoulder }) => shoulder),
     staff: arms[1]!.hand?.staff ?? null,
     frameUp: S.frameUp,
+    floor: -S.legExtra,
     grown: S.grown,
     nose: figure.noseBead,
     claws: figure.claws,

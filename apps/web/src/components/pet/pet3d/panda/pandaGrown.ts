@@ -1,5 +1,5 @@
 import { cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
-import { grownArm, grownLeg, inEllipsoid } from "./grownLimbs";
+import { grownArm, grownLeg, inEllipsoid, type GrownLeg } from "./grownLimbs";
 import { pandaGrip, pandaMitten } from "./pandaHand";
 import { ARM_L, ARM_R, BODY, EAR_L, EAR_R, HEAD } from "./pigSkin";
 import type { Claw, Field, Figure } from "./pandaShape";
@@ -145,7 +145,11 @@ function ear(side: number) {
 }
 
 /** One claw off each fingertip, and four along the front of each foot just above the floor. */
-function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof grownLeg>[]): Claw[] {
+function claws(
+  arms: ReturnType<typeof arm>[],
+  legs: ReturnType<typeof grownLeg>[],
+  floor: number,
+): Claw[] {
   const out: Claw[] = [];
   arms.forEach(({ hand }, side) => {
     for (const { at, dir } of hand.claws)
@@ -154,7 +158,7 @@ function claws(arms: ReturnType<typeof arm>[], legs: ReturnType<typeof grownLeg>
   legs.forEach((leg, side) => {
     for (const k of [-1.5, -0.5, 0.5, 1.5]) {
       const x = leg.foot[0] + k * LEG.footRadii[0] * 0.38;
-      const y = 0.09;
+      const y = floor + 0.09;
       // Step back from in front of the foot onto its surface.
       let z = 1.6;
       for (let i = 0; i < 100; i += 1) {
@@ -184,7 +188,18 @@ const arm = (side: number, grips: boolean) =>
 
 export function grownFigure(S: PandaShape): Figure {
   const arms = [arm(-1, false), arm(1, S.outfit)];
-  const legs = [grownLeg(-1, LEG), grownLeg(1, LEG)];
+  // A longer leg (the Legend's) reaches further down, its floor with it; the hip stays put.
+  const down = S.legExtra;
+  // A long leg also stands a little wider, so a gap shows between the thighs from the front.
+  const spread = down * 0.3;
+  const long: GrownLeg = {
+    ...LEG,
+    // A slimmer ankle, so the long leg tapers from thigh to shin.
+    ankleR: LEG.ankleR - down * 0.2,
+    ankle: [LEG.ankle[0] + spread, LEG.ankle[1] - down, LEG.ankle[2]],
+    foot: [LEG.foot[0] + spread, LEG.foot[1] - down, LEG.foot[2]],
+  };
+  const legs = [grownLeg(-1, long, -down), grownLeg(1, long, -down)];
   const ears = [ear(-1), ear(1)];
   const nose = inEllipsoid(NOSE.at, NOSE.radii);
   const muzzle = inEllipsoid([0, MUZZLE.y, MUZZLE.z], [MUZZLE.rx, MUZZLE.ry, MUZZLE.rz]);
@@ -270,7 +285,7 @@ export function grownFigure(S: PandaShape): Figure {
       legs: [mirror(-1, LEG.hip), LEG.hip],
     },
     noseBead: NOSE,
-    claws: claws(arms, legs),
+    claws: claws(arms, legs, -down),
     black,
     // Its soles face the floor, so only its paws show a pad.
     solePad(p, normal, d, nearest) {

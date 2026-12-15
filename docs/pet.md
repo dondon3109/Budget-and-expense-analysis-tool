@@ -140,7 +140,9 @@ the figure, or the tombstone.
   white body with no separate belly.
 - Legend outfits, with no glow or sparkles: pig in a gold top hat and purple sash holding a gold
   coin, panda in ochre martial-arts trousers over linen ankle wraps, an indigo waist sash and
-  linen wrist wraps, holding a golden bamboo staff.
+  linen wrist wraps, holding a golden bamboo staff. The Legend panda alone has longer legs
+  (`legExtra` in `pandaStages.ts`, 0.35 figure units): its feet and floor lie that far below the
+  model's y = 0, which the scene undoes (`floor` on the model), and its camera is framed to match.
 - Health looks: a sick pet goes pale and slightly green, with half-closed droopy eyes, a wavy
   mouth, a sweat drop, and a thermometer; a fading pet washes out toward grey, slumps lower and
   wider, and its eyes are flat lines.
