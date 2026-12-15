@@ -87,7 +87,7 @@ const TAIL = {
 /** How high the dark trotters reach up the feet. */
 const TROTTER = 0.17;
 /** How wide the head's blend into the body is. */
-const NECK = 0.38;
+export const NECK = 0.38;
 /** Softens the dip at the nape, between the round back of the head and the curve of the back. */
 const NAPE = { y: 2.55, z: -0.16, rx: 0.7, ry: 0.45, rz: 0.46, blend: 0.3 };
 /** A plump rump, so the back curves out again low down. */

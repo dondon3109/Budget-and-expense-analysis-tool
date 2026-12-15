@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { Field, PandaModel } from "./panda/pandaShape";
 import { smin } from "./panda/sdfMesh";
+import { NECK } from "./pigGrown";
 import type { Lay } from "./pigGrownArm";
 
 // The Legend pig's outfit, after the SVG figure's (figures.ts): a little charcoal top hat with a
@@ -74,8 +75,8 @@ function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
  * rounded top, and a gold band round its foot.
  */
 function topHat(model: PandaModel, environment: THREE.Texture | null) {
-  // Sized to the gap between the ears.
-  const s = 0.9;
+  // Sized to the gap between the ears: in proportion to how far apart their roots stand.
+  const s = model.bones[4]!.at[0] * 1.5;
   const crown = exit(model.skull, [0, model.bones[2]!.at[1], 0.02], [0, 1, 0]);
   const brim = 0.56 * s;
   const r = 0.36 * s;
@@ -119,13 +120,15 @@ function topHat(model: PandaModel, environment: THREE.Texture | null) {
  */
 function sash(model: PandaModel, environment: THREE.Texture | null) {
   // The skin's own surface, neck included, so the band never sinks under the chin and ends there.
-  const body: Field = (x, y, z) => smin(model.torso(x, y, z), model.skull(x, y, z), 0.38);
+  const body: Field = (x, y, z) => smin(model.torso(x, y, z), model.skull(x, y, z), NECK);
   const left = model.shoulders[0]!;
   const right = model.bones[9]!.at;
+  // Its heights are shares of the torso, hip (0) to shoulder (1).
+  const height = (share: number) => right[1] + (left[1] - right[1]) * share;
   // It starts on top of the shoulder, inboard of the arm's root, so it reads as worn over the
   // shoulder rather than as a belt. It ends high enough on the hip to cross above the tail.
-  const from = new THREE.Vector3(left[0] * 0.7, model.bones[2]!.at[1] - 0.34, 0);
-  const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.66, 0);
+  const from = new THREE.Vector3(left[0] * 0.7, height(1.1), 0);
+  const to = new THREE.Vector3(right[0] * 1.9, height(0.53), 0);
   const center = from.clone().lerp(to, 0.5);
   const along = to.clone().sub(from).normalize();
   const depth = new THREE.Vector3(0, 0, 1);
