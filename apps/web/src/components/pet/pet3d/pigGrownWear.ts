@@ -60,7 +60,10 @@ const opening = byHeight([
  */
 const hang: Field = (x, y, z) => {
   const half = 0.8 + 0.2 * smooth(1.7, 2.0, y) - 0.1 * smooth(2.45, 2.9, y);
-  const q = (Math.abs(x / half) ** 2.2 + Math.abs((z + 0.08) / 0.7) ** 2.2) ** (1 / 2.2);
+  // The back follows the body: full across the shoulder blades, drawn in toward the waist.
+  const back = 0.5 + 0.17 * smooth(1.7, 2.55, y) - 0.05 * smooth(2.75, 3.05, y);
+  const depth = z < -0.08 ? back : 0.7;
+  const q = (Math.abs(x / half) ** 2.2 + Math.abs((z + 0.08) / depth) ** 2.2) ** (1 / 2.2);
   return smax(smax((q - 1) * 0.7, y - 2.85, 0.3), 1.5 - y, 0.12);
 };
 const drape: Field = (x, y, z) => smin(torso(x, y, z), hang(x, y, z), 0.07);
@@ -90,15 +93,18 @@ const vestRegion: Field = (x, y, z) => {
  */
 function trouserLeg(side: number): Field {
   const x0 = side * LEG_X;
-  const thigh = roundCone([side * 0.38, 1.38, 0], [x0, 0.95, 0.02], 0.45, 0.35);
-  const blouse = roundCone([x0, 0.95, 0.03], [x0, 0.5, 0.03], 0.35, 0.3);
+  // Baggy through the thigh, tapering in to a tight gather, with the cloth bunched just above it.
+  const thigh = roundCone([side * 0.38, 1.38, 0], [x0, 0.92, 0.02], 0.45, 0.36);
+  const taper = roundCone([x0, 0.92, 0.03], [x0, 0.62, 0.03], 0.36, 0.25);
   return (x, y, z) => {
-    const d = smin(thigh(x, y, z), blouse(x, y, z), 0.12);
+    const bunch = ellipsoid(x - x0, y - 0.72, z - 0.03, 0.3, 0.1, 0.3);
+    const d = smin(smin(thigh(x, y, z), taper(x, y, z), 0.12), bunch, 0.06);
     const round = Math.atan2(z, x - x0);
-    // Soft folds: slack across the knee, and the cloth drawn in toward the hem.
-    const knee = Math.sin(y * 30 + round * 2 * side) * 0.01 * smooth(0.2, 0.05, Math.abs(y - 0.9));
-    const drawn = Math.sin(round * 6) * 0.014 * smooth(0.62, 0.5, y);
-    return d + knee + drawn;
+    // Soft folds above the gather, and pleats pulled in toward the hem.
+    const folds =
+      Math.sin(y * 26 + round * 2 * side) * 0.016 * smooth(0.65, 0.78, y) * smooth(1.15, 0.95, y);
+    const drawn = Math.sin(round * 7) * 0.016 * smooth(0.82, 0.66, y);
+    return d + folds + drawn;
   };
 }
 
@@ -111,7 +117,7 @@ const pants: Field = (x, y, z) => {
   const top = 1.75 - 0.11 * smooth(0, 0.6, z);
   const hips = smax(smin(torso(x, y, z) - 0.035, seat, 0.1), y - top, 0.04);
   const d = smin(hips, smin(legL(x, y, z), legR(x, y, z), 0.05), 0.1);
-  return smax(d, 0.4 - y, 0.05);
+  return smax(d, 0.6 - y, 0.03);
 };
 
 /** What the sash is tied round: the body, its pants, and the vest's hem behind. */
@@ -257,16 +263,11 @@ function sashShapes() {
 /** A shin in the skin's color (with the attributes its material reads) on a dark split hoof. */
 function footShapes(side: number) {
   const x0 = side * LEG_X;
-  const shinCone = roundCone([x0, 0.7, 0.02], [x0 * 1.02, 0.2, 0.05], 0.22, 0.16);
+  const shinCone = roundCone([x0, 0.72, 0.02], [x0 * 1.02, 0.2, 0.05], 0.21, 0.165);
   const shin = meshed(shinCone, [x0 - 0.24, 0.06, -0.2], [x0 + 0.24, 0.8, 0.26], 0.024);
-  const collar = roundCone([x0 * 1.02, 0.2, 0.05], [x0 * 1.02, 0.11, 0.06], 0.14, 0.15);
+  const collar = roundCone([x0 * 1.02, 0.2, 0.05], [x0 * 1.02, 0.07, 0.06], 0.165, 0.185);
   const toes = [-1, 1].map((k) =>
-    roundCone(
-      [x0 * 1.02 + k * 0.055, 0.085, 0.06],
-      [x0 * 1.06 + k * 0.07, 0.04, 0.26],
-      0.085,
-      0.04,
-    ),
+    roundCone([x0 * 1.02 + k * 0.075, 0.1, 0.06], [x0 * 1.06 + k * 0.095, 0.06, 0.3], 0.105, 0.06),
   );
   const hoof = meshed(
     (x, y, z) =>
@@ -288,7 +289,7 @@ function footShapes(side: number) {
 let shapes: ReturnType<typeof build> | null = null;
 
 function build() {
-  const trousers = meshed(pants, [-1.1, 0.36, -0.8], [1.1, 1.85, 1.12], 0.03);
+  const trousers = meshed(pants, [-1.1, 0.5, -0.8], [1.1, 1.85, 1.12], 0.03);
   const count = trousers.positions.length / 3;
   const index = new Uint16Array(count * 4);
   const weight = new Float32Array(count * 4);
