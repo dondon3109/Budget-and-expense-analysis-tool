@@ -417,7 +417,7 @@ export function nasalSnuffle({
 }
 
 /**
- * Warm, organic whistle-register chirp/peep for hamsters, baby chicks, and baby hedgehogs.
+ * Warm, organic whistle-register chirp/peep for panda cubs.
  * Uses rounded oral-cavity resonance and gentle breath so it reads sweet rather than clinical.
  */
 export function softChirp({
@@ -670,7 +670,7 @@ export function finalizeClip(
 
   const { aDba } = measureLoudness(trimmed);
   const desiredGain = Math.pow(10, (targetDba - aDba) / 20);
-  // Allow pulling hot pure tones (hamster) down freely, and lifting quiet/high-crest clips up to +7 dB
+  // Allow pulling hot pure tones down freely, and lifting quiet/high-crest clips up to +7 dB
   // with transparent soft limiting above 0.52 so peaks stay strictly <= MAX_PEAK.
   const appliedGain = Math.min(2.25, Math.max(0.18, desiredGain));
   const knee = MAX_PEAK * 0.72;

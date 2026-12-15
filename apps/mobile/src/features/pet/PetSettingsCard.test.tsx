@@ -12,7 +12,7 @@ jest.mock("@/api/pet", () => ({ setPetEnabled: jest.fn(), setPetColor: jest.fn()
 
 const pet: PetView = {
   enabled: true,
-  species: "hippo",
+  species: "panda",
   name: "Gloria",
   color: "original",
   stage: "baby",

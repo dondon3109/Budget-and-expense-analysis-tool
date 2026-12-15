@@ -30,15 +30,15 @@ describe("pet-sounds", () => {
   });
 
   it("warms up only the current stage's happy, sad, and sparkle clips", () => {
-    warmUpPetVoices("hippo", "adult");
-    expect(warmUpClips).toHaveBeenCalledWith(["hippo-adult-happy", "hippo-adult-sad", "sparkle"]);
+    warmUpPetVoices("panda", "adult");
+    expect(warmUpClips).toHaveBeenCalledWith(["panda-adult-happy", "panda-adult-sad", "sparkle"]);
   });
 
   it("plays each species and stage's own voice", () => {
     playPetReaction("panda", "baby", "happy");
-    playPetReaction("hippo", "adult", "happy");
+    playPetReaction("panda", "adult", "happy");
     playPetReaction("pig", "legend", "happy");
-    expect(played()).toEqual(["panda-baby-happy", "hippo-adult-happy", "pig-legend-happy"]);
+    expect(played()).toEqual(["panda-baby-happy", "panda-adult-happy", "pig-legend-happy"]);
     expect(jest.mocked(playHaptic).mock.calls).toEqual([["tap"], ["tap"], ["tap"]]);
   });
 

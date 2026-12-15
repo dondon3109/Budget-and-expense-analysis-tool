@@ -284,6 +284,18 @@ describe("pet names", () => {
     expect(petStoredStateSchema.parse(stored).name).toBeNull();
   });
 
+  it("reads a pet of a retired species back as a pig that keeps its progress", () => {
+    const stored = { ...emptyPetState, species: "hippo", name: "Bao", points: 400 };
+    expect(petStoredStateSchema.parse(stored)).toMatchObject({
+      species: "pig",
+      name: "Bao",
+      points: 400,
+    });
+    expect(
+      petEggChoiceSchema.safeParse({ species: "hippo", color: "pink", name: "Bao" }).success,
+    ).toBe(false);
+  });
+
   it("trims a chosen name and rejects a blank or long one", () => {
     expect(petEggChoiceSchema.parse({ species: "pig", color: "pink", name: "  Oink " }).name).toBe(
       "Oink",

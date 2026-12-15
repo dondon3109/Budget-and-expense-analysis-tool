@@ -1,0 +1,79 @@
+/* The pet card's "!" details button, pinned to the card's top right corner (`.pet-hero` is the
+   positioned parent), and the panel it opens under itself. */
+.pet-info {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.pet-info-trigger {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--brand-strong);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.pet-info-trigger:hover,
+.pet-info-trigger[aria-expanded="true"] {
+  color: var(--solid-text);
+  border-color: var(--brand-strong);
+  background: var(--brand-strong);
+  box-shadow: var(--shadow-raised);
+}
+
+.pet-info-trigger:hover {
+  transform: translateY(-1px) scale(1.06);
+}
+
+.pet-info-trigger:active {
+  transform: scale(0.96);
+}
+
+.pet-info-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-info-trigger {
+    transition: none;
+  }
+
+  .pet-info-trigger:hover,
+  .pet-info-trigger:active {
+    transform: none;
+  }
+}
+
+.pet-info-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(300px, calc(100vw - 24px));
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px var(--shadow);
+  text-align: center;
+}

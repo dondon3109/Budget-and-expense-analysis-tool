@@ -4,6 +4,7 @@ import {
   PET_COMBO_COOLDOWN_MS,
   PET_TAP_HISTORY_START,
   petHatchSoundCue,
+  petReactionBurst,
   petSoundCue,
   petTapReaction,
   type PetReaction,
@@ -47,14 +48,28 @@ describe("petTapReaction", () => {
   });
 });
 
+describe("petReactionBurst", () => {
+  it("sends up no hearts for a tap or a dance", () => {
+    expect(petReactionBurst("happy")).toEqual([]);
+    const dance = petReactionBurst("combo").map((glyph) => glyph.glyph);
+    expect(dance.length).toBeGreaterThan(0);
+    expect(dance.join("")).not.toMatch(/💜|💖/u);
+  });
+
+  it("floats one 🤒 or 💤 from an unwell pet", () => {
+    expect(petReactionBurst("sick").map((glyph) => glyph.glyph)).toEqual(["🤒"]);
+    expect(petReactionBurst("fading").map((glyph) => glyph.glyph)).toEqual(["💤"]);
+  });
+});
+
 describe("petSoundCue", () => {
   it("picks each stage's own clip instead of relying on large speed shifts", () => {
-    const baby = petSoundCue("hippo", "baby", "happy");
-    const adult = petSoundCue("hippo", "adult", "happy");
-    const legend = petSoundCue("hippo", "legend", "happy");
-    expect(baby.clip).toBe("hippo-baby-happy");
-    expect(adult.clip).toBe("hippo-adult-happy");
-    expect(legend.clip).toBe("hippo-legend-happy");
+    const baby = petSoundCue("panda", "baby", "happy");
+    const adult = petSoundCue("panda", "adult", "happy");
+    const legend = petSoundCue("panda", "legend", "happy");
+    expect(baby.clip).toBe("panda-baby-happy");
+    expect(adult.clip).toBe("panda-adult-happy");
+    expect(legend.clip).toBe("panda-legend-happy");
     expect(baby.rate).toBe(1);
     expect(adult.rate).toBe(1);
     expect(legend.rate).toBe(1);
@@ -80,8 +95,8 @@ describe("petSoundCue", () => {
   });
 
   it("leads a hatch with sparkle before the baby's happy voice", () => {
-    const hatch = petHatchSoundCue("hedgehog");
-    expect(hatch.voiceClip).toBe("hedgehog-baby-happy");
+    const hatch = petHatchSoundCue("panda");
+    expect(hatch.voiceClip).toBe("panda-baby-happy");
     expect(hatch.voiceDelayMs).toBeGreaterThan(0);
     expect(hatch.sparkleVolume).toBeLessThan(1);
   });

@@ -108,20 +108,20 @@ describe("pet on the web", () => {
 
   it("lets a new user pick an egg", async () => {
     vi.mocked(checkInPet).mockResolvedValue(noPet);
-    vi.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "hippo", name: "Gloria" });
+    vi.mocked(choosePetEgg).mockResolvedValue({ ...noPet, species: "panda", name: "Gloria" });
     renderWithProviders(<PetPage />);
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Hippo" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Panda" }));
     fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
     expect(screen.getByRole("button", { name: "Give it a name" })).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "Name your pet" }), {
       target: { value: " Gloria " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Choose the Hippo egg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose the Panda egg" }));
 
     expect(await screen.findByRole("heading", { name: "Gloria" })).toBeInTheDocument();
     expect(vi.mocked(choosePetEgg).mock.calls[0]?.[1]).toEqual({
-      species: "hippo",
+      species: "panda",
       name: "Gloria",
       color: "pink",
     });
@@ -135,7 +135,7 @@ describe("pet on the web", () => {
     expect(await screen.findByRole("heading", { name: "Pick a color for Bao" })).toBeVisible();
     // The pet itself previews each color.
     expect(
-      screen.getByRole("radio", { name: "Pink" }).closest("label")?.querySelector("img"),
+      screen.getByRole("radio", { name: "Pink" }).closest("label")?.querySelector("svg.pet-figure"),
     ).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Keep original" }));
 
@@ -143,7 +143,8 @@ describe("pet on the web", () => {
       expect(screen.queryByRole("heading", { name: "Pick a color for Bao" })).toBeNull(),
     );
     expect(vi.mocked(setPetColor).mock.calls[0]?.[1]).toBe("original");
-    // Afterwards the color can still change from the pet's own panel.
+    // Afterwards the color can still change from the pet's details menu.
+    fireEvent.click(screen.getByRole("button", { name: "Pet details" }));
     expect(screen.getByRole("radio", { name: "Original" })).toBeChecked();
   });
 
@@ -176,16 +177,15 @@ describe("pet on the web", () => {
     expect(screen.getByRole("button", { name: /Click 10 more times/ })).toBeInTheDocument();
   });
 
-  it("marks the current stage on the growth path and hearts a petted pet", async () => {
+  it("marks the current stage on the growth path and hops a petted pet without hearts", async () => {
     vi.mocked(checkInPet).mockResolvedValue(babyPet);
     renderWithProviders(<PetPage />);
 
     const path = await screen.findByRole("list", { name: "Growth path" });
     expect(path.querySelector('[aria-current="step"]')).toHaveTextContent("Baby");
     const pet = screen.getByRole("button", { name: "Pet Bao" });
-    expect(pet.querySelector(".pet-hearts")).toBeNull();
     fireEvent.click(pet);
-    expect(pet.querySelector(".pet-hearts")).toHaveTextContent("💖");
+    expect(pet.querySelector(".pet-hearts")).toBeNull();
     expect(playPetReaction).toHaveBeenLastCalledWith("panda", "baby", "happy");
   });
 
@@ -197,7 +197,6 @@ describe("pet on the web", () => {
     fireEvent.click(pet);
 
     expect(pet.querySelector(".pet-hearts")).toHaveTextContent("🤒");
-    expect(pet.querySelector(".pet-hearts")).not.toHaveTextContent("💖");
     expect(playPetReaction).toHaveBeenLastCalledWith("panda", "baby", "sick");
   });
 
