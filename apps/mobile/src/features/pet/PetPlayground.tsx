@@ -45,12 +45,23 @@ export function useToneColors(): Record<Tone, { fill: string; soft: string }> {
 }
 
 /**
- * The space the pet stands in on its page: plain, like the web's pet page, with room around the
- * figure for its hop and what floats up when it is petted.
+ * The plain panel the pet stands on, like the web's pet card, with room around the figure for its
+ * hop and what floats up when it is petted. Its soft brand tone keeps a figure's dark parts (a
+ * panda's black arms and legs, the pig's trousers) visible on the dark theme's near-black page.
  */
 export function PetSpotlight({ size, children }: { size: number; children: ReactNode }) {
+  const theme = useZoptionTheme();
   const stage = size * 1.35;
-  return <View style={[styles.spotlight, { width: stage, height: stage }]}>{children}</View>;
+  return (
+    <View
+      style={[
+        styles.spotlight,
+        { width: stage, height: stage, backgroundColor: theme.colors.brandSoft },
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
 /** A floating glyph that rises and fades once, then stays hidden. */
@@ -260,7 +271,7 @@ export function EarnTiles() {
 }
 
 const styles = StyleSheet.create({
-  spotlight: { alignItems: "center", justifyContent: "center" },
+  spotlight: { alignItems: "center", justifyContent: "center", borderRadius: radii.sheet },
   hearts: { position: "absolute", top: "30%", left: 0, right: 0, alignItems: "center" },
   heart: { position: "absolute", fontSize: 24 },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },
