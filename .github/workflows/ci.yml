@@ -168,6 +168,13 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          # The phone's offline 3D pet page is generated (scripts/pet-embed.mjs) and minified: it
+          # inlines three.js and zod, which are never scanned from node_modules either, around
+          # source this job already scans (apps/web/src/components/pet/pet3d). Scanned as one file,
+          # the libraries' own Math.random scene ids and zod's Function fast path read as alerts.
+          config: |
+            paths-ignore:
+              - apps/mobile/assets/pet3d
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:javascript-typescript
