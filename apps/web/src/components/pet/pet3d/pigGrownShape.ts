@@ -21,11 +21,11 @@ import {
 export type Field = (x: number, y: number, z: number) => number;
 
 /** Each shoulder's pivot (the right one): the arm turns about it, inside the vest's armhole. */
-export const SHOULDER: Vec3 = [0.9, 2.98, -0.04];
-export const SHOULDER_R = 0.285;
+export const SHOULDER: Vec3 = [0.86, 2.9, -0.04];
+export const SHOULDER_R = 0.265;
 /** The arm at rest (the right one): its elbow and its wrist. */
-export const ELBOW: Vec3 = [1.28, 2.4, -0.03];
-export const WRIST: Vec3 = [1.4, 1.84, 0.1];
+export const ELBOW: Vec3 = [1.19, 2.33, -0.03];
+export const WRIST: Vec3 = [1.28, 1.8, 0.1];
 /** The head bone's pivot, at the base of the head. */
 export const NECK_PIVOT: Vec3 = [0, 3.2, -0.04];
 /**
@@ -49,8 +49,8 @@ const inHead =
     return field(hx, hy, hz) * HEAD_SCALE;
   };
 
-export const SNOUT = { y: 3.385, z: 0.535, rx: 0.214, ry: 0.158, half: 0.128, round: 0.09 };
-export const NOSTRIL = { x: 0.08, radii: [0.038, 0.06, 0.085] as Vec3 };
+export const SNOUT = { y: 3.385, z: 0.54, rx: 0.24, ry: 0.176, half: 0.128, round: 0.09 };
+export const NOSTRIL = { x: 0.088, radii: [0.047, 0.066, 0.09] as Vec3 };
 export const NAVEL_Y = 1.93;
 const NAVEL_Z = 1.02;
 
@@ -65,9 +65,8 @@ export const EAR = {
 };
 
 const cranium: Field = (x, y, z) => ellipsoid(x, y - 3.55, z + 0.07, 0.475, 0.44, 0.49);
-const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.3, z - 0.06, 0.6, 0.34, 0.5);
-const cheeks: Field = (x, y, z) =>
-  ellipsoid(Math.abs(x) - 0.27, y - 3.3, z - 0.2, 0.27, 0.22, 0.27);
+const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.3, z - 0.06, 0.68, 0.36, 0.52);
+const cheeks: Field = (x, y, z) => ellipsoid(Math.abs(x) - 0.3, y - 3.3, z - 0.2, 0.3, 0.24, 0.29);
 const chin: Field = (x, y, z) => ellipsoid(x, y - 3.1, z - 0.26, 0.3, 0.17, 0.24);
 /** The soft second chin, which carries the face down into the neck. */
 const dewlap: Field = (x, y, z) => ellipsoid(x, y - 2.975, z - 0.16, 0.47, 0.13, 0.35);
@@ -158,7 +157,7 @@ const belly: Field = (x, y, z) => ellipsoid(x, y - 2.15, z - 0.2, 0.8, 0.7, 0.88
 const pelvis: Field = (x, y, z) => ellipsoid(x, y - 1.6, z - 0.0, 0.8, 0.45, 0.6);
 const pec: Field = (x, y, z) => ellipsoid(Math.abs(x) - 0.3, y - 2.82, z - 0.42, 0.3, 0.18, 0.2);
 const slopes = [-1, 1].map((side) =>
-  roundCone(mirror(side, [0.3, 3.15, -0.1]), mirror(side, SHOULDER), 0.24, SHOULDER_R - 0.065),
+  roundCone(mirror(side, [0.3, 3.2, -0.1]), mirror(side, SHOULDER), 0.24, SHOULDER_R - 0.065),
 );
 const navel: Field = (x, y, z) => ellipsoid(x, y - NAVEL_Y, z - NAVEL_Z, 0.034, 0.044, 0.06);
 

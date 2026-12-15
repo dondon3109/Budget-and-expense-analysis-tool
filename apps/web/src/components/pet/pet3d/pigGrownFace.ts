@@ -12,7 +12,7 @@ import { fabric } from "./pigGrownWear";
 /** Where the eyes and brows sit on the face (the right one). */
 export const EYE = { x: 0.19, y: 3.622 };
 /** The eye's half width, half height, and depth. */
-const WHITE = { rx: 0.112, ry: 0.093, rz: 0.046 };
+const WHITE = { rx: 0.098, ry: 0.081, rz: 0.044 };
 const DARK = "#1D1312";
 
 type Model = Pick<PigModel, "face" | "onSurface">;
@@ -89,7 +89,7 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
   const bead = new THREE.Group();
   bead.add(
     disc(ball("#F1EAE2", 0.35), [WHITE.rx, WHITE.ry, WHITE.rz], [0, 0, 0]),
-    disc(ball("#4A2614", 0.22), [0.07, 0.078, 0.026], [-side * 0.006, -0.002, front]),
+    disc(ball("#4A2614", 0.22), [0.066, 0.073, 0.026], [-side * 0.006, -0.002, front]),
     disc(ball("#0F0706", 0.2), [0.042, 0.046, 0.016], [-side * 0.006, -0.002, front + 0.012]),
     spark,
     new THREE.Mesh(lid, new THREE.MeshStandardMaterial({ color: DARK, roughness: 0.6 })),

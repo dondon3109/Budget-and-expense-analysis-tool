@@ -165,12 +165,12 @@ export function grownPigPalette(body: string): Palette {
   const toward = (from: string, to: string, share: number) =>
     `#${new THREE.Color(from).lerp(new THREE.Color(to), share).getHexString()}`;
   // Warmer than the young pigs, with less of its own color added back, so its forms read.
-  const warm = toward(body, "#DDA37C", 0.55);
+  const warm = toward(body, "#DB9470", 0.38);
   const base = pigPalette(warm);
   return {
     ...base,
     snout: toward(warm, "#CF5148", 0.55),
-    blush: toward(warm, "#D8623F", 0.8),
+    blush: toward(warm, "#D0564E", 0.8),
     crease: [0.56, 0.32, 0.27],
     scatter: [base.scatter[0] * 0.6, base.scatter[1] * 0.6],
     depth: 0.1,
@@ -234,7 +234,7 @@ const model: GrownPigModel = {
   headBob: 0.004,
   straightPose: { lift: 0, curl: 0, reach: 0, twist: 0, bodyLean: 0.02 },
   hands: wrists.map((wrist) => ({ wrist, front: [0, 0, 1], palm: [0, 0, 1] })),
-  view: 1.14,
+  view: 1.22,
   frameUp: 0.3,
   shadow: [3, 1.7, 0.15],
   outfit: false,

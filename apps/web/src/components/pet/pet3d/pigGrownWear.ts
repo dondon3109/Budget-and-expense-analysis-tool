@@ -31,7 +31,7 @@ const SASH = "#C5700F";
 const HOOF = "#2B1F1A";
 
 /** How high above the body the vest's leather lies. */
-const VEST_LIFT = 0.045;
+const VEST_LIFT = 0.06;
 /** A smooth curve through (height, value) points, read at a height. */
 function byHeight(points: [number, number][]) {
   const samples = new THREE.SplineCurve(points.map(([y, v]) => new THREE.Vector2(y, v))).getPoints(
@@ -45,10 +45,10 @@ function byHeight(points: [number, number][]) {
  * flanks, so the belly is bare and stands out in front of the leather.
  */
 const opening = byHeight([
-  [1.55, 0.74],
-  [1.9, 0.86],
-  [2.25, 0.9],
-  [2.55, 0.8],
+  [1.55, 0.68],
+  [1.9, 0.8],
+  [2.25, 0.84],
+  [2.55, 0.76],
   [2.85, 0.64],
   [3.15, 0.5],
   [3.5, 0.42],
@@ -263,11 +263,16 @@ function sashShapes() {
 /** A shin in the skin's color (with the attributes its material reads) on a dark split hoof. */
 function footShapes(side: number) {
   const x0 = side * LEG_X;
-  const shinCone = roundCone([x0, 0.72, 0.02], [x0 * 1.02, 0.2, 0.05], 0.21, 0.165);
-  const shin = meshed(shinCone, [x0 - 0.24, 0.06, -0.2], [x0 + 0.24, 0.8, 0.26], 0.024);
-  const collar = roundCone([x0 * 1.02, 0.2, 0.05], [x0 * 1.02, 0.07, 0.06], 0.165, 0.185);
+  const shinCone = roundCone([x0, 0.66, 0.02], [x0 * 1.02, 0.17, 0.05], 0.23, 0.19);
+  const shin = meshed(shinCone, [x0 - 0.3, 0.06, -0.26], [x0 + 0.3, 0.8, 0.3], 0.024);
+  const collar = roundCone([x0 * 1.02, 0.17, 0.05], [x0 * 1.02, 0.07, 0.06], 0.19, 0.205);
   const toes = [-1, 1].map((k) =>
-    roundCone([x0 * 1.02 + k * 0.075, 0.1, 0.06], [x0 * 1.06 + k * 0.095, 0.06, 0.3], 0.105, 0.06),
+    roundCone(
+      [x0 * 1.02 + k * 0.085, 0.085, 0.05],
+      [x0 * 1.06 + k * 0.11, 0.05, 0.34],
+      0.115,
+      0.065,
+    ),
   );
   const hoof = meshed(
     (x, y, z) =>
@@ -279,8 +284,8 @@ function footShapes(side: number) {
         -y,
         0.025,
       ),
-    [x0 - 0.3, -0.04, -0.14],
-    [x0 + 0.3, 0.36, 0.4],
+    [x0 - 0.36, -0.04, -0.16],
+    [x0 + 0.36, 0.36, 0.48],
     0.018,
   );
   return { shin, hoof: geometryOf(hoof) };
@@ -351,7 +356,7 @@ export function wearClothes(
   // Soft leather: little shine, a gentle sheen where it turns away.
   const [leather, piping] = [VEST, PIPING].map((color) => {
     const material = fabric(color, 0.74, "#6F6062");
-    material.sheen = 0.25;
+    material.sheen = 0.45;
     material.specularIntensity = 0.35;
     material.envMapIntensity = 0.45;
     return material;

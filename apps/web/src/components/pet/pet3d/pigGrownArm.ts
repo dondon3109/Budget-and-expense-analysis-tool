@@ -26,11 +26,11 @@ const BEND = 0.25;
 /** How thick the arm is along it, from the shoulder (0) to the wrist (1). */
 const PROFILE: [number, number][] = [
   [0, SHOULDER_R],
-  [0.14, 0.285],
-  [0.3, 0.27],
-  [0.5, 0.25],
-  [0.64, 0.24],
-  [0.86, 0.19],
+  [0.14, 0.26],
+  [0.3, 0.25],
+  [0.5, 0.232],
+  [0.64, 0.222],
+  [0.86, 0.185],
   [1, 0.13],
 ];
 const HAND_SCALE = 1.5;
