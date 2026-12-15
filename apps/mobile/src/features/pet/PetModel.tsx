@@ -212,7 +212,6 @@ function PetFigure3D({
         mediaPlaybackRequiresUserAction
         thirdPartyCookiesEnabled={false}
         sharedCookiesEnabled={false}
-        dataDetectorTypes="none"
         textInteractionEnabled={false}
         webviewDebuggingEnabled={__DEV__}
         scrollEnabled={false}
