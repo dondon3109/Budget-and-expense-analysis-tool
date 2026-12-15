@@ -35,6 +35,7 @@ const fromPage = async (message: unknown) => {
 };
 
 const flat = <Text>flat figure</Text>;
+const spinner = () => screen.queryByLabelText("Loading your pet");
 let appStateChange: (state: AppStateStatus) => void = () => {};
 
 function Pet(props: Partial<React.ComponentProps<typeof PetModel>>) {
@@ -70,9 +71,10 @@ describe("PetModel", () => {
     expect(screen.queryByTestId("pet-webview", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("shows the flat figure until the first 3D frame, then the 3D figure", async () => {
+  it("shows a spinner, never the flat figure, until the first 3D frame", async () => {
     await render(<Pet species="panda" stage="legend" color="pink" />);
-    expect(screen.getByText("flat figure")).toBeVisible();
+    expect(screen.queryByText("flat figure")).not.toBeVisible();
+    expect(spinner()).toBeTruthy();
     // Nothing is sent before the page says its script runs.
     expect(webView.injected).toEqual([]);
 
@@ -87,9 +89,10 @@ describe("PetModel", () => {
       }),
       petEmbedScript({ type: "pause", paused: false }),
     ]);
-    expect(screen.getByText("flat figure")).toBeVisible();
+    expect(spinner()).toBeTruthy();
 
-    await fromPage({ type: "ready", ms: 900 });
+    await fromPage({ type: "ready", figure: "panda/legend/pink", ms: 900 });
+    expect(spinner()).toBeNull();
     expect(screen.queryByText("flat figure")).not.toBeVisible();
   });
 
@@ -97,10 +100,10 @@ describe("PetModel", () => {
     await render(<Pet />);
     await fromPage("not json");
     await fromPage({ type: "boot", extra: 1 });
-    await fromPage({ type: "ready", ms: -1 });
+    await fromPage({ type: "ready", figure: "pig/baby/original", ms: -1 });
     await fromPage({ type: "navigate", url: "https://example.com" });
     expect(webView.injected).toEqual([]);
-    expect(screen.getByText("flat figure")).toBeVisible();
+    expect(spinner()).toBeTruthy();
   });
 
   it("plays each new tap in the scene but never replays an older one", async () => {
@@ -127,6 +130,27 @@ describe("PetModel", () => {
     );
   });
 
+  it("shows the spinner for a new pet until the page has drawn that pet", async () => {
+    const { rerender } = await render(<Pet />);
+    await fromPage({ type: "boot" });
+    await fromPage({ type: "ready", figure: "pig/baby/original", ms: 700 });
+    expect(spinner()).toBeNull();
+
+    await rerender(<Pet species="panda" stage="legend" />);
+    expect(spinner()).toBeTruthy();
+    expect(screen.queryByText("flat figure")).not.toBeVisible();
+    // A late frame of the old figure does not bring the 3D view back.
+    await fromPage({ type: "ready", figure: "pig/baby/original", ms: 800 });
+    expect(spinner()).toBeTruthy();
+
+    await fromPage({ type: "ready", figure: "panda/legend/original", ms: 6000 });
+    expect(spinner()).toBeNull();
+
+    // Reduced motion redraws the same figure and keeps it showing.
+    await rerender(<Pet species="panda" stage="legend" still />);
+    expect(spinner()).toBeNull();
+  });
+
   it("pauses while the app is in the background", async () => {
     await render(<Pet />);
     await fromPage({ type: "boot" });
@@ -151,7 +175,7 @@ describe("PetModel", () => {
   it("falls back to the flat figure when the page loses its context after drawing", async () => {
     await render(<Pet />);
     await fromPage({ type: "boot" });
-    await fromPage({ type: "ready", ms: 700 });
+    await fromPage({ type: "ready", figure: "pig/baby/original", ms: 700 });
     expect(screen.queryByText("flat figure")).not.toBeVisible();
     await fromPage({ type: "failed", reason: "context-lost" });
     expect(screen.getByText("flat figure")).toBeVisible();
@@ -163,7 +187,7 @@ describe("PetModel", () => {
     try {
       await render(<Pet />);
       await fromPage({ type: "boot" });
-      await fromPage({ type: "ready", ms: 700 });
+      await fromPage({ type: "ready", figure: "pig/baby/original", ms: 700 });
       await act(async () => jest.advanceTimersByTime(PET_3D_TIMEOUT_MS * 2));
       expect(screen.queryByText("flat figure")).not.toBeVisible();
       expect(screen.getByTestId("pet-webview", { includeHiddenElements: true })).toBeTruthy();

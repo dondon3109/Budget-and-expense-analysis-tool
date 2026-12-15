@@ -1,15 +1,18 @@
-import type {
-  PetColor,
-  PetEmbedCommand,
-  PetFigureHealth,
-  PetHatchedStage,
-  PetReaction,
-  PetSpecies,
+import {
+  petEmbedFigure,
+  type PetColor,
+  type PetEmbedCommand,
+  type PetFigureHealth,
+  type PetHatchedStage,
+  type PetReaction,
+  type PetSpecies,
 } from "@zoption/shared";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, StyleSheet, View } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
+
+import { useZoptionTheme } from "@/ui/theme-provider";
 
 import {
   canShowPet3D,
@@ -38,39 +41,53 @@ interface PetModelProps {
 /**
  * A hatched pet's figure, like the web's `PetModel`: a healthy pig or panda draws as the web's own
  * live 3D figure (an offline page in a WebView, docs/pet.md), everything else as the flat figure.
- * The flat figure stays on screen until the first 3D frame is drawn and for good if the phone
- * cannot draw it, so the pet never disappears or flashes.
+ * Like the web, a 3D pet shows no flat figure while it loads (a spinner holds its place instead),
+ * so the older flat look never stands in for it; the flat figure shows only if the phone cannot
+ * draw it.
  */
 export function PetModel({ children, size, health, ...figure }: PetModelProps) {
+  const theme = useZoptionTheme();
   const eligible = canShowPet3D(figure.species, health);
+  // The figure the page last drew. Each new species, stage, or color takes the page seconds to
+  // build, so the spinner shows until the page reports this very figure drawn; the old one must
+  // not stand there under the new pet's name.
+  const wanted = petEmbedFigure({ ...figure, color: figure.color ?? "original" });
   // Each time the pet becomes eligible (a sick pet heals) the 3D figure loads afresh.
-  const [figure3D, setFigure3D] = useState({ eligible, status: "loading" as Figure3DStatus });
-  if (figure3D.eligible !== eligible) setFigure3D({ eligible, status: "loading" });
-  const status = figure3D.eligible === eligible ? figure3D.status : "loading";
-  const show3D = eligible && status !== "failed";
-  // The flat figure stays mounted throughout (only hidden once the 3D one shows), so its own
-  // native-driven animations never lose the views they run on.
+  const [figure3D, setFigure3D] = useState({
+    eligible,
+    drawn: null as string | null,
+    failed: false,
+  });
+  if (figure3D.eligible !== eligible) setFigure3D({ eligible, drawn: null, failed: false });
+  const current = figure3D.eligible === eligible;
+  const show3D = eligible && !(current && figure3D.failed);
+  const drawn = show3D && current && figure3D.drawn === wanted;
+  // The flat figure stays mounted throughout (only hidden while the 3D one loads or shows), so its
+  // own native-driven animations never lose the views they run on.
   return (
     <View style={{ width: size, height: size }}>
-      <View
-        style={[StyleSheet.absoluteFill, show3D && status === "ready" ? { display: "none" } : null]}
-      >
-        {children}
-      </View>
+      <View style={[StyleSheet.absoluteFill, show3D ? { display: "none" } : null]}>{children}</View>
+      {show3D && !drawn ? (
+        <View style={[StyleSheet.absoluteFill, styles.loading]}>
+          <ActivityIndicator
+            size="large"
+            color={theme.colors.textMuted}
+            accessibilityLabel="Loading your pet"
+          />
+        </View>
+      ) : null}
       {show3D ? (
         <PetFigure3D
           {...figure}
           size={size}
-          visible={status === "ready"}
-          onReady={() => setFigure3D({ eligible, status: "ready" })}
-          onFail={() => setFigure3D({ eligible, status: "failed" })}
+          visible={drawn}
+          onReady={(drawnFigure) => setFigure3D({ eligible, drawn: drawnFigure, failed: false })}
+          onFail={() => setFigure3D({ eligible, drawn: null, failed: true })}
         />
       ) : null}
     </View>
   );
 }
-
-type Figure3DStatus = "loading" | "ready" | "failed";
 
 function PetFigure3D({
   species,
@@ -84,7 +101,7 @@ function PetFigure3D({
   onFail,
 }: Omit<PetModelProps, "children" | "health"> & {
   visible: boolean;
-  onReady: () => void;
+  onReady: (figure: string) => void;
   onFail: () => void;
 }) {
   const webView = useRef<WebView>(null);
@@ -93,8 +110,8 @@ function PetFigure3D({
   const [focused, setFocused] = useState(true);
   const [active, setActive] = useState(AppState.currentState !== "background");
   const playedTap = useRef(tap?.id ?? 0);
-  // "ready" can still turn into "failed" (a context lost later), never the other way round.
-  const settled = useRef<"ready" | "failed" | null>(null);
+  // Failing is for good: the flat figure then stays.
+  const failed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mountedAt = useRef(Date.now());
   const paused = !focused || !active;
@@ -104,26 +121,31 @@ function PetFigure3D({
   useLayoutEffect(() => {
     handlers.current = { onReady, onFail };
   });
-  const settle = useCallback((result: "ready" | "failed") => {
-    if (settled.current === "failed" || settled.current === result) return;
-    settled.current = result;
+  const fail = useCallback(() => {
+    if (failed.current) return;
+    failed.current = true;
     clearTimeout(timer.current);
-    if (result === "ready") handlers.current.onReady();
-    else handlers.current.onFail();
+    handlers.current.onFail();
+  }, []);
+  const drew = useCallback((figure: string) => {
+    if (failed.current) return;
+    // A page that has drawn once is past the load timeout.
+    clearTimeout(timer.current);
+    handlers.current.onReady(figure);
   }, []);
 
   useEffect(() => {
     let live = true;
     loadPet3DPage().then(
       (page) => live && setHtml(page),
-      () => live && settle("failed"),
+      () => live && fail(),
     );
-    timer.current = setTimeout(() => settle("failed"), PET_3D_TIMEOUT_MS);
+    timer.current = setTimeout(fail, PET_3D_TIMEOUT_MS);
     return () => {
       live = false;
       clearTimeout(timer.current);
     };
-  }, [settle]);
+  }, [fail]);
 
   useFocusEffect(
     useCallback(() => {
@@ -165,12 +187,12 @@ function PetFigure3D({
     else if (message.type === "ready") {
       if (__DEV__)
         console.log(
-          `[pet3d] first 3D frame after ${Date.now() - mountedAt.current}ms (page ${message.ms}ms)`,
+          `[pet3d] ${message.figure} drawn after ${Date.now() - mountedAt.current}ms (page ${message.ms}ms)`,
         );
-      settle("ready");
+      drew(message.figure);
     } else {
       if (message.reason === "webgl") markPet3DUnavailable();
-      settle("failed");
+      fail();
     }
   };
 
@@ -194,9 +216,9 @@ function PetFigure3D({
         originWhitelist={["*"]}
         onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
         onMessage={onMessage}
-        onError={() => settle("failed")}
-        onRenderProcessGone={() => settle("failed")}
-        onContentProcessDidTerminate={() => settle("failed")}
+        onError={fail}
+        onRenderProcessGone={fail}
+        onContentProcessDidTerminate={fail}
         javaScriptEnabled
         domStorageEnabled={false}
         cacheEnabled={false}
@@ -228,3 +250,7 @@ function PetFigure3D({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { alignItems: "center", justifyContent: "center" },
+});

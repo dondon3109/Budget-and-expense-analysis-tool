@@ -1,4 +1,9 @@
-import { petEmbedCommandSchema, type PetEmbedCommand, type PetEmbedEvent } from "@zoption/shared";
+import {
+  petEmbedCommandSchema,
+  petEmbedFigure,
+  type PetEmbedCommand,
+  type PetEmbedEvent,
+} from "@zoption/shared";
 
 import { canDraw3D } from "../canDraw3D";
 import { mountPetScene, type PetScene } from "../mountPetScene";
@@ -34,7 +39,6 @@ window.requestAnimationFrame = (callback) => {
 const canvas = document.getElementById("pet") as HTMLCanvasElement;
 let scene: PetScene | null = null;
 let shown = "";
-let ready = false;
 let failed = false;
 
 function fail(reason: "webgl" | "context-lost" | "error") {
@@ -57,12 +61,13 @@ function show(command: Extract<PetEmbedCommand, { type: "show" }>) {
     return;
   }
   shown = key;
-  if (ready) return;
-  // Queued after the scene's own first frame, so it fires once that frame is drawn.
+  // Every new figure reports its first frame, naming the figure, so the app shows the right one:
+  // building one takes seconds, and the app keeps its flat figure up meanwhile. Queued after the
+  // scene's own first frame, so it fires once that frame is drawn.
+  const figure = petEmbedFigure(command);
   window.requestAnimationFrame(() => {
-    if (failed || ready) return;
-    ready = true;
-    post({ type: "ready", ms: Math.round(performance.now()) });
+    if (failed || shown !== key) return;
+    post({ type: "ready", figure, ms: Math.round(performance.now()) });
   });
 }
 

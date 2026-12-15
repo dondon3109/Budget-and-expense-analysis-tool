@@ -67,9 +67,10 @@ pet is alive), `POST /api/app/pet/hatch` (409 `egg_not_ready` unless a ready egg
 ## Pet page
 
 Web `pages/PetPage.tsx` and mobile `features/pet/PetScreen.tsx` (playful parts in
-`PetPlayground.tsx`) show the same pieces: the pet on stage with a tap-to-pet hint (on the plain
-page or card, with no disc, ground line, or sparkles, so the figure and its own contact shadow are
-all that show), status chips (egg streak, or points, health, and today's
+`PetPlayground.tsx`) show the same pieces: the pet on stage with a tap-to-pet hint (web: the plain
+card; mobile: one plain panel in the soft brand tone, which keeps the dark parts of a figure visible
+on the dark theme; neither has a disc, ground line, or sparkles, so the figure and its own contact
+shadow are all that show), status chips (egg streak, or points, health, and today's
 points), chunky meters, health and heal-cost hints (`petHealthHint`), a tombstone memorial card
 after a pet passes away (`diedAt`), the Egg to Legend growth path (`petStageEmoji`), and the
 earning rules as tiles (`petEarningRows`).
@@ -329,15 +330,18 @@ The mobile `PetModel` (`src/features/pet/PetModel.tsx`) picks the 3D figure wher
 (a healthy pig or panda, `canShowPet3D`) on the pet page and the pop-up (one still frame there).
 It reads the page from the bundled asset once per session and shows it in a `react-native-webview`
 WebView with a transparent background, no file, storage, cookie, zoom, scroll, or text access, no
-new windows, every navigation refused, and remote debugging only in development builds. The flat
-SVG figure stays on screen until the page reports its first 3D frame, and stays for good if the
-page reports no WebGL2 (remembered for the session), a lost context or an error, its process dies,
-or 20 seconds pass. The WebView takes no touches: the flat figure's `Pressable` still handles each
+new windows, every navigation refused, and remote debugging only in development builds. Like the
+web, it shows no flat figure while a 3D one loads: a spinner holds the spot until the page reports
+that very figure drawn (a mid-range Android phone takes about 10 seconds to build one, and a new
+species, stage, or color builds again). The flat SVG figure shows instead, for good, if the page
+reports no WebGL2 (remembered for the session), a lost context or an error, its process dies, or 20
+seconds pass before the first figure. The WebView takes no touches: the flat figure's `Pressable` still handles each
 tap (voice, buzz, burst, and the five-tap dance), and the page only plays the matching reaction.
 
 The bridge (`packages/shared/src/schemas/pet-embed.ts`): the app sends `show` (species, stage,
 color, still), `react`, and `pause` by injecting a JSON string into `window.zoptionPet`; the page
-answers `boot`, `ready` (with its time to the first frame), or `failed` through
+answers `boot`, `ready` once each new figure's first frame is drawn (naming the figure,
+`petEmbedFigure`, so a late frame of the previous one is ignored), or `failed` through
 `ReactNativeWebView.postMessage`. Both sides parse every message with those strict schemas and drop
 anything else. The app pauses the page (it holds the scene's animation frames) while the pet's
 screen is not focused or the app is in the background, and unmounting frees the WebView.

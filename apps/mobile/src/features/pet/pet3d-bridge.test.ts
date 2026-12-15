@@ -33,7 +33,11 @@ describe("pet3d bridge", () => {
 
   it("accepts only well-formed page messages", () => {
     expect(parsePetEmbedEvent('{"type":"boot"}')).toEqual({ type: "boot" });
-    expect(parsePetEmbedEvent('{"type":"ready","ms":812}')).toEqual({ type: "ready", ms: 812 });
+    expect(parsePetEmbedEvent('{"type":"ready","figure":"pig/adult/mint","ms":812}')).toEqual({
+      type: "ready",
+      figure: "pig/adult/mint",
+      ms: 812,
+    });
     expect(parsePetEmbedEvent('{"type":"failed","reason":"webgl"}')).toEqual({
       type: "failed",
       reason: "webgl",

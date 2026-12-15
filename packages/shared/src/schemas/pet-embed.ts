@@ -36,14 +36,27 @@ export const petEmbedCommandSchema = z.discriminatedUnion("type", [
 ]);
 export type PetEmbedCommand = z.infer<typeof petEmbedCommandSchema>;
 
+/** Names the figure a `show` asks for (not its stillness), which `ready` echoes back. */
+export function petEmbedFigure(
+  figure: Pick<z.infer<typeof petEmbedShowSchema>, "species" | "stage" | "color">,
+): string {
+  return `${figure.species}/${figure.stage}/${figure.color}`;
+}
+
 /**
- * Page to app: `boot` once its script runs (send `show` then), `ready` once the figure's first
- * frame is drawn (`ms` since the page started), `failed` when it cannot draw (no WebGL2, a lost
+ * Page to app: `boot` once its script runs (send `show` then), `ready` once each new figure's
+ * first frame is drawn (`figure` from `petEmbedFigure`, `ms` since the page started), `failed` when it cannot draw (no WebGL2, a lost
  * context, or an error), after which the app keeps the flat figure.
  */
 export const petEmbedEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("boot") }).strict(),
-  z.object({ type: z.literal("ready"), ms: z.number().nonnegative().max(600_000) }).strict(),
+  z
+    .object({
+      type: z.literal("ready"),
+      figure: z.string().max(64),
+      ms: z.number().nonnegative().max(600_000),
+    })
+    .strict(),
   z
     .object({ type: z.literal("failed"), reason: z.enum(["webgl", "context-lost", "error"]) })
     .strict(),
