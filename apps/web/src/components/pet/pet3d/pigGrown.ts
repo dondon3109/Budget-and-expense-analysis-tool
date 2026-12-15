@@ -9,6 +9,7 @@ import {
   ear,
   fromHead,
   toHead,
+  LIP,
   NAVEL_Y,
   NECK_PIVOT,
   nostril,
@@ -60,7 +61,7 @@ let cached: PigMesh | null = null;
 
 function mesh(): PigMesh {
   if (cached) return cached;
-  const skin = meshSdf(figure, [-1.12, 1.24, -0.82], [1.12, 4.0, 1.0], 0.023);
+  const skin = meshSdf(figure, [-1.12, 1.24, -0.82], [1.12, 4.0, 1.08], 0.023);
   const count = skin.positions.length / 3;
   const neighbors = meshNeighbors(skin.indices, count);
   relaxMesh(skin, neighbors, 3, 2);
@@ -94,29 +95,39 @@ function mesh(): PigMesh {
     skinIndex.set([1, 2, 3 + side, 5], v * 4);
     skinWeight.set([Math.max(1 - onEar - onSnout - onHead, 0), onHead, onEar, onSnout], v * 4);
 
-    const [hx, hy] = toHead([x, y, z]);
+    const [hx, hy, hz] = toHead([x, y, z]);
     const inNostril = smooth(0.026, 0, Math.abs(nostril(x, y, z))) * inSnout;
     const cheek = Math.min(Math.hypot(Math.abs(hx) - 0.37, hy - 3.37) / 0.17, 1);
     const blush = z > 0.2 ? (1 - cheek * cheek) ** 2 * 0.38 * (1 - inSnout) : 0;
     const navel = z > 0.5 ? smooth(0.06, 0.02, Math.hypot(x, (y - NAVEL_Y) * 0.8)) * 0.45 : 0;
-    regions.set([inSnout * 0.95, inNostril, Math.max(blush, navel, flap.inner(x, y, z))], v * 3);
+    const lip = smooth(0.02, 0.002, LIP(hx, hy, hz)) * 0.8;
+    const rosy = Math.max(blush, navel, lip, flap.inner(x, y, z));
+    regions.set([inSnout * 0.95, inNostril, rosy], v * 3);
 
     const [nx, ny, nz] = skin.normals.subarray(v * 3, v * 3 + 3) as unknown as [
       number,
       number,
       number,
     ];
-    // The soft chest's lower edge, a shallow shadow under each side.
-    const chest =
+    // Soft shadows that shape the body: under each side of the chest, under the second chin, and
+    // where the belly turns under toward the sash.
+    const under =
       z > 0.25
-        ? smooth(0.09, 0, Math.abs(y - 2.49 - 1.1 * (Math.abs(x) - 0.26) ** 2)) *
+        ? smooth(0.11, 0, Math.abs(y - 2.49 - 1.1 * (Math.abs(x) - 0.26) ** 2)) *
           smooth(0.02, 0.16, Math.abs(x)) *
-          smooth(0.54, 0.3, Math.abs(x)) *
-          0.4
+          smooth(0.56, 0.3, Math.abs(x)) *
+          0.55
         : 0;
+    const neck =
+      z > 0.1
+        ? smooth(0.1, 0, Math.abs(y - 2.85 - 0.45 * x * x)) * smooth(0.5, 0.25, Math.abs(x))
+        : 0;
+    const belly = smooth(2.02, 1.7, y) * smooth(0.25, 0.7, z) * 0.45;
+    // The flank between the vest and the sash lies in both their shade.
+    const flank = smooth(2.0, 1.78, y) * smooth(0.5, 0.68, Math.abs(x)) * 0.85;
     // Shaded through the crease channel: a soft warm shadow where the light cannot reach.
-    const shade = smooth(0.06, 0.75, occlusion(x, y, z, nx, ny, nz));
-    creases.set([-1e-4, 0, Math.max(shade, chest)], v * 3);
+    const shade = smooth(0.04, 0.7, occlusion(x, y, z, nx, ny, nz));
+    creases.set([-1e-4, 0, Math.max(shade, under, neck * 0.75, belly, flank)], v * 3);
   }
   cached = {
     ...skin,
@@ -148,14 +159,25 @@ function onSurface(x: number, y: number) {
 
 /** The pig's skin palette, its snout and ears a warmer rose than the young pigs'. */
 export function grownPigPalette(body: string): Palette {
-  const rose = (share: number) =>
-    `#${new THREE.Color(body).lerp(new THREE.Color("#D9555A"), share).getHexString()}`;
-  return { ...pigPalette(body), snout: rose(0.55), blush: rose(0.85), depth: 0.12, fur: 0.05 };
+  const toward = (from: string, to: string, share: number) =>
+    `#${new THREE.Color(from).lerp(new THREE.Color(to), share).getHexString()}`;
+  // Warmer than the young pigs, with less of its own color added back, so its forms read.
+  const warm = toward(body, "#D9875F", 0.24);
+  const base = pigPalette(warm);
+  return {
+    ...base,
+    snout: toward(warm, "#CF4F4E", 0.55),
+    blush: toward(warm, "#CF4F4E", 0.8),
+    crease: [0.56, 0.32, 0.27],
+    scatter: [base.scatter[0] * 0.6, base.scatter[1] * 0.6],
+    depth: 0.1,
+    fur: 0.05,
+  };
 }
 
 const face = {
   eye: EYE,
-  smile: { y: 3.172, halfWidth: 0.095 },
+  smile: { y: 3.176, halfWidth: 0.1 },
   blush: { x: 0.37, y: 3.37, radius: 0.17 },
   scale: 0.8,
   grown: true,

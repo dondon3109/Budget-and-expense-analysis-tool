@@ -15,7 +15,7 @@ import {
 } from "./sdfMesh";
 
 // What the grown pig wears and stands on: an open black sleeveless leather vest, a knotted orange
-// sash under the belly, loose dark pants gathered below the knee, and slim shins on dark split
+// sash under the belly, loose dark pants with a cuff band below the knee, and slim shins on dark split
 // hooves. The vest and sash are cut from and laid on the body's own surface, so nothing sinks into
 // it; the pants are a mesh of their own, skinned to the legs.
 
@@ -23,36 +23,54 @@ import {
 export const HIP = [0.34, 1.33, 0] as const;
 const LEG_X = 0.47;
 
-const VEST = "#201C22";
-const PIPING = "#1B171D";
+const VEST = "#2B2529";
+const PIPING = "#241F25";
+const LINING = "#171215";
 const PANTS = "#2E2624";
-const CUFF = "#2A2220";
+const CUFF = "#3B2E28";
 const SASH = "#C5700F";
-const HOOF = "#2A1F1E";
+const HOOF = "#2B1F1A";
 
 /** How high above the body the vest's leather lies. */
 const VEST_LIFT = 0.045;
-/** Half how wide the vest's front hangs open, by height: one smooth curve round the belly. */
-const OPENING = new THREE.SplineCurve(
-  [
-    [1.5, 0.45],
-    [1.9, 0.59],
-    [2.3, 0.59],
-    [2.65, 0.5],
-    [3.0, 0.38],
-    [3.35, 0.33],
-  ].map(([y, half]) => new THREE.Vector2(y, half)),
-).getPoints(100);
-
-function opening(y: number) {
-  return (OPENING.find((p) => p.x >= y) ?? OPENING[OPENING.length - 1]!).y;
+/** A smooth curve through (height, value) points, read at a height. */
+function byHeight(points: [number, number][]) {
+  const samples = new THREE.SplineCurve(points.map(([y, v]) => new THREE.Vector2(y, v))).getPoints(
+    100,
+  );
+  return (y: number) => (samples.find((p) => p.x >= y) ?? samples[samples.length - 1]!).y;
 }
 
-/** Negative where the vest covers the body: all but the neck, the open front, and the armholes. */
+/**
+ * Half how wide the vest's front hangs open, by height: one smooth line from the neck out to the
+ * flanks, so the belly is bare and stands out in front of the leather.
+ */
+const opening = byHeight([
+  [1.5, 0.66],
+  [1.85, 0.75],
+  [2.15, 0.77],
+  [2.45, 0.65],
+  [2.75, 0.52],
+  [3.0, 0.43],
+  [3.35, 0.36],
+]);
+
+/**
+ * How the leather hangs: straight down from the shoulders, a flat-sided tube clear of the body's
+ * flanks, so it never wraps round the belly.
+ */
+const hang: Field = (x, y, z) => {
+  const half = 0.73 + 0.13 * smooth(1.7, 2.08, y) - 0.08 * smooth(2.15, 2.6, y);
+  const q = ((x / half) ** 4 + ((z + 0.05) / 0.56) ** 4) ** 0.25;
+  return smax(smax((q - 1) * 0.56, y - 2.55, 0.3), 1.45 - y, 0.05);
+};
+const drape: Field = (x, y, z) => smin(torso(x, y, z), hang(x, y, z), 0.07);
+
+/** Negative where the vest covers: all but the neck, the open front, and the armholes. */
 const vestRegion: Field = (x, y, z) => {
   // Its hem tucks in behind the sash.
   const hem = 1.68 - 0.08 * smooth(0, 0.6, z) - y;
-  const collar = Math.min(0.475 - Math.hypot(x, z + 0.07), y - 2.8);
+  const collar = Math.min(0.545 - Math.hypot(x, z + 0.05), y - 2.8);
   const front = Math.min(opening(y) - Math.abs(x), z + 0.02);
   // No wider than the arm, so the leather closes round it and no seam in the skin shows.
   const armhole =
@@ -61,17 +79,19 @@ const vestRegion: Field = (x, y, z) => {
   return Math.max(hem, collar, front, armhole);
 };
 
-/** One baggy trouser leg, from the hip to where it gathers below the knee. */
+/** One loose trouser leg, falling nearly straight from the hip to its cuff below the knee. */
 function trouserLeg(side: number): Field {
   const x0 = side * LEG_X;
-  const thigh = roundCone([side * 0.33, 1.34, 0], [x0, 0.9, 0.02], 0.36, 0.305);
-  const gather = roundCone([x0, 0.84, 0.02], [x0, 0.6, 0.02], 0.285, 0.165);
+  const thigh = roundCone([side * 0.33, 1.34, 0], [x0, 0.98, 0.02], 0.37, 0.275);
+  const calf = roundCone([x0, 0.98, 0.02], [x0 * 1.02, 0.66, 0.03], 0.275, 0.235);
   return (x, y, z) => {
-    const pouch = ellipsoid(x - x0, y - 0.86, z - 0.03, 0.315, 0.25, 0.325);
-    const d = smin(smin(thigh(x, y, z), pouch, 0.12), gather(x, y, z), 0.08);
-    // Soft folds where the cloth is drawn into its cuff.
-    const fold = Math.sin(Math.atan2(z, x - x0) * 9) * 0.012;
-    return d + fold * smooth(0.95, 0.72, y) * smooth(0.55, 0.64, y);
+    const d = smin(thigh(x, y, z), calf(x, y, z), 0.1);
+    const round = Math.atan2(z, x - x0);
+    // A few soft folds: creases across the knee, and the cloth drawn into its cuff.
+    const knee =
+      Math.sin(y * 34 + round * 2 * side) * 0.007 * smooth(0.2, 0.05, Math.abs(y - 0.93));
+    const drawn = Math.sin(round * 7) * 0.012 * smooth(0.92, 0.8, y) * smooth(0.68, 0.76, y);
+    return d + knee + drawn;
   };
 }
 
@@ -84,11 +104,12 @@ const pants: Field = (x, y, z) => {
   const top = 1.69 - 0.11 * smooth(0, 0.6, z);
   const hips = smax(smin(torso(x, y, z) - 0.035, seat, 0.1), y - top, 0.04);
   const d = smin(hips, smin(legL(x, y, z), legR(x, y, z), 0.05), 0.1);
-  return smax(d, 0.56 - y, 0.03);
+  return smax(d, 0.62 - y, 0.03);
 };
 
-/** What the sash is tied round. */
-const waist: Field = (x, y, z) => Math.min(torso(x, y, z), pants(x, y, z));
+/** What the sash is tied round: the body, its pants, and the vest's hem behind. */
+const waist: Field = (x, y, z) =>
+  Math.min(torso(x, y, z), pants(x, y, z), Math.max(drape(x, y, z) - VEST_LIFT, z - 0.36));
 
 /** The point where a ray from `from` along `dir` (starting inside) leaves `field`, and its normal. */
 function exit(field: Field, from: THREE.Vector3, dir: THREE.Vector3) {
@@ -131,7 +152,7 @@ function geometryOf({ positions, normals, indices }: SdfMesh) {
 }
 
 function vestShapes() {
-  const body = meshed(torso, [-1.12, 1.5, -0.72], [1.12, 3.25, 1.0], 0.034);
+  const body = meshed(drape, [-1.12, 1.5, -0.72], [1.12, 3.25, 1.08], 0.034);
   const { geometry, loops } = cutSheet(body, vestRegion, VEST_LIFT);
   const piping = loops.map((loop) =>
     ribbon(
@@ -140,8 +161,8 @@ function vestShapes() {
         .map(({ at, normal }) => ({
           at: at.clone().addScaledVector(normal, -0.008),
           normal,
-          wide: 0.037,
-          thick: 0.037,
+          wide: 0.024,
+          thick: 0.024,
         })),
       true,
       8,
@@ -180,8 +201,10 @@ function sashShapes() {
         const a = (i / rings) * Math.PI * 2;
         const normal = radial(i);
         const at = normal.clone().multiplyScalar(r + off);
-        at.y = height(a) + rise + Math.sin(a * 2) * twist;
-        return { at, normal, wide, thick };
+        // Gathered cloth: it swells and pinches round the waist.
+        const fold = Math.sin(a * 7 + rise * 90);
+        at.y = height(a) + rise + Math.sin(a * 2) * twist + fold * 0.006;
+        return { at, normal, wide: wide * (1 + 0.1 * fold), thick: thick * (1 + 0.16 * fold) };
       }),
       true,
     );
@@ -190,31 +213,35 @@ function sashShapes() {
     return at;
   };
   const knotAt = front(0.17, 1.56).add(new THREE.Vector3(0, 0, 0.1));
-  /** An end hanging from the knot, widening to a soft cut edge, lying on the pants. */
-  const tail = (dx: number, length: number, wide: number) => {
+  /** An end hanging from the knot, fanning out to a slack cut edge, lying on the pants. */
+  const tail = (dx: number, length: number, wide: number, across: number, lift: number) => {
     let z = knotAt.z;
     return ribbon(
-      Array.from({ length: 14 }, (_, i): Stitch => {
-        const s = i / 13;
-        const x = knotAt.x + dx * s ** 0.8;
+      Array.from({ length: 16 }, (_, i): Stitch => {
+        const s = i / 15;
+        const x = knotAt.x + dx * s ** 0.8 + Math.sin(s * 5) * 0.014 + across * s;
         const y = knotAt.y - length * s;
         // It hangs from the knot: falling in toward the legs, never cutting through them.
-        z = Math.max(z - 0.022, front(x, y).z + 0.035);
+        z = Math.max(z - 0.018, front(x, y).z + 0.04);
         return {
-          at: new THREE.Vector3(x, y, z),
-          normal: new THREE.Vector3(dx * 0.6, 0.1, 1).normalize(),
-          wide: (0.045 + (wide - 0.045) * s) * (s > 0.99 ? 0.7 : 1),
-          thick: 0.026 + 0.008 * Math.sin(s * 9),
+          at: new THREE.Vector3(x, y, z + lift),
+          normal: new THREE.Vector3(dx * 0.6 + Math.sin(s * 7) * 0.25, 0.1, 1).normalize(),
+          wide: (0.045 + (wide - 0.045) * s ** 0.8) * (s > 0.99 ? 0.82 : 1),
+          thick: 0.022 + 0.007 * Math.sin(s * 11),
         };
       }),
     );
   };
   return {
     cloth: [
-      band(0, 0.1, 0.038, 0.022, 0.004),
-      band(0.02, 0.034, 0.032, 0.047, 0.022),
-      tail(-0.1, 0.5, 0.11),
-      tail(0.15, 0.55, 0.128),
+      band(0, 0.108, 0.038, 0.036, 0.004),
+      band(0.032, 0.04, 0.03, 0.062, 0.02),
+      band(-0.038, 0.038, 0.028, 0.06, -0.016),
+      tail(-0.11, 0.46, 0.125, 0, 0),
+      // Each end's own fold, a ridge down it.
+      tail(-0.11, 0.43, 0.045, -0.03, 0.014),
+      tail(0.17, 0.52, 0.145, 0, 0.006),
+      tail(0.17, 0.49, 0.05, 0.035, 0.022),
     ],
     knot: knotAt,
   };
@@ -223,15 +250,15 @@ function sashShapes() {
 /** A shin in the skin's color (with the attributes its material reads) on a dark split hoof. */
 function footShapes(side: number) {
   const x0 = side * LEG_X;
-  const shinCone = roundCone([x0, 0.72, 0.02], [x0 * 1.02, 0.22, 0.05], 0.135, 0.105);
-  const shin = meshed(shinCone, [x0 - 0.2, 0.08, -0.18], [x0 + 0.2, 0.86, 0.24], 0.024);
-  const collar = roundCone([x0 * 1.02, 0.24, 0.05], [x0 * 1.02, 0.15, 0.06], 0.117, 0.14);
+  const shinCone = roundCone([x0, 0.74, 0.02], [x0 * 1.02, 0.22, 0.05], 0.165, 0.128);
+  const shin = meshed(shinCone, [x0 - 0.22, 0.06, -0.2], [x0 + 0.22, 0.92, 0.26], 0.024);
+  const collar = roundCone([x0 * 1.02, 0.24, 0.05], [x0 * 1.02, 0.15, 0.06], 0.14, 0.158);
   const toes = [-1, 1].map((k) =>
     roundCone(
       [x0 * 1.02 + k * 0.058, 0.115, 0.06],
       [x0 * 1.08 + k * 0.078, 0.058, 0.31],
-      0.092,
-      0.048,
+      0.102,
+      0.054,
     ),
   );
   const hoof = meshed(
@@ -254,7 +281,7 @@ function footShapes(side: number) {
 let shapes: ReturnType<typeof build> | null = null;
 
 function build() {
-  const trousers = meshed(pants, [-0.95, 0.48, -0.74], [0.95, 1.78, 0.98], 0.029);
+  const trousers = meshed(pants, [-0.95, 0.54, -0.74], [0.95, 1.78, 1.02], 0.029);
   const count = trousers.positions.length / 3;
   const index = new Uint16Array(count * 4);
   const weight = new Float32Array(count * 4);
@@ -313,22 +340,43 @@ export function wearClothes(
     return m;
   };
 
-  const leather = fabric(VEST, 0.42, "#5A5362");
-  const piping = fabric(PIPING, 0.34, "#4C4553");
-  bones.body.add(mesh(vest.sheet, leather));
+  // Soft leather: little shine, a gentle sheen where it turns away.
+  const [leather, piping] = [VEST, PIPING].map((color) => {
+    const material = fabric(color, 0.74, "#6F6062");
+    material.sheen = 0.4;
+    material.specularIntensity = 0.35;
+    material.envMapIntensity = 0.45;
+    return material;
+  }) as [THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial];
+  // The inside is a dark suede, so the gap beside the belly reads as shade.
+  leather.side = THREE.FrontSide;
+  const lining = new THREE.MeshStandardMaterial({
+    color: LINING,
+    roughness: 1,
+    envMapIntensity: 0.2,
+    side: THREE.BackSide,
+  });
+  bones.body.add(mesh(vest.sheet, leather), mesh(vest.sheet, lining));
   for (const edge of vest.piping) bones.body.add(mesh(edge, piping));
 
   const orange = fabric(SASH, 0.72, "#FFC46B");
   orange.emissiveIntensity = 0.12;
   for (const piece of sash.cloth) bones.body.add(mesh(piece, orange));
-  const knot = mesh(new THREE.SphereGeometry(1, 32, 16), orange);
-  knot.scale.set(0.125, 0.105, 0.085);
-  knot.position.copy(sash.knot);
-  knot.rotation.z = -0.3;
-  const wrap = mesh(new THREE.TorusGeometry(0.08, 0.038, 14, 32), orange);
-  wrap.position.copy(sash.knot).add(new THREE.Vector3(0.008, 0, 0.012));
+  // A full knot: two bunched lobes under a wrap of the cloth.
+  for (const [x, y, z, sx, sy, sz] of [
+    [-0.015, 0, 0, 0.13, 0.112, 0.098],
+    [0.075, 0.032, -0.012, 0.085, 0.07, 0.078],
+  ] as const) {
+    const lobe = mesh(new THREE.SphereGeometry(1, 32, 16), orange);
+    lobe.scale.set(sx, sy, sz);
+    lobe.position.copy(sash.knot).add(new THREE.Vector3(x, y, z));
+    lobe.rotation.z = -0.35;
+    bones.body.add(lobe);
+  }
+  const wrap = mesh(new THREE.TorusGeometry(0.092, 0.044, 14, 32), orange);
+  wrap.position.copy(sash.knot).add(new THREE.Vector3(0.006, 0, 0.02));
   wrap.rotation.set(0, 0.7, 0.45);
-  bones.body.add(knot, wrap);
+  bones.body.add(wrap);
 
   const cloth = fabric(PANTS, 0.85, "#776760");
   const legs = new THREE.SkinnedMesh(trousers, cloth);
@@ -360,15 +408,22 @@ export function wearClothes(
         hoof,
         new THREE.MeshPhysicalMaterial({
           color: HOOF,
-          roughness: 0.32,
-          clearcoat: 0.6,
-          clearcoatRoughness: 0.2,
+          roughness: 0.46,
+          clearcoat: 0.3,
+          clearcoatRoughness: 0.3,
         }),
       ),
     );
-    const cuff = mesh(new THREE.TorusGeometry(0.15, 0.045, 16, 40), cuffs);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(side * LEG_X, 0.6, 0.02);
-    hang(cuff);
+    // The pants end in a flat band round the leg.
+    const band = Array.from({ length: 40 }, (_, j): Stitch => {
+      const a = (j / 40) * Math.PI * 2;
+      const normal = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const at = normal.clone().multiplyScalar(0.246);
+      at.x += side * LEG_X * 1.02;
+      at.y = 0.65;
+      at.z += 0.03;
+      return { at, normal, wide: 0.066, thick: 0.03 };
+    });
+    hang(mesh(ribbon(band, true), cuffs));
   });
 }

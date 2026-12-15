@@ -13,8 +13,8 @@ import {
 } from "./sdfMesh";
 
 // The grown pig's body as distance fields: a tall, broad-shouldered pig who stands like a person,
-// with a fairly small head (round cranium, full jowls, a big snout, cupped ears) on a short thick
-// neck, a soft chest, and a big round belly over a navel. Its arms, pants, and feet are meshes of
+// with a fairly small head (round cranium, full cheeks and jowls, a double chin, a big snout,
+// cupped ears) on a short thick neck, a soft chest, and a big round belly over a navel. Its arms, pants, and feet are meshes of
 // their own (pigGrownArm.ts, pigGrownWear.ts). Figure units: the floor is y = 0, it faces +z, and
 // its crown is about 4 tall.
 
@@ -29,7 +29,7 @@ export const NECK_PIVOT: Vec3 = [0, 3.0, -0.04];
  * The head and everything on it are modeled a size up (head space) and drawn `HEAD_SCALE` of it,
  * about the neck's pivot.
  */
-export const HEAD_SCALE = 0.86;
+export const HEAD_SCALE = 0.87;
 
 /** A head-space point placed on the figure, and a figure point taken into head space. */
 export const fromHead = (p: Vec3): Vec3 =>
@@ -61,14 +61,22 @@ export const EAR = {
   thick: 0.042,
 };
 
-const cranium: Field = (x, y, z) => ellipsoid(x, y - 3.56, z + 0.04, 0.47, 0.43, 0.45);
-const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.33, z - 0.05, 0.575, 0.32, 0.46);
-const chin: Field = (x, y, z) => ellipsoid(x, y - 3.165, z - 0.28, 0.26, 0.155, 0.21);
+const cranium: Field = (x, y, z) => ellipsoid(x, y - 3.55, z + 0.07, 0.475, 0.44, 0.49);
+const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.3, z - 0.06, 0.65, 0.34, 0.5);
+const cheeks: Field = (x, y, z) => ellipsoid(Math.abs(x) - 0.3, y - 3.3, z - 0.2, 0.27, 0.22, 0.27);
+const chin: Field = (x, y, z) => ellipsoid(x, y - 3.1, z - 0.26, 0.3, 0.17, 0.24);
+/** The soft second chin, which carries the face down into the neck. */
+const dewlap: Field = (x, y, z) => ellipsoid(x, y - 2.975, z - 0.16, 0.47, 0.13, 0.35);
+export const LIP: Field = (x, y, z) => ellipsoid(x, y - 3.118, z - 0.475, 0.13, 0.044, 0.078);
 
-/** The skull with its jowls and chin, without the snout or ears. */
-export const skull = inHead((x, y, z) =>
-  smin(smin(cranium(x, y, z), jowls(x, y, z), 0.2), chin(x, y, z), 0.12),
-);
+/** The skull with its cheeks and chins, without the snout or ears. */
+export const skull = inHead((x, y, z) => {
+  let d = smin(cranium(x, y, z), jowls(x, y, z), 0.2);
+  d = smin(d, cheeks(x, y, z), 0.09);
+  d = smin(d, chin(x, y, z), 0.1);
+  d = smin(d, dewlap(x, y, z), 0.06);
+  return smin(d, LIP(x, y, z), 0.025);
+});
 
 const drum: Field = (x, y, z) => {
   const sx = (x * SNOUT.ry) / SNOUT.rx;
@@ -139,11 +147,11 @@ export function ear(side: number) {
   };
 }
 
-const neck = roundCone([0, 2.82, -0.09], [0, 3.2, -0.07], 0.41, 0.35);
+const neck = roundCone([0, 2.8, -0.05], [0, 3.18, 0.03], 0.48, 0.42);
 const chest: Field = (x, y, z) => ellipsoid(x, y - 2.6, z + 0.04, 0.73, 0.52, 0.5);
 const back: Field = (x, y, z) => ellipsoid(x, y - 2.36, z + 0.17, 0.71, 0.7, 0.44);
-const belly: Field = (x, y, z) => ellipsoid(x, y - 2.07, z - 0.16, 0.8, 0.66, 0.76);
-const pelvis: Field = (x, y, z) => ellipsoid(x, y - 1.6, z - 0.0, 0.71, 0.43, 0.55);
+const belly: Field = (x, y, z) => ellipsoid(x, y - 2.05, z - 0.19, 0.745, 0.66, 0.79);
+const pelvis: Field = (x, y, z) => ellipsoid(x, y - 1.6, z - 0.0, 0.68, 0.43, 0.55);
 const pec: Field = (x, y, z) =>
   ellipsoid(Math.abs(x) - 0.27, y - 2.64, z - 0.36, 0.285, 0.172, 0.195);
 const slopes = [-1, 1].map((side) =>

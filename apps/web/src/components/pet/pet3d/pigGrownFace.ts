@@ -10,9 +10,9 @@ import { fabric } from "./pigGrownWear";
 // wide grin for the wave, and a black topknot.
 
 /** Where the eyes and brows sit on the face (the right one). */
-export const EYE = { x: 0.168, y: 3.615 };
+export const EYE = { x: 0.182, y: 3.622 };
 /** The eye's half width, half height, and depth. */
-const WHITE = { rx: 0.085, ry: 0.066, rz: 0.038 };
+const WHITE = { rx: 0.1, ry: 0.083, rz: 0.042 };
 const DARK = "#1D1312";
 
 type Model = Pick<PigModel, "face" | "onSurface">;
@@ -68,8 +68,8 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
   const front = WHITE.rz * 0.66;
   const spark = disc(
     new THREE.MeshBasicMaterial({ color: "#ffffff" }),
-    [0.014, 0.014, 0.006],
-    [0.018, 0.016, front + 0.026],
+    [0.019, 0.019, 0.007],
+    [0.022, 0.022, front + 0.028],
   );
   const lid = ribbon(
     Array.from({ length: 13 }, (_, i): Stitch => {
@@ -81,16 +81,16 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
           front * (1 - u * u * 0.7) + 0.006,
         ),
         normal: new THREE.Vector3(0, 0, 1),
-        wide: 0.016 * (1 - Math.abs(u) * 0.5),
-        thick: 0.014,
+        wide: 0.014 * (1 - Math.abs(u) * 0.5),
+        thick: 0.013,
       };
     }),
   );
   const bead = new THREE.Group();
   bead.add(
     disc(ball("#F1EAE2", 0.35), [WHITE.rx, WHITE.ry, WHITE.rz], [0, 0, 0]),
-    disc(ball("#4A2614", 0.22), [0.047, 0.051, 0.022], [-side * 0.006, -0.002, front]),
-    disc(ball("#0F0706", 0.2), [0.027, 0.029, 0.014], [-side * 0.006, -0.002, front + 0.012]),
+    disc(ball("#4A2614", 0.22), [0.061, 0.068, 0.024], [-side * 0.006, -0.002, front]),
+    disc(ball("#0F0706", 0.2), [0.036, 0.04, 0.015], [-side * 0.006, -0.002, front + 0.012]),
     spark,
     new THREE.Mesh(lid, new THREE.MeshStandardMaterial({ color: DARK, roughness: 0.6 })),
   );
@@ -100,7 +100,7 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
       Array.from({ length: 13 }, (_, i): Stitch => {
         const u = i / 6 - 1;
         return {
-          at: new THREE.Vector3(u * 0.082, 0.05 * (1 - u * u) - 0.028, -0.02 * u * u),
+          at: new THREE.Vector3(u * 0.094, 0.058 * (1 - u * u) - 0.032, -0.022 * u * u),
           normal: new THREE.Vector3(0, 0, 1),
           wide: 0.02 * (1 - u * u * 0.4),
           thick: 0.012,
@@ -122,11 +122,11 @@ function brow(side: number, model: Model, headAt: THREE.Vector3) {
     model,
     headAt,
     [
-      [side * 0.062, 3.722],
-      [side * 0.17, 3.772],
-      [side * 0.3, 3.73],
+      [side * 0.07, 3.765],
+      [side * 0.185, 3.808],
+      [side * 0.31, 3.765],
     ],
-    (s) => 0.038 * Math.sin(Math.PI * (0.12 + 0.82 * s)) ** 0.5 * (1 - 0.35 * s),
+    (s) => 0.033 * Math.sin(Math.PI * (0.12 + 0.82 * s)) ** 0.5 * (1 - 0.35 * s),
     0.012,
     DARK,
     0.75,
