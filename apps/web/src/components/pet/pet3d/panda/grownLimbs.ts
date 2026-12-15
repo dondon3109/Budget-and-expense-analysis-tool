@@ -164,6 +164,8 @@ export function grownLeg(side: number, LEG: GrownLeg) {
   const haunch = inEllipsoid(mirror(side, LEG.haunch), LEG.haunchRadii);
   return {
     foot,
+    /** The leg without its foot, for fitting clothes to. */
+    sleeve: (x: number, y: number, z: number) => smin(thigh(x, y, z), haunch(x, y, z), 0.22),
     dir: unit(sub(ankle, hip)),
     bound: bound(
       [hip, ankle, foot, mirror(side, LEG.haunch)],

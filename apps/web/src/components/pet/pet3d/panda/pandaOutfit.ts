@@ -2,22 +2,21 @@ import * as THREE from "three";
 
 import { STAFF_R } from "./pandaHand";
 import type { Field, PandaModel } from "./pandaShape";
-import { smin } from "./sdfMesh";
 
-// The Legend panda's outfit, after the SVG figure's (figures.ts): a woven straw hat, a red satin
-// sash from the left shoulder to the right hip with a gold medallion on the chest, and a golden
-// bamboo staff held upright in the right hand. Each piece is a rigid mesh riding one bone (the hat
-// the head, the sash the body, the staff the right forearm), so it moves with the part it sits on,
-// hop and wave included. The sash is fitted to the body's own distance field, so it lies on the
-// belly however the body is shaped.
+// The Legend panda's outfit, an original martial-arts master's: loose ochre trousers gathered at
+// the ankles over linen wraps, a wide indigo waist sash knotted at the front with two hanging ends,
+// linen wraps on the wrists, and a golden bamboo staff held upright in the right hand. The white
+// belly above the sash stays bare. Each piece is a rigid mesh riding one bone (the trousers' legs
+// the leg bones, the wrist wraps the forearms, the sash and the rest of the trousers the body, the
+// staff the right forearm), so it moves with the part it sits on, hop and wave included. Cloth is
+// fitted to the body's own distance fields, so it lies on the body however that is shaped.
 //
-// PROTOTYPE: built the same way as the Legend pig's outfit (pigOutfit.ts); the shared pieces (the
-// sash, the gold, the ray to the surface) move into one module once both are approved.
+// PROTOTYPE: built the same way as the Legend pig's outfit (pigOutfit.ts).
 
 const GOLD = "#E9B53F";
-const SASH = "#C8443C";
-const STRAW = "#DDB25C";
-const STRAW_BAND = "#8A5A22";
+const TROUSERS = "#B4733A";
+const SASH = "#27666F";
+const LINEN = "#E6D8B8";
 const LEAF = "#6DB54A";
 
 type Vec3 = readonly [number, number, number];
@@ -64,182 +63,218 @@ function exit(field: Field, from: Vec3, dir: Vec3): THREE.Vector3 {
   );
 }
 
-function gradient(field: Field, p: THREE.Vector3): THREE.Vector3 {
-  const h = 0.002;
-  return new THREE.Vector3(
-    field(p.x + h, p.y, p.z) - field(p.x - h, p.y, p.z),
-    field(p.x, p.y + h, p.z) - field(p.x, p.y - h, p.z),
-    field(p.x, p.y, p.z + h) - field(p.x, p.y, p.z - h),
-  ).normalize();
+const { clamp, smoothstep } = THREE.MathUtils;
+
+const X = new THREE.Vector3(1, 0, 0);
+const Y = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1);
+
+/** One ring of a cloth tube: its center, the plane it lies in, and how far off the surface it is. */
+interface Ring {
+  at: THREE.Vector3;
+  u: THREE.Vector3;
+  v: THREE.Vector3;
+  off: number;
+  /** A fold in the cloth: the ring's offset follows `sin(count * angle)` by this much. */
+  fold?: number;
 }
 
 /**
- * The straw hat: a shallow cone seated on the crown of the head. A lathed profile: straight straw
- * sides down to a thin rolled edge, and an underside that runs back down to sit on the head. The
- * brim rests level over the ears at its sides and bends down front and back to follow the head, so
- * the ears stay beneath the straw and no daylight shows under it. A darker woven band lies flat on
- * the cone round the crown.
+ * A tube of cloth: each ring is where rays from its center leave `field`, pushed out `off`, closed
+ * round the tube. The ends are rolled in a little (a hem) and the mesh is lit from both sides, so
+ * a rim shows no hole.
  */
-function strawHat(model: PandaModel) {
-  const crown = exit(model.skull, [0, model.bones[2]!.at[1], -0.05], [0, 1, 0]);
-  // Heights are from the top of the head.
-  const brim = 0.74;
-  const [tip, edge] = [0.42, 0.1];
-  /** The cone's height `t` of the way out to the brim, its sides bowed in a touch. */
-  const cone = (t: number) => tip + (edge - tip) * t - 0.03 * Math.sin(Math.PI * t);
-  const profile: [number, number][] = [];
-  for (let i = 0; i <= 10; i += 1) profile.push([(brim * i) / 10, cone(i / 10)]);
-  profile.push(
-    [brim * 1.012, edge - 0.015],
-    [brim * 0.985, edge - 0.032],
-    [brim * 0.75, 0.02],
-    // Where it rests on the head, inside the ears.
-    [0.36, -0.08],
-    [0.2, -0.02],
-    [0, -0.01],
-  );
-  const hat = new THREE.Group();
-  hat.add(
-    new THREE.Mesh(
-      new THREE.LatheGeometry(
-        // A lathe faces outward only for a profile running upward, so this one runs from the
-        // middle of the underside round the brim to the tip.
-        profile.reverse().map(([x, y]) => new THREE.Vector2(x, y)),
-        96,
-      ),
-      // A little glow of its own, or the key light grazing its top leaves the straw olive.
-      Object.assign(cloth(STRAW, "#fff1cc", 0.85), {
-        emissive: new THREE.Color(STRAW),
-        emissiveIntensity: 0.12,
-      }),
-    ),
-  );
-  // The woven band where the crown narrows: a strip of the cone itself, standing a hair proud of
-  // it, so it lies flat on the straw instead of floating round it as a ring.
-  const lift = 0.005;
-  const band = new THREE.Mesh(
-    new THREE.LatheGeometry(
-      [0.54, 0.47, 0.4, 0.4, 0.54].map(
-        (t, i) => new THREE.Vector2(brim * t, cone(t) + (i < 3 ? lift : -lift)),
-      ),
-      96,
-    ),
-    cloth(STRAW_BAND, "#d9a95a"),
-  );
-  hat.add(band);
-  // Bent down front and back, the more the farther out.
-  for (const { geometry } of hat.children as THREE.Mesh[]) {
-    const at = geometry.getAttribute("position");
-    for (let i = 0; i < at.count; i += 1) at.setY(i, at.getY(i) - 0.22 * (at.getZ(i) / brim) ** 2);
-    geometry.computeVertexNormals();
-  }
-  hat.position.copy(crown).add(new THREE.Vector3(0, -0.04, 0));
-  hat.traverse((o) => (o.castShadow = true));
-  return hat;
-}
-
-/**
- * The sash: a satin band running round the body in a tilted plane, from the viewer's left
- * shoulder down across the belly to the right hip and round the back. Each cross-section is a
- * flat rounded strip laid on the body's surface (`model.torso`), so the band hugs the belly, and
- * passes under the arms where they meet the body.
- */
-function sash(model: PandaModel, environment: THREE.Texture | null) {
-  // It lies on the body with the neck's blend up into the head, so it never sinks under the chin
-  // and ends there.
-  const body: Field = (x, y, z) => smin(model.torso(x, y, z), model.skull(x, y, z), 0.22);
-  const left = model.shoulders[0]!;
-  const right = model.bones[9]!.at;
-  // It starts high on the shoulder's slope, just under the head (measured from the head's bone, not
-  // the arm's shoulder, which on a hugging arm sits up by the head), so it reads as worn over the
-  // shoulder rather than as a belt, and its top runs over the shoulder in the open, not into the
-  // head, which would cut it off there.
-  const from = new THREE.Vector3(left[0] * 0.7, model.bones[2]!.at[1] - 0.2, 0);
-  const to = new THREE.Vector3(right[0] * 1.9, right[1] + 0.32, 0);
-  const center = from.clone().lerp(to, 0.5);
-  const along = to.clone().sub(from).normalize();
-  const depth = new THREE.Vector3(0, 0, 1);
-  const across = new THREE.Vector3().crossVectors(along, depth).normalize();
-  const width = 0.125;
-  const lift = 0.03;
-  // The strip's cross-section: across the band and off the surface, rounded at the edges.
-  const section: [number, number][] = [];
-  for (let i = 0; i <= 6; i += 1) {
-    const a = Math.PI / 2 - (Math.PI * i) / 6;
-    section.push([width - 0.02 + 0.02 * Math.cos(a), lift * Math.sin(a)]);
-  }
-  for (let i = 0; i <= 6; i += 1) {
-    const a = -Math.PI / 2 - (Math.PI * i) / 6;
-    section.push([-width + 0.02 + 0.02 * Math.cos(a), lift * Math.sin(a)]);
-  }
-  const rings = 160;
+function tube(field: Field, rings: Ring[], material: THREE.Material, around = 72, folds = 7) {
   const positions: number[] = [];
   const indices: number[] = [];
-  let medal: { at: THREE.Vector3; normal: THREE.Vector3 } | null = null;
-  for (let i = 0; i < rings; i += 1) {
-    const angle = (2 * Math.PI * i) / rings;
-    const dir = along
-      .clone()
-      .multiplyScalar(Math.cos(angle))
-      .addScaledVector(depth, Math.sin(angle));
-    for (const [off, up] of section) {
-      const start = center.clone().addScaledVector(across, off);
-      const at = exit(body, [start.x, start.y, start.z], [dir.x, dir.y, dir.z]);
-      const normal = gradient(body, at);
-      at.addScaledVector(normal, up + lift * 0.4);
-      positions.push(at.x, at.y, at.z);
+  const dir = new THREE.Vector3();
+  rings.forEach(({ at, u, v, off, fold = 0 }) => {
+    for (let k = 0; k < around; k += 1) {
+      const a = (2 * Math.PI * k) / around;
+      dir.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      const edge = exit(field, [at.x, at.y, at.z], [dir.x, dir.y, dir.z]);
+      edge.addScaledVector(dir, off + fold * Math.sin(folds * a));
+      positions.push(edge.x, edge.y, edge.z);
     }
-    // The medallion sits where the band crosses the upper chest, on the viewer's left.
-    if (!medal && angle > Math.PI * 0.6) {
-      const at = exit(body, [center.x, center.y, center.z], [dir.x, dir.y, dir.z]);
-      medal = { at, normal: gradient(body, at) };
-    }
-  }
-  const n = section.length;
-  for (let i = 0; i < rings; i += 1)
-    for (let j = 0; j < n; j += 1) {
-      const a = i * n + j;
-      const b = ((i + 1) % rings) * n + j;
-      const c = ((i + 1) % rings) * n + ((j + 1) % n);
-      const d = i * n + ((j + 1) % n);
-      indices.push(a, b, d, b, c, d);
+  });
+  for (let i = 0; i + 1 < rings.length; i += 1)
+    for (let k = 0; k < around; k += 1) {
+      const a = i * around + k;
+      const b = i * around + ((k + 1) % around);
+      indices.push(a, a + around, b, b, a + around, b + around);
     }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const band = new THREE.Group();
-  const strip = new THREE.Mesh(geometry, cloth(SASH, "#e8857a"));
-  strip.castShadow = true;
-  band.add(strip);
-  if (medal) {
-    const piece = medallion(0.15, environment);
-    piece.position.copy(medal.at).addScaledVector(medal.normal, lift * 1.6);
-    piece.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), medal.normal);
-    band.add(piece);
-  }
-  return band;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  return mesh;
 }
 
-/** A round gold piece facing +z: a disc with a raised rim and a raised inner ring. */
-function medallion(radius: number, environment: THREE.Texture | null) {
-  const metal = gold(environment);
-  const thick = radius * 0.22;
-  const piece = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, thick, 64), metal);
-  disc.rotation.x = Math.PI / 2;
-  piece.add(disc);
-  for (const [ring, tube] of [
-    [radius * 0.93, radius * 0.08],
-    [radius * 0.55, radius * 0.06],
-  ] as const)
-    for (const face of [-1, 1]) {
-      const torus = new THREE.Mesh(new THREE.TorusGeometry(ring, tube, 12, 64), metal);
-      torus.position.z = (face * thick) / 2;
-      piece.add(torus);
+/** The ring heights from `top` down to `bottom`, `count` of them, with the hems rolled in. */
+function levels(top: number, bottom: number, count: number) {
+  return Array.from({ length: count + 1 }, (_, i) => top + ((bottom - top) * i) / count);
+}
+
+/** A cloth material that shows from both sides. */
+function twoSided(color: string, sheen: string) {
+  const material = cloth(color, sheen);
+  material.side = THREE.DoubleSide;
+  return material;
+}
+
+/** Where the right leg's axis stands at height `y`, and how it leans (mirrored for the left). */
+function legAxis(side: number, y: number, leg: Vec3, ankle: Vec3) {
+  const t = clamp((leg[1] - y) / (leg[1] - ankle[1]), 0, 1);
+  return new THREE.Vector3(
+    side * (leg[0] + (ankle[0] - leg[0]) * t),
+    y,
+    leg[2] + (ankle[2] - leg[2]) * t,
+  );
+}
+
+// The right leg's hip and ankle (pandaGrown.ts), which its trousers follow down.
+const HIP: Vec3 = [0.5, 0.95, -0.06];
+const ANKLE: Vec3 = [0.56, 0.34, 0];
+/** Where the trousers end above the ankle wraps, and where the wraps end. */
+const HEM = 0.5;
+const SOLE = 0.27;
+/** The waist sash's height and its middle. */
+const WAIST = { top: 1.12, bottom: 0.86 };
+const WAIST_MID = (WAIST.top + WAIST.bottom) / 2;
+
+/**
+ * One trouser leg: a wide, loose tube from the hip down the thigh, bulging out over the calf and
+ * gathered in at the hem, which rests on the ankle wrap below it. The wrap is a snug linen tube
+ * with ridges where the strips cross.
+ */
+function trouserLeg(side: number, field: Field) {
+  const leg = new THREE.Group();
+  const tubeAt = (y: number, off: number, fold = 0): Ring => ({
+    at: legAxis(side, y, HIP, ANKLE),
+    u: X,
+    v: Z,
+    off,
+    fold,
+  });
+  const loose = (y: number) => {
+    const s = clamp((y - HEM) / (1 - HEM), 0, 1);
+    return 0.05 + 0.15 * smoothstep(s, 0, 0.3) * (1 - 0.5 * smoothstep(s, 0.6, 1));
+  };
+  const pants = levels(1.0, HEM, 16).map((y, i, all) => {
+    const hem = i === all.length - 1 ? -0.02 : 0;
+    return tubeAt(y, loose(y) + hem, 0.008 * smoothstep((y - HEM) / (1 - HEM), 0, 0.3));
+  });
+  leg.add(tube(field, pants, twoSided(TROUSERS, "#e3a76c")));
+  // The wrap: strips wound up the ankle, a ridge at each turn.
+  const wraps = levels(HEM + 0.04, SOLE, 10).map((y, i) =>
+    tubeAt(y, 0.034 + 0.008 * Math.sin((i * Math.PI) / 10)),
+  );
+  leg.add(tube(field, wraps, twoSided(LINEN, "#fff4da"), 48));
+  return leg;
+}
+
+/** The part of the trousers on the body, from the waist down over the belly's lower part. */
+function pelvis(model: PandaModel) {
+  const rings = levels(1.02, 0.5, 12).map((y) => ({
+    at: new THREE.Vector3(0, y, 0),
+    u: X,
+    v: Z,
+    off: 0.05,
+    fold: 0,
+  }));
+  return tube(model.torso, rings, twoSided(TROUSERS, "#e3a76c"), 96, 9);
+}
+
+/** The waist sash: a wide band round the hips, over the top of the trousers. */
+function waistSash(below: Field) {
+  const rings = levels(WAIST.top, WAIST.bottom, 8).map((y, i, all) => {
+    const edge = Math.min(i, all.length - 1 - i) / 2;
+    return {
+      at: new THREE.Vector3(0, y, 0),
+      u: X,
+      v: Z,
+      off: 0.075 + 0.035 * smoothstep(edge, 0, 1),
+    };
+  });
+  const sashMesh = tube(below, rings, twoSided(SASH, "#6fb0b8"), 120, 0);
+  return sashMesh;
+}
+
+/**
+ * The sash's knot on the front of the left hip, with two ends hanging from it. Each end is a
+ * strip fitted to the body's belly, so it lies on it, tapering to a cut tip.
+ */
+function sashKnot(model: PandaModel) {
+  const group = new THREE.Group();
+  const material = twoSided(SASH, "#6fb0b8");
+  const spot = (angle: number, y: number) => {
+    const dir = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+    const at = exit(model.torso, [0, y, 0], [dir.x, 0, dir.z]);
+    return { at, dir };
+  };
+  const knotAngle = -0.42;
+  const { at, dir } = spot(knotAngle, WAIST_MID);
+  const centre = at.clone().addScaledVector(dir, 0.1);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), material);
+  knot.scale.set(0.1, 0.085, 0.07);
+  knot.position.copy(centre);
+  knot.rotation.y = knotAngle;
+  group.add(knot);
+  for (const turn of [0.5, -0.5]) {
+    const loop = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), material);
+    loop.scale.set(0.09, 0.045, 0.05);
+    loop.position
+      .copy(centre)
+      .addScaledVector(new THREE.Vector3(Math.cos(knotAngle), 0, -Math.sin(knotAngle)), turn * 0.1);
+    loop.rotation.set(0, knotAngle, turn * 0.5);
+    group.add(loop);
+  }
+  // The hanging ends: strips down the belly, one longer, spread a little apart.
+  for (const { sway, length, wide } of [
+    { sway: 0.1, length: 0.5, wide: 0.075 },
+    { sway: -0.16, length: 0.38, wide: 0.07 },
+  ]) {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const steps = 8;
+    for (let i = 0; i <= steps; i += 1) {
+      const v = i / steps;
+      const y = WAIST_MID - 0.04 - length * v;
+      for (const across of [-1, 1]) {
+        const angle = knotAngle + sway * v + (across * wide * (1 - 0.25 * v)) / 0.95;
+        const { at: p, dir: d } = spot(angle, y);
+        p.addScaledVector(d, 0.085 + 0.02 * v);
+        positions.push(p.x, p.y, p.z);
+      }
     }
-  piece.traverse((o) => (o.castShadow = true));
-  return piece;
+    for (let i = 0; i < steps; i += 1) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    group.add(new THREE.Mesh(geometry, material));
+  }
+  group.traverse((o) => (o.castShadow = true));
+  return group;
+}
+
+/** A linen wrap round a wrist: a snug band behind the paw with a ridge at each strip's turn. */
+function wristWrap(wrist: Vec3, forearm: Vec3, field: Field) {
+  const along = new THREE.Vector3(...forearm).normalize();
+  const u = new THREE.Vector3().crossVectors(along, Y).normalize();
+  const v = new THREE.Vector3().crossVectors(along, u).normalize();
+  const rings = levels(0.05, 0.22, 8).map((back) => ({
+    at: new THREE.Vector3(...wrist).addScaledVector(along, -back),
+    u,
+    v,
+    off: 0.016,
+  }));
+  return tube(field, rings, twoSided(LINEN, "#fff4da"), 40, 0);
 }
 
 /**
@@ -272,22 +307,40 @@ function bambooStaff(length: number, environment: THREE.Texture | null) {
 }
 
 /**
- * Dresses the Legend panda: the straw hat on its head, the sash on its body, and the bamboo staff
- * held upright in its right paw's fist, its foot on the floor. Each piece is placed at rest in
- * figure space and then hung on its bone, so it rides that bone from there. The staff is returned
- * so the scene can keep it upright while the paw moves.
+ * Dresses the Legend panda: trousers, sash and wraps, and the bamboo staff held upright in its
+ * right paw's fist, its foot on the floor. Each piece is placed at rest in figure space and then
+ * hung on its bone, so it rides that bone from there. The staff is returned so the scene can keep
+ * it upright while the paw moves.
  */
 export function dressPanda(
   model: PandaModel,
-  bones: { head: THREE.Object3D; body: THREE.Object3D; forearm: THREE.Object3D },
+  bones: {
+    body: THREE.Object3D;
+    legs: readonly THREE.Object3D[];
+    forearms: readonly THREE.Object3D[];
+  },
   environment: THREE.Texture | null,
 ) {
   const hang = (piece: THREE.Object3D, bone: THREE.Object3D, boneAt: Vec3) => {
     piece.position.sub(new THREE.Vector3(...boneAt));
     bone.add(piece);
   };
-  hang(strawHat(model), bones.head, model.bones[2]!.at);
-  hang(sash(model, environment), bones.body, model.bones[1]!.at);
+  const fit = model.fit!;
+  const worn = new THREE.Group();
+  worn.add(pelvis(model), sashKnot(model));
+  const legs = [-1, 1].map((side, i) => trouserLeg(side, fit.legs[i]!));
+  legs.forEach((leg, i) => hang(leg, bones.legs[i]!, model.bones[8 + i]!.at));
+  const union: Field = (x, y, z) =>
+    Math.min(model.torso(x, y, z), fit.legs[0]!(x, y, z), fit.legs[1]!(x, y, z));
+  worn.add(waistSash(union));
+  hang(worn, bones.body, model.bones[1]!.at);
+  [0, 1].forEach((i) =>
+    hang(
+      wristWrap(model.hands[i]!.wrist, fit.forearms[i]!, fit.arms[i]!),
+      bones.forearms[i]!,
+      model.bones[10 + i]!.at,
+    ),
+  );
   // Stood up through the right paw's fist. It hangs from a pivot in the fist, so the scene keeping
   // it upright turns it about the fist instead of swinging it out of the paw.
   const grip = new THREE.Group();
@@ -297,6 +350,6 @@ export function dressPanda(
   const staff = bambooStaff(top, environment);
   staff.position.y = top / 2 - model.staff![1];
   grip.add(staff);
-  hang(grip, bones.forearm, model.bones[11]!.at);
+  hang(grip, bones.forearms[1]!, model.bones[11]!.at);
   return { staff: grip };
 }

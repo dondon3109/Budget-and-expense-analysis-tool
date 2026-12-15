@@ -114,6 +114,8 @@ export interface PandaModel extends PigModel {
   skull: Field;
   /** A grown panda's left arm, the one it waves. */
   limb: ArmLimb | null;
+  /** What the Legend's clothes are fitted to: each leg without its foot, and each whole arm. */
+  fit?: { legs: readonly Field[]; arms: readonly Field[]; forearms: readonly Vec3[] };
   /** Each shoulder (left, right), where the arm starts inside the body. */
   shoulders: readonly Vec3[];
   /** Where the Legend's staff stands up through its right paw's fist (null without the outfit). */
@@ -142,6 +144,8 @@ export interface Figure {
     foot: Vec3;
     dir: Vec3;
     distance: Field;
+    /** The leg without its foot, which a grown panda's trousers are fitted to. */
+    sleeve?: Field;
   }[];
   ears: readonly { distance: Field }[];
   /** The body with its shoulders, the skull, the muzzle with the nose, and the nose alone. */
@@ -882,6 +886,11 @@ export function buildModel(
     },
     hands: arms.map(({ wrist, front, hand }) => ({ wrist, front, palm: hand?.palm ?? front })),
     outfit: S.outfit,
+    fit: {
+      legs: legs.map((leg) => leg.sleeve ?? leg.distance),
+      arms: arms.map((arm) => arm.distance),
+      forearms: arms.map((arm) => arm.forearm),
+    },
     torso: figure.trunk,
     skull: figure.head,
     limb: figure.arms[0]!.limb ?? null,

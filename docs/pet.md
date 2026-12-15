@@ -138,8 +138,9 @@ the figure, or the tombstone.
   and snout; panda round black ears, tear-drop eye patches (the eyes ringed in white so they read on
   black, with light lids), a cream muzzle, a rounded nose, and black legs (and Legend arms) on a
   white body with no separate belly.
-- Legend outfits, all gold with no glow or sparkles: pig in a top hat and purple sash holding a
-  gold coin, panda in a straw hat and red sash holding a golden bamboo staff.
+- Legend outfits, with no glow or sparkles: pig in a gold top hat and purple sash holding a gold
+  coin, panda in ochre martial-arts trousers over linen ankle wraps, an indigo waist sash and
+  linen wrist wraps, holding a golden bamboo staff.
 - Health looks: a sick pet goes pale and slightly green, with half-closed droopy eyes, a wavy
   mouth, a sweat drop, and a thermometer; a fading pet washes out toward grey, slumps lower and
   wider, and its eyes are flat lines.
