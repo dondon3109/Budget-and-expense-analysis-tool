@@ -3,14 +3,13 @@ import * as THREE from "three";
 import type { Field, PandaModel } from "./panda/pandaShape";
 import { smin } from "./panda/sdfMesh";
 import { NECK } from "./pigGrown";
-import type { Lay } from "./pigGrownArm";
 
 // The Legend pig's outfit, after the SVG figure's (figures.ts): a little charcoal top hat with a
 // gold band, and a purple satin sash from the left shoulder to the right hip with a gold medallion
 // on the chest. No coin hangs from the resting hoof: at the hip it stood outside the outline. Each
 // piece is a rigid mesh riding one bone (the hat the head, the sash the body), so it moves with
 // the part it sits on, hop and wave included. The sash is fitted to the body's own distance field, so it
-// lies on the belly however the body is shaped, and rides up over the waving arm's root.
+// lies on the belly however the body is shaped.
 
 const GOLD = "#E9B53F";
 const SASH = "#6E3483";
@@ -115,8 +114,7 @@ function topHat(model: PandaModel, environment: THREE.Texture | null) {
  * The sash: a satin band running round the body in a tilted plane, from the viewer's left
  * shoulder down across the belly to the right hip and round the back. Each cross-section is a
  * flat rounded strip laid on the body's surface, so it closes on itself with no ends, hugs the
- * belly, and passes under the arms where they meet the body. `drape` lays it over the waving
- * arm's root (null: back to rest).
+ * belly, and passes under the arms where they meet the body.
  */
 function sash(model: PandaModel, environment: THREE.Texture | null) {
   // The skin's own surface, neck included, so the band never sinks under the chin and ends there.
@@ -146,8 +144,7 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
     section.push([-width + 0.02 + 0.02 * Math.cos(a), lift * Math.sin(a)]);
   }
   const rings = 160;
-  // Each vertex's point on the body, its normal there, and how far off the body it stands.
-  const laid: { at: THREE.Vector3; normal: THREE.Vector3; off: number }[] = [];
+  const positions: number[] = [];
   const indices: number[] = [];
   let medal: { at: THREE.Vector3; normal: THREE.Vector3 } | null = null;
   for (let i = 0; i < rings; i += 1) {
@@ -159,7 +156,8 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
     for (const [off, up] of section) {
       const start = center.clone().addScaledVector(across, off);
       const at = exit(body, [start.x, start.y, start.z], [dir.x, dir.y, dir.z]);
-      laid.push({ at, normal: gradient(body, at), off: up + lift * 0.4 });
+      at.addScaledVector(gradient(body, at), up + lift * 0.4);
+      positions.push(at.x, at.y, at.z);
     }
     // The medallion sits where the band crosses the upper chest, on the viewer's left.
     if (!medal && angle > Math.PI * 0.6) {
@@ -177,31 +175,12 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
       indices.push(a, b, d, b, c, d);
     }
   const geometry = new THREE.BufferGeometry();
-  const position = new THREE.Float32BufferAttribute(laid.length * 3, 3);
-  geometry.setAttribute("position", position);
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
-  const p = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  let draped = true;
-  const drape = (lay: Lay | null) => {
-    if (!lay && !draped) return;
-    draped = lay !== null;
-    laid.forEach((vertex, v) => {
-      p.copy(vertex.at);
-      normal.copy(vertex.normal);
-      lay?.(p, normal);
-      p.addScaledVector(normal, vertex.off);
-      position.setXYZ(v, p.x, p.y, p.z);
-    });
-    position.needsUpdate = true;
-    geometry.computeVertexNormals();
-  };
-  drape(null);
+  geometry.computeVertexNormals();
   const band = new THREE.Group();
   const strip = new THREE.Mesh(geometry, cloth(SASH, "#8a559e"));
   strip.castShadow = true;
-  // It moves off its rest bounds over the shoulder; never cull it.
-  strip.frustumCulled = false;
   band.add(strip);
   if (medal) {
     const piece = medallion(0.15, environment);
@@ -209,7 +188,7 @@ function sash(model: PandaModel, environment: THREE.Texture | null) {
     piece.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), medal.normal);
     band.add(piece);
   }
-  return { band, drape };
+  return band;
 }
 
 /**
@@ -250,7 +229,5 @@ export function dressPig(
     bone.add(piece);
   };
   hang(topHat(model, environment), bones.head, model.bones[2]!.at);
-  const { band, drape } = sash(model, environment);
-  hang(band, bones.body, model.bones[1]!.at);
-  return { drape };
+  hang(sash(model, environment), bones.body, model.bones[1]!.at);
 }

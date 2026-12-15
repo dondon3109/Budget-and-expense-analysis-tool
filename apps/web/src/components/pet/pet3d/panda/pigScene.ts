@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { liveWave, waveFold } from "../liveWave";
-import { grownPigModel, grownPigPalette } from "../pigGrown";
+import { grownPigModel, grownPigPalette, type GrownPigModel } from "../pigGrown";
 import { dressPig } from "../pigOutfit";
 import { foldNormals } from "./foldNormals";
 import { dressDetails } from "./pandaDetails";
@@ -61,16 +61,13 @@ function contactShadow([width, depth, z]: readonly [number, number, number]) {
   return mesh;
 }
 
-function buildPig(model: PigModel, o: Palette, species: Species3D) {
+function buildPig(model: PigModel, o: Palette, species: Species3D, pig: GrownPigModel | null) {
   const root = new THREE.Group();
   const shape = model.mesh();
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(shape.positions, 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(shape.normals, 3));
-  geometry.setAttribute(
-    "color",
-    new THREE.BufferAttribute(pigColors(shape.regions, o, shape.tummy), 3),
-  );
+  geometry.setAttribute("color", new THREE.BufferAttribute(pigColors(shape.regions, o), 3));
   geometry.setAttribute("hoof", new THREE.BufferAttribute(shape.hoofs, 3));
   geometry.setAttribute("crease", new THREE.BufferAttribute(shape.creases, 3));
   geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(shape.skinIndex, 4));
@@ -107,10 +104,16 @@ function buildPig(model: PigModel, o: Palette, species: Species3D) {
 
   const head = bone("head");
   const headAt = new THREE.Vector3(...model.bones[2]!.at);
+  // The grown pig draws a face of its own (pigGrownFace.ts).
+  const panda = species === "panda";
   const grown = model.face.grown === true;
-  const makeEye = grown && species === "panda" ? grownEye : eye;
-  const eyes = [makeEye(-1, model, head, headAt, o), makeEye(1, model, head, headAt, o)];
-  const { smile, open, grin } = (grown ? grownMouth : mouth)(model, head, headAt, o.mouthLine);
+  const makeEye = grown ? grownEye : eye;
+  const { eyes, smile, open, grin } = pig
+    ? pig.features(head, headAt)
+    : {
+        eyes: [makeEye(-1, model, head, headAt, o), makeEye(1, model, head, headAt, o)],
+        ...(grown ? grownMouth : mouth)(model, head, headAt, o.mouthLine),
+      };
 
   return {
     root,
@@ -120,7 +123,7 @@ function buildPig(model: PigModel, o: Palette, species: Species3D) {
     snout: bone("snout"),
     arms: [bone("armL"), bone("armR")],
     // Turned half as far as their arms (`halveShoulders`); only a grown panda has them.
-    halves: grown ? [bone("halfL"), bone("halfR")] : [],
+    halves: grown && panda ? [bone("halfL"), bone("halfR")] : [],
     forearms: [bone("foreL"), bone("foreR")],
     legs: [bone("legL"), bone("legR")],
     bones,
@@ -285,7 +288,8 @@ export function mountPigScene(
   // The panda draws at every stage, and the grown pig is built the same way (pigGrown.ts); the
   // young pig only at the stages `pigModel` has (PetModel.tsx).
   const panda = species === "panda" ? pandaModel(stage) : null;
-  const figure = panda ?? (stage === "adult" || stage === "legend" ? grownPigModel(stage) : null);
+  const pig = !panda && (stage === "adult" || stage === "legend") ? grownPigModel(stage) : null;
+  const figure = panda ?? pig;
   const model = figure ?? pigModel(stage as PigStage);
   // Where the head and snout bones rest; the idle breath and twitch move them around these.
   const headY = model.bones[2]!.at[1];
@@ -375,10 +379,10 @@ export function mountPigScene(
           fur: 0.08,
         }
       : pandaPalette(body, patch);
-  const pet = buildPig(model, palette, species);
+  const pet = buildPig(model, palette, species, pig);
   scene.add(pet.root);
-  const soft = figure?.softArm?.(pet.skin, palette);
-  if (soft) pet.root.add(soft.mesh);
+  // The grown pig's clothes and arms; its waving arm is redrawn as it moves (pigGrownArm.ts).
+  const wave = pig?.wear(pet, pet.skin, palette);
   // A grown panda's claws, nose, and the line under it (pandaDetails.ts).
   if (figure) dressDetails(figure, pet.bones, palette.mouthLine);
   const outfit = panda?.outfit
@@ -388,19 +392,16 @@ export function mountPigScene(
         scene.environment,
       )
     : null;
-  const sash =
-    !panda && figure?.outfit
-      ? dressPig(figure, { head: pet.head, body: pet.body }, scene.environment)
-      : null;
+  if (pig?.outfit) dressPig(pig, { head: pet.head, body: pet.body }, scene.environment);
   // A grown panda waves only its left hand: two raised arms read as hands up, and the Legend's
   // other fist keeps its staff upright, which a raised, turned fist could not hold along its grip.
-  const waveArms = model.waves
-    ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)]
-    : [];
+  const waveArms =
+    model.waves && !pig ? [waveArm(model, 0), model.oneHand ? undefined : waveArm(model, 1)] : [];
   // Where each elbow rests along its upper arm; a straight wave reaches by sliding it out.
   const elbowAt = pet.forearms.map((forearm) => forearm.position.clone());
   // A lively wave's arms follow their own path (liveWave.ts) instead of blending a raised pose in.
   const live = model.straightPose?.live;
+  const lively = Boolean(live || pig);
   const liveArms = waveArms.map((waving, i) => {
     if (!waving || !live) return undefined;
     return liveWave(
@@ -507,7 +508,7 @@ export function mountPigScene(
       if (p >= 1) reaction = null;
       else {
         // A lively wave keeps its feet planted: it leans into the wave instead of hopping.
-        const hops = !(live && reaction.kind === "happy");
+        const hops = !(lively && reaction.kind === "happy");
         lift = hops ? -keyed(motion.at, motion.hop, p) * FIGURE_HEIGHT * model.view : 0;
         lift += liftFrom * (1 - THREE.MathUtils.smoothstep(p, 0, 0.35));
         tilt = hops ? (keyed(motion.at, motion.tilt, p) * Math.PI) / 180 : 0;
@@ -583,7 +584,7 @@ export function mountPigScene(
       // A grown panda stays happy to the wave's end.
       const done = grown ? waveLength - 0.2 : waveLength - 0.4;
       const gone = grown ? done + 0.15 : waveLength - 0.1;
-      hold = live ? smoothstep(waving, 0.05, 0.15) * (1 - smoothstep(waving, done, gone)) : 0;
+      hold = lively ? smoothstep(waving, 0.05, 0.15) * (1 - smoothstep(waving, done, gone)) : 0;
       // The pet keeps smiling while it waves, not only for the hop.
       cheer =
         smoothstep(waving, 0, 0.12) *
@@ -597,7 +598,7 @@ export function mountPigScene(
     // a little further, and bobs the body down a touch on each swing; the turn is about the feet,
     // so they stay planted.
     if (bodyLean) {
-      const toward = waveArms[0] ? -1 : 1;
+      const toward = pig || waveArms[0] ? -1 : 1;
       const eased = THREE.MathUtils.smootherstep(Math.min(up, 1), 0, 1);
       pet.root.rotation.z += -toward * bodyLean * eased;
       pet.head.rotation.z += -toward * bodyLean * 1.4 * eased;
@@ -628,11 +629,6 @@ export function mountPigScene(
       );
       const waveArm = waveArms[i];
       if (!waveArm) return;
-      if (soft && i === 0) {
-        const lay = soft.pose(fold, up, wag, follow, pet.body.scale);
-        sash?.drape(lay);
-        return;
-      }
       if (liveArms[i]) {
         const raised = liftArm(i, up, wag, follow, fold);
         if (i === 0) reshape?.(raised, follow);
@@ -670,6 +666,7 @@ export function mountPigScene(
     });
 
     turnHalves();
+    wave?.(fold, wag, follow);
 
     // The snout squishes on landing and twitches on its own every few seconds.
     if (t > twitchAt + 0.45) twitchAt = t + 2.5 + Math.random() * 4;
@@ -685,8 +682,8 @@ export function mountPigScene(
     // The mouth opens into a happy smile with the joy curve. A lively wave grins instead (see
     // `grinMesh`), its top edge taking over from the smile line.
     const openness = Math.max(joy, cheer * 0.8, 0);
-    const grin = live ? openness : 0;
-    const open = live ? 0 : openness;
+    const grin = lively ? openness : 0;
+    const open = lively ? 0 : openness;
     pet.open.scale.set(open, open, open || 0.001);
     pet.grin.visible = grin > 0.02;
     pet.grin.morphTargetInfluences![0] = 1 - grin;

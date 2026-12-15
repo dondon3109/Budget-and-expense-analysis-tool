@@ -314,8 +314,6 @@ export interface PigMesh extends SdfMesh {
   skinWeight: Float32Array;
   /** Per vertex: snout, nostril, and blush amounts, each 0 to 1. */
   regions: Float32Array;
-  /** Per vertex: how much of the lighter tummy shows (absent: the figure has none). */
-  tummy?: Float32Array;
   /**
    * Per vertex: the hoof field, which crosses 0.5 at the edge of each hoof cap and sole; the
    * signed distance across the nearer hoof from its middle; and how much of the toes' split line

@@ -13,7 +13,6 @@ import {
   SNOUT,
 } from "./pigSkin";
 import type { PetHatchedStage } from "@zoption/shared";
-import type { SoftArm } from "../pigGrownArm";
 
 import { bound, cross, dot, mirror, sub, unit, type Vec3 } from "../sdfMesh";
 import { grownFigure } from "./pandaGrown";
@@ -127,8 +126,6 @@ export interface PandaModel extends PigModel {
   nose: { at: Vec3; radii: Vec3 } | null;
   /** Its claws: each on a bone (by index), at a tip's surface, pointing `dir`, `size` long. */
   claws: readonly Claw[];
-  /** The grown pig's waving arm, drawn apart from the skin while it waves (pigGrownArm.ts). */
-  softArm?: SoftArm;
 }
 
 export interface Claw {
@@ -159,9 +156,6 @@ export interface Figure {
   pivots: { head: Vec3; ears: readonly [Vec3, Vec3]; snout: Vec3; legs: readonly [Vec3, Vec3] };
   noseBead: PandaModel["nose"];
   claws: readonly Claw[];
-  softArm?: SoftArm;
-  /** Ears that run into the head with no fold line. */
-  smoothEars?: boolean;
   /**
    * How black (0 to 1) the fur is at surface point `p`, from its distances `d` to the parts, the
    * `nearest` of them, and how far into the muzzle it lies.
@@ -169,13 +163,6 @@ export interface Figure {
   black(p: Vec3, d: Float64Array, nearest: number, snoutAmount: number): number;
   /** How pink a sole's pad is at surface point `p` facing `normal`. */
   solePad(p: Vec3, normal: Vec3, d: Float64Array, nearest: number): number;
-  /** How much of a lighter tummy shows at `p` (0 to 1). */
-  tummy?(p: Vec3, d: Float64Array, nearest: number): number;
-  /**
-   * A pig's split hooves: the signed distance across the nearer hoof from its middle, and how much
-   * of the split's line shows at `p` (0 to 1). Absent, nothing is split.
-   */
-  split?(p: Vec3, normal: Vec3, d: Float64Array): readonly [number, number];
 }
 
 /** A grown arm's two halves as fields, so it can be measured posed (shoulderMorph.ts). */
@@ -646,7 +633,7 @@ function toyFigure(S: PandaShape): Figure {
   };
 }
 
-/** Meshes, colors, and rigs a stage's figure. The grown pig is built here too (pigGrown.ts). */
+/** Meshes, colors, and rigs a stage's figure. */
 export function buildModel(
   S: PandaShape,
   figure: Figure = S.grown ? grownFigure(S) : toyFigure(S),
@@ -712,7 +699,6 @@ export function buildModel(
     const regions = new Float32Array(count * 3);
     const field = new Float32Array(count);
     const hoofs = new Float32Array(count * 3);
-    const tummy = figure.tummy ? new Float32Array(count) : undefined;
     const creases = new Float32Array(count * 3);
     const d = new Float64Array(PARTS);
     const real = new Float64Array(PARTS);
@@ -763,7 +749,6 @@ export function buildModel(
       // A grown panda's arms leave its shoulders with no fold line: a shadow baked between them
       // would show as a seam, and stay on the body when an arm rises.
       if (S.grown && (b === ARM_L || b === ARM_R)) creases[v * 3 + 1] = 0;
-      if (figure.smoothEars && (b === EAR_L || b === EAR_R)) creases[v * 3 + 1] = 0;
 
       // Colors: the muzzle where it stands out of the face, keeping its exact normals, the nose,
       // the black fur, pink paw pads, and a soft blush on each cheek.
@@ -797,10 +782,8 @@ export function buildModel(
         z > 0.2 * face.scale
           ? (1 - cheek * cheek) ** 2 * (1 - snoutAmount) * (x < 0 ? (face.blush.shade ?? 1) : 1)
           : 0;
-      if (tummy) tummy[v] = figure.tummy!([x, y, z], d, nearest);
       regions.set([snoutAmount, inNose, Math.max(blush, pad)], v * 3);
       field[v] = black;
-      if (figure.split) hoofs.set(figure.split([x, y, z], normal, d), v * 3 + 1);
     }
     // Two light passes smooth out the grid's small steps without moving the 0.5 level.
     for (let pass = 0; pass < 2; pass += 1) blurAttribute(field, 1, neighbors, 0.5);
@@ -832,7 +815,6 @@ export function buildModel(
       skinIndex: skin.index,
       skinWeight: skin.weight,
       regions,
-      tummy,
       hoofs,
       creases,
     };
@@ -888,7 +870,6 @@ export function buildModel(
     grown: S.grown,
     nose: figure.noseBead,
     claws: figure.claws,
-    softArm: figure.softArm,
     straightWave: S.mitten > 0,
     straightPose: {
       lift: S.waveLift,
@@ -903,7 +884,7 @@ export function buildModel(
     outfit: S.outfit,
     torso: figure.trunk,
     skull: figure.head,
-    limb: figure.softArm ? null : (figure.arms[0]!.limb ?? null),
+    limb: figure.arms[0]!.limb ?? null,
     view: S.view,
     shadow: S.shadow,
     mesh,
