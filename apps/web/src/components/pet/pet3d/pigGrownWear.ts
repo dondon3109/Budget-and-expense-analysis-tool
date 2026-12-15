@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { cutSheet, ribbon, type Stitch } from "./pigGrownCloth";
-import { SHOULDER, torso, type Field } from "./pigGrownShape";
+import { SHOULDER, SHOULDER_R, torso, type Field } from "./pigGrownShape";
 import {
   ellipsoid,
   meshNeighbors,
@@ -21,13 +21,12 @@ import {
 
 /** Each leg's hip (the right one), and where its shin and foot stand. */
 export const HIP = [0.34, 1.33, 0] as const;
-const LEG_X = 0.47;
+const LEG_X = 0.44;
 
 const VEST = "#2B2529";
 const PIPING = "#241F25";
-const LINING = "#171215";
-const PANTS = "#2E2624";
-const CUFF = "#3B2E28";
+const LINING = "#120D10";
+const PANTS = "#262224";
 const SASH = "#C5700F";
 const HOOF = "#2B1F1A";
 
@@ -46,13 +45,13 @@ function byHeight(points: [number, number][]) {
  * flanks, so the belly is bare and stands out in front of the leather.
  */
 const opening = byHeight([
-  [1.5, 0.66],
-  [1.85, 0.75],
-  [2.15, 0.77],
-  [2.45, 0.65],
-  [2.75, 0.52],
-  [3.0, 0.43],
-  [3.35, 0.36],
+  [1.55, 0.74],
+  [1.9, 0.86],
+  [2.25, 0.9],
+  [2.55, 0.8],
+  [2.85, 0.64],
+  [3.15, 0.5],
+  [3.5, 0.42],
 ]);
 
 /**
@@ -60,37 +59,41 @@ const opening = byHeight([
  * flanks, so it never wraps round the belly.
  */
 const hang: Field = (x, y, z) => {
-  const half = 0.73 + 0.13 * smooth(1.7, 2.08, y) - 0.08 * smooth(2.15, 2.6, y);
-  const q = ((x / half) ** 4 + ((z + 0.05) / 0.56) ** 4) ** 0.25;
-  return smax(smax((q - 1) * 0.56, y - 2.55, 0.3), 1.45 - y, 0.05);
+  const half = 0.8 + 0.2 * smooth(1.7, 2.0, y) - 0.1 * smooth(2.45, 2.9, y);
+  const q = ((x / half) ** 4 + ((z + 0.1) / 0.7) ** 4) ** 0.25;
+  return smax(smax((q - 1) * 0.7, y - 2.85, 0.3), 1.5 - y, 0.05);
 };
 const drape: Field = (x, y, z) => smin(torso(x, y, z), hang(x, y, z), 0.07);
 
 /** Negative where the vest covers: all but the neck, the open front, and the armholes. */
 const vestRegion: Field = (x, y, z) => {
   // Its hem tucks in behind the sash.
-  const hem = 1.68 - 0.08 * smooth(0, 0.6, z) - y;
-  const collar = Math.min(0.545 - Math.hypot(x, z + 0.05), y - 2.8);
+  const hem = 1.74 - 0.08 * smooth(0, 0.6, z) - y;
+  const collar = Math.min(0.57 - Math.hypot(x, z + 0.05), y - 3.0);
   const front = Math.min(opening(y) - Math.abs(x), z + 0.02);
   // No wider than the arm, so the leather closes round it and no seam in the skin shows.
   const armhole =
-    0.268 -
+    SHOULDER_R +
+    0.013 -
     Math.hypot(Math.abs(x) - SHOULDER[0] - 0.015, (y - SHOULDER[1] + 0.03) * 0.85, z - SHOULDER[2]);
   return Math.max(hem, collar, front, armhole);
 };
 
-/** One loose trouser leg, falling nearly straight from the hip to its cuff below the knee. */
+/**
+ * One baggy trouser leg: full from the hip, gathered just below the knee into a soft blouse that
+ * hangs over the shin, with no cuff of its own.
+ */
 function trouserLeg(side: number): Field {
   const x0 = side * LEG_X;
-  const thigh = roundCone([side * 0.33, 1.34, 0], [x0, 0.98, 0.02], 0.37, 0.275);
-  const calf = roundCone([x0, 0.98, 0.02], [x0 * 1.02, 0.66, 0.03], 0.275, 0.235);
+  const thigh = roundCone([side * 0.38, 1.38, 0], [x0, 1.0, 0.02], 0.45, 0.38);
+  const blouse = roundCone([x0, 0.9, 0.03], [x0, 0.6, 0.03], 0.4, 0.285);
   return (x, y, z) => {
-    const d = smin(thigh(x, y, z), calf(x, y, z), 0.1);
+    const pouch = ellipsoid(x - x0, y - 0.86, z - 0.04, 0.4, 0.28, 0.42);
+    const d = smin(smin(thigh(x, y, z), pouch, 0.12), blouse(x, y, z), 0.1);
     const round = Math.atan2(z, x - x0);
-    // A few soft folds: creases across the knee, and the cloth drawn into its cuff.
-    const knee =
-      Math.sin(y * 34 + round * 2 * side) * 0.007 * smooth(0.2, 0.05, Math.abs(y - 0.93));
-    const drawn = Math.sin(round * 7) * 0.012 * smooth(0.92, 0.8, y) * smooth(0.68, 0.76, y);
+    // Soft folds: slack across the knee, and the cloth drawn in toward the hem.
+    const knee = Math.sin(y * 30 + round * 2 * side) * 0.01 * smooth(0.2, 0.05, Math.abs(y - 0.95));
+    const drawn = Math.sin(round * 6) * 0.014 * smooth(0.78, 0.62, y);
     return d + knee + drawn;
   };
 }
@@ -99,12 +102,12 @@ const legL = trouserLeg(-1);
 const legR = trouserLeg(1);
 
 const pants: Field = (x, y, z) => {
-  const seat = ellipsoid(x, y - 1.4, z - 0.01, 0.74, 0.4, 0.57);
+  const seat = ellipsoid(x, y - 1.4, z - 0.01, 0.84, 0.42, 0.62);
   // Cut lower in front, so the belly hangs over the sash with no cloth above it.
-  const top = 1.69 - 0.11 * smooth(0, 0.6, z);
+  const top = 1.75 - 0.11 * smooth(0, 0.6, z);
   const hips = smax(smin(torso(x, y, z) - 0.035, seat, 0.1), y - top, 0.04);
   const d = smin(hips, smin(legL(x, y, z), legR(x, y, z), 0.05), 0.1);
-  return smax(d, 0.62 - y, 0.03);
+  return smax(d, 0.52 - y, 0.05);
 };
 
 /** What the sash is tied round: the body, its pants, and the vest's hem behind. */
@@ -152,7 +155,7 @@ function geometryOf({ positions, normals, indices }: SdfMesh) {
 }
 
 function vestShapes() {
-  const body = meshed(drape, [-1.12, 1.5, -0.72], [1.12, 3.25, 1.08], 0.034);
+  const body = meshed(drape, [-1.3, 1.5, -0.86], [1.3, 3.55, 1.2], 0.036);
   const { geometry, loops } = cutSheet(body, vestRegion, VEST_LIFT);
   const piping = loops.map((loop) =>
     ribbon(
@@ -174,7 +177,7 @@ function vestShapes() {
 /** The sash round the waist, dipping in front under the belly, its knot, and its two ends. */
 function sashShapes() {
   const rings = 72;
-  const height = (a: number) => 1.66 - 0.09 * Math.max(Math.cos(a), 0) ** 2;
+  const height = (a: number) => 1.72 - 0.09 * Math.max(Math.cos(a), 0) ** 2;
   const radial = (i: number) => {
     const a = (i / rings) * Math.PI * 2;
     return new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
@@ -212,7 +215,7 @@ function sashShapes() {
     const { at } = exit(waist, new THREE.Vector3(x, y, 0), new THREE.Vector3(0, 0, 1));
     return at;
   };
-  const knotAt = front(0.17, 1.56).add(new THREE.Vector3(0, 0, 0.1));
+  const knotAt = front(0.17, 1.62).add(new THREE.Vector3(0, 0, 0.1));
   /** An end hanging from the knot, fanning out to a slack cut edge, lying on the pants. */
   const tail = (dx: number, length: number, wide: number, across: number, lift: number) => {
     let z = knotAt.z;
@@ -250,9 +253,9 @@ function sashShapes() {
 /** A shin in the skin's color (with the attributes its material reads) on a dark split hoof. */
 function footShapes(side: number) {
   const x0 = side * LEG_X;
-  const shinCone = roundCone([x0, 0.74, 0.02], [x0 * 1.02, 0.22, 0.05], 0.165, 0.128);
-  const shin = meshed(shinCone, [x0 - 0.22, 0.06, -0.2], [x0 + 0.22, 0.92, 0.26], 0.024);
-  const collar = roundCone([x0 * 1.02, 0.24, 0.05], [x0 * 1.02, 0.15, 0.06], 0.14, 0.158);
+  const shinCone = roundCone([x0, 0.7, 0.02], [x0 * 1.02, 0.22, 0.05], 0.18, 0.14);
+  const shin = meshed(shinCone, [x0 - 0.24, 0.06, -0.2], [x0 + 0.24, 0.8, 0.26], 0.024);
+  const collar = roundCone([x0 * 1.02, 0.24, 0.05], [x0 * 1.02, 0.15, 0.06], 0.15, 0.168);
   const toes = [-1, 1].map((k) =>
     roundCone(
       [x0 * 1.02 + k * 0.058, 0.115, 0.06],
@@ -281,7 +284,7 @@ function footShapes(side: number) {
 let shapes: ReturnType<typeof build> | null = null;
 
 function build() {
-  const trousers = meshed(pants, [-0.95, 0.54, -0.74], [0.95, 1.78, 1.02], 0.029);
+  const trousers = meshed(pants, [-1.1, 0.5, -0.8], [1.1, 1.85, 1.12], 0.029);
   const count = trousers.positions.length / 3;
   const index = new Uint16Array(count * 4);
   const weight = new Float32Array(count * 4);
@@ -343,19 +346,14 @@ export function wearClothes(
   // Soft leather: little shine, a gentle sheen where it turns away.
   const [leather, piping] = [VEST, PIPING].map((color) => {
     const material = fabric(color, 0.74, "#6F6062");
-    material.sheen = 0.4;
+    material.sheen = 0.25;
     material.specularIntensity = 0.35;
     material.envMapIntensity = 0.45;
     return material;
   }) as [THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial];
   // The inside is a dark suede, so the gap beside the belly reads as shade.
   leather.side = THREE.FrontSide;
-  const lining = new THREE.MeshStandardMaterial({
-    color: LINING,
-    roughness: 1,
-    envMapIntensity: 0.2,
-    side: THREE.BackSide,
-  });
+  const lining = new THREE.MeshBasicMaterial({ color: LINING, side: THREE.BackSide });
   bones.body.add(mesh(vest.sheet, leather), mesh(vest.sheet, lining));
   for (const edge of vest.piping) bones.body.add(mesh(edge, piping));
 
@@ -385,7 +383,6 @@ export function wearClothes(
   bones.root.add(legs);
   legs.bind(skin.skeleton, skin.bindMatrix);
 
-  const cuffs = fabric(CUFF, 0.7, "#776760");
   feet.forEach(({ shin, hoof }, i) => {
     const side = i === 0 ? -1 : 1;
     const leg = bones.legs[i]!;
@@ -414,16 +411,5 @@ export function wearClothes(
         }),
       ),
     );
-    // The pants end in a flat band round the leg.
-    const band = Array.from({ length: 40 }, (_, j): Stitch => {
-      const a = (j / 40) * Math.PI * 2;
-      const normal = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      const at = normal.clone().multiplyScalar(0.246);
-      at.x += side * LEG_X * 1.02;
-      at.y = 0.65;
-      at.z += 0.03;
-      return { at, normal, wide: 0.066, thick: 0.03 };
-    });
-    hang(mesh(ribbon(band, true), cuffs));
   });
 }

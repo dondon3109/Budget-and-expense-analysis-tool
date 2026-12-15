@@ -7,8 +7,11 @@ import { grownArms } from "./pigGrownArm";
 import { EYE, grownPigFace } from "./pigGrownFace";
 import {
   ear,
+  ELBOW,
   fromHead,
+  HEAD_ORIGIN,
   toHead,
+  WRIST,
   LIP,
   NAVEL_Y,
   NECK_PIVOT,
@@ -41,7 +44,7 @@ const headParts: Field = (x, y, z) =>
 const figure: Field = (x, y, z) => {
   let d = smin(torso(x, y, z), skull(x, y, z), NECK);
   d = smin(d, ears[x < 0 ? 0 : 1]!.distance(x, y, z), 0.07);
-  if (z > 0.3) d = smax(smin(d, snout(x, y, z), 0.04), -nostril(x, y, z), 0.022);
+  if (z > 0.15) d = smax(smin(d, snout(x, y, z), 0.04), -nostril(x, y, z), 0.022);
   return d;
 };
 
@@ -61,7 +64,7 @@ let cached: PigMesh | null = null;
 
 function mesh(): PigMesh {
   if (cached) return cached;
-  const skin = meshSdf(figure, [-1.12, 1.24, -0.82], [1.12, 4.0, 1.08], 0.023);
+  const skin = meshSdf(figure, [-1.3, 1.24, -0.86], [1.3, 4.0, 1.2], 0.023);
   const count = skin.positions.length / 3;
   const neighbors = meshNeighbors(skin.indices, count);
   relaxMesh(skin, neighbors, 3, 2);
@@ -78,11 +81,11 @@ function mesh(): PigMesh {
     const side = x < 0 ? 0 : 1;
     const flap = ears[side]!;
     const inSnout =
-      z > 0.4
+      z > 0.2
         ? smooth(-0.012, 0.012, Math.min(skull(x, y, z), torso(x, y, z)) - snout(x, y, z))
         : 0;
 
-    const head = smooth(-0.12, 0.12, torso(x, y, z) - headParts(x, y, z)) * smooth(2.9, 3.08, y);
+    const head = smooth(-0.12, 0.12, torso(x, y, z) - headParts(x, y, z)) * smooth(2.95, 3.15, y);
     const [rx, ry, rz] = flap.root;
     // Only skin on the ear itself: far from it, its field is only a rough bound.
     const toEar = flap.distance(x, y, z);
@@ -99,7 +102,7 @@ function mesh(): PigMesh {
     const inNostril = smooth(0.026, 0, Math.abs(nostril(x, y, z))) * inSnout;
     const cheek = Math.min(Math.hypot(Math.abs(hx) - 0.37, hy - 3.37) / 0.17, 1);
     const blush = z > 0.2 ? (1 - cheek * cheek) ** 2 * 0.38 * (1 - inSnout) : 0;
-    const navel = z > 0.5 ? smooth(0.06, 0.02, Math.hypot(x, (y - NAVEL_Y) * 0.8)) * 0.45 : 0;
+    const navel = z > 0.6 ? smooth(0.06, 0.02, Math.hypot(x, (y - NAVEL_Y) * 0.8)) * 0.45 : 0;
     const lip = smooth(0.02, 0.002, LIP(hx, hy, hz)) * 0.8;
     const rosy = Math.max(blush, navel, lip, flap.inner(x, y, z));
     regions.set([inSnout * 0.95, inNostril, rosy], v * 3);
@@ -113,18 +116,18 @@ function mesh(): PigMesh {
     // where the belly turns under toward the sash.
     const under =
       z > 0.25
-        ? smooth(0.11, 0, Math.abs(y - 2.49 - 1.1 * (Math.abs(x) - 0.26) ** 2)) *
+        ? smooth(0.11, 0, Math.abs(y - 2.66 - 1.1 * (Math.abs(x) - 0.3) ** 2)) *
           smooth(0.02, 0.16, Math.abs(x)) *
-          smooth(0.56, 0.3, Math.abs(x)) *
+          smooth(0.62, 0.34, Math.abs(x)) *
           0.55
         : 0;
     const neck =
       z > 0.1
-        ? smooth(0.1, 0, Math.abs(y - 2.85 - 0.45 * x * x)) * smooth(0.5, 0.25, Math.abs(x))
+        ? smooth(0.1, 0, Math.abs(y - 3.0 - 0.45 * x * x)) * smooth(0.5, 0.25, Math.abs(x))
         : 0;
-    const belly = smooth(2.02, 1.7, y) * smooth(0.25, 0.7, z) * 0.45;
+    const belly = smooth(2.12, 1.78, y) * smooth(0.25, 0.7, z) * 0.45;
     // The flank between the vest and the sash lies in both their shade.
-    const flank = smooth(2.0, 1.78, y) * smooth(0.5, 0.68, Math.abs(x)) * 0.85;
+    const flank = smooth(2.1, 1.84, y) * smooth(0.6, 0.78, Math.abs(x)) * 0.85;
     // Shaded through the crease channel: a soft warm shadow where the light cannot reach.
     const shade = smooth(0.04, 0.7, occlusion(x, y, z, nx, ny, nz));
     creases.set([-1e-4, 0, Math.max(shade, under, neck * 0.75, belly, flank)], v * 3);
@@ -162,12 +165,12 @@ export function grownPigPalette(body: string): Palette {
   const toward = (from: string, to: string, share: number) =>
     `#${new THREE.Color(from).lerp(new THREE.Color(to), share).getHexString()}`;
   // Warmer than the young pigs, with less of its own color added back, so its forms read.
-  const warm = toward(body, "#D9875F", 0.24);
+  const warm = toward(body, "#DDA37C", 0.55);
   const base = pigPalette(warm);
   return {
     ...base,
-    snout: toward(warm, "#CF4F4E", 0.55),
-    blush: toward(warm, "#CF4F4E", 0.8),
+    snout: toward(warm, "#CF5148", 0.55),
+    blush: toward(warm, "#D8623F", 0.8),
     crease: [0.56, 0.32, 0.27],
     scatter: [base.scatter[0] * 0.6, base.scatter[1] * 0.6],
     depth: 0.1,
@@ -206,7 +209,7 @@ export interface GrownPigModel extends PandaModel {
 const shoulders = [mirror(-1, SHOULDER), SHOULDER] as const;
 const hips = [mirror(-1, HIP), HIP] as const;
 const earRoots = [ears[0]!.root, ears[1]!.root] as const;
-const wrists = [mirror(-1, [1.3, 1.7, 0.09]), [1.3, 1.7, 0.09] as const];
+const wrists = [mirror(-1, WRIST), WRIST];
 
 const model: GrownPigModel = {
   bones: [
@@ -220,8 +223,8 @@ const model: GrownPigModel = {
     { name: "armR", parent: 0, at: shoulders[1] },
     { name: "legL", parent: 0, at: hips[0] },
     { name: "legR", parent: 0, at: hips[1] },
-    { name: "foreL", parent: 6, at: mirror(-1, [1.19, 2.23, -0.03]) },
-    { name: "foreR", parent: 7, at: [1.19, 2.23, -0.03] },
+    { name: "foreL", parent: 6, at: mirror(-1, ELBOW) },
+    { name: "foreR", parent: 7, at: ELBOW },
   ],
   face,
   waves: true,
@@ -250,14 +253,14 @@ const model: GrownPigModel = {
     wearClothes({ root, head, body, legs }, skin, color);
     return grownArms(arms, skin.material as THREE.Material, color);
   },
-  features: (head, headAt) => {
+  features: (head) => {
     // The face is modeled in head space: the surface there, under a group that draws it in size.
     const inHeadSpace = (x: number, y: number) => {
       const [fx, fy] = fromHead([x, y, 0]);
       const { point, normal } = onSurface(fx, fy);
       return { point: toHead(point), normal };
     };
-    return grownPigFace({ face, onSurface: inHeadSpace }, head, headAt);
+    return grownPigFace({ face, onSurface: inHeadSpace }, head, new THREE.Vector3(...HEAD_ORIGIN));
   },
 };
 

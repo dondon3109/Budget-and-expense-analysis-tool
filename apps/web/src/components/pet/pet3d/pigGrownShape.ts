@@ -16,54 +16,58 @@ import {
 // with a fairly small head (round cranium, full cheeks and jowls, a double chin, a big snout,
 // cupped ears) on a short thick neck, a soft chest, and a big round belly over a navel. Its arms, pants, and feet are meshes of
 // their own (pigGrownArm.ts, pigGrownWear.ts). Figure units: the floor is y = 0, it faces +z, and
-// its crown is about 4 tall.
+// its crown is about 4 tall, as round and heavy as the reference.
 
 export type Field = (x: number, y: number, z: number) => number;
 
 /** Each shoulder's pivot (the right one): the arm turns about it, inside the vest's armhole. */
-export const SHOULDER: Vec3 = [0.78, 2.81, -0.04];
-export const SHOULDER_R = 0.255;
-/** The head bone's pivot, low in the neck. */
-export const NECK_PIVOT: Vec3 = [0, 3.0, -0.04];
+export const SHOULDER: Vec3 = [0.9, 2.98, -0.04];
+export const SHOULDER_R = 0.285;
+/** The arm at rest (the right one): its elbow and its wrist. */
+export const ELBOW: Vec3 = [1.28, 2.4, -0.03];
+export const WRIST: Vec3 = [1.4, 1.84, 0.1];
+/** The head bone's pivot, at the base of the head. */
+export const NECK_PIVOT: Vec3 = [0, 3.2, -0.04];
 /**
- * The head and everything on it are modeled a size up (head space) and drawn `HEAD_SCALE` of it,
- * about the neck's pivot.
+ * The head and everything on it are modeled in head space, a size up and lower, and drawn
+ * `HEAD_SCALE` of it: the point `HEAD_ORIGIN` lands on the neck's pivot.
  */
-export const HEAD_SCALE = 0.87;
+export const HEAD_ORIGIN: Vec3 = [0, 3.0, -0.04];
+export const HEAD_SCALE = 0.8;
 
 /** A head-space point placed on the figure, and a figure point taken into head space. */
 export const fromHead = (p: Vec3): Vec3 =>
-  [0, 1, 2].map((i) => NECK_PIVOT[i]! + (p[i]! - NECK_PIVOT[i]!) * HEAD_SCALE) as unknown as Vec3;
+  [0, 1, 2].map((i) => NECK_PIVOT[i]! + (p[i]! - HEAD_ORIGIN[i]!) * HEAD_SCALE) as unknown as Vec3;
 export const toHead = (p: Vec3): Vec3 =>
-  [0, 1, 2].map((i) => NECK_PIVOT[i]! + (p[i]! - NECK_PIVOT[i]!) / HEAD_SCALE) as unknown as Vec3;
+  [0, 1, 2].map((i) => HEAD_ORIGIN[i]! + (p[i]! - NECK_PIVOT[i]!) / HEAD_SCALE) as unknown as Vec3;
 
 /** A head-space field, on the figure. */
 const inHead =
   (field: Field): Field =>
-  (x, y, z) =>
-    field(
-      x / HEAD_SCALE,
-      NECK_PIVOT[1] + (y - NECK_PIVOT[1]) / HEAD_SCALE,
-      NECK_PIVOT[2] + (z - NECK_PIVOT[2]) / HEAD_SCALE,
-    ) * HEAD_SCALE;
+  (x, y, z) => {
+    const [hx, hy, hz] = toHead([x, y, z]);
+    return field(hx, hy, hz) * HEAD_SCALE;
+  };
 
 export const SNOUT = { y: 3.385, z: 0.535, rx: 0.214, ry: 0.158, half: 0.128, round: 0.09 };
 export const NOSTRIL = { x: 0.08, radii: [0.038, 0.06, 0.085] as Vec3 };
 export const NAVEL_Y = 1.93;
+const NAVEL_Z = 1.02;
 
-/** The ears (the right one): a cupped leaf from the head's top corner out and up. */
+/** The ears (the right one): a cupped leaf from the head's top corner, flopping out and down. */
 export const EAR = {
   root: [0.37, 3.72, -0.07] as Vec3,
-  tip: [0.9, 3.87, 0.03] as Vec3,
-  half: 0.22,
-  droop: 0.05,
+  tip: [1.1, 3.6, 0.0] as Vec3,
+  half: 0.27,
+  droop: 0.14,
   cup: 0.095,
   thick: 0.042,
 };
 
 const cranium: Field = (x, y, z) => ellipsoid(x, y - 3.55, z + 0.07, 0.475, 0.44, 0.49);
-const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.3, z - 0.06, 0.65, 0.34, 0.5);
-const cheeks: Field = (x, y, z) => ellipsoid(Math.abs(x) - 0.3, y - 3.3, z - 0.2, 0.27, 0.22, 0.27);
+const jowls: Field = (x, y, z) => ellipsoid(x, y - 3.3, z - 0.06, 0.6, 0.34, 0.5);
+const cheeks: Field = (x, y, z) =>
+  ellipsoid(Math.abs(x) - 0.27, y - 3.3, z - 0.2, 0.27, 0.22, 0.27);
 const chin: Field = (x, y, z) => ellipsoid(x, y - 3.1, z - 0.26, 0.3, 0.17, 0.24);
 /** The soft second chin, which carries the face down into the neck. */
 const dewlap: Field = (x, y, z) => ellipsoid(x, y - 2.975, z - 0.16, 0.47, 0.13, 0.35);
@@ -147,17 +151,16 @@ export function ear(side: number) {
   };
 }
 
-const neck = roundCone([0, 2.8, -0.05], [0, 3.18, 0.03], 0.48, 0.42);
-const chest: Field = (x, y, z) => ellipsoid(x, y - 2.6, z + 0.04, 0.73, 0.52, 0.5);
-const back: Field = (x, y, z) => ellipsoid(x, y - 2.36, z + 0.17, 0.71, 0.7, 0.44);
-const belly: Field = (x, y, z) => ellipsoid(x, y - 2.05, z - 0.19, 0.745, 0.66, 0.79);
-const pelvis: Field = (x, y, z) => ellipsoid(x, y - 1.6, z - 0.0, 0.68, 0.43, 0.55);
-const pec: Field = (x, y, z) =>
-  ellipsoid(Math.abs(x) - 0.27, y - 2.64, z - 0.36, 0.285, 0.172, 0.195);
+const neck = roundCone([0, 2.9, -0.05], [0, 3.25, 0.0], 0.5, 0.44);
+const chest: Field = (x, y, z) => ellipsoid(x, y - 2.76, z + 0.02, 0.85, 0.52, 0.56);
+const back: Field = (x, y, z) => ellipsoid(x, y - 2.5, z + 0.2, 0.8, 0.72, 0.5);
+const belly: Field = (x, y, z) => ellipsoid(x, y - 2.15, z - 0.2, 0.8, 0.7, 0.88);
+const pelvis: Field = (x, y, z) => ellipsoid(x, y - 1.6, z - 0.0, 0.8, 0.45, 0.6);
+const pec: Field = (x, y, z) => ellipsoid(Math.abs(x) - 0.3, y - 2.82, z - 0.42, 0.3, 0.18, 0.2);
 const slopes = [-1, 1].map((side) =>
-  roundCone(mirror(side, [0.22, 3.05, -0.1]), mirror(side, SHOULDER), 0.22, SHOULDER_R - 0.065),
+  roundCone(mirror(side, [0.3, 3.15, -0.1]), mirror(side, SHOULDER), 0.24, SHOULDER_R - 0.065),
 );
-const navel: Field = (x, y, z) => ellipsoid(x, y - NAVEL_Y, z - 0.9, 0.034, 0.044, 0.06);
+const navel: Field = (x, y, z) => ellipsoid(x, y - NAVEL_Y, z - NAVEL_Z, 0.034, 0.044, 0.06);
 
 /** The neck, shoulders, chest, and belly, down into the pants. */
 export const torso: Field = (x, y, z) => {

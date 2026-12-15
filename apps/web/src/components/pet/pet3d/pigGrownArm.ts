@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SHOULDER, SHOULDER_R } from "./pigGrownShape";
+import { ELBOW as REST_ELBOW, SHOULDER, SHOULDER_R, WRIST as REST_WRIST } from "./pigGrownShape";
 import { meshNeighbors, meshSdf, relaxMesh, roundCone, smin } from "./sdfMesh";
 
 // The grown pig's arms: each a smooth tube from a round shoulder, inside the vest's armhole, past a
@@ -9,8 +9,8 @@ import { meshNeighbors, meshSdf, relaxMesh, roundCone, smin } from "./sdfMesh";
 // line, so no skin is ever stretched or torn at the shoulder.
 
 /** The arm at rest (the right one): elbow and wrist, out and down from the shoulder. */
-const ELBOW = new THREE.Vector3(1.19, 2.23, -0.03);
-const WRIST = new THREE.Vector3(1.3, 1.7, 0.09);
+const ELBOW = new THREE.Vector3(...REST_ELBOW);
+const WRIST = new THREE.Vector3(...REST_WRIST);
 /** The raised arm's two directions (the right one): the upper arm out, the forearm up. */
 const RAISED = {
   upper: new THREE.Vector3(1, -0.2, 0.24),
@@ -26,14 +26,14 @@ const BEND = 0.25;
 /** How thick the arm is along it, from the shoulder (0) to the wrist (1). */
 const PROFILE: [number, number][] = [
   [0, SHOULDER_R],
-  [0.14, 0.248],
-  [0.3, 0.23],
-  [0.5, 0.2],
-  [0.64, 0.196],
-  [0.86, 0.148],
-  [1, 0.114],
+  [0.14, 0.285],
+  [0.3, 0.27],
+  [0.5, 0.25],
+  [0.64, 0.24],
+  [0.86, 0.19],
+  [1, 0.13],
 ];
-const HAND_SCALE = 1.3;
+const HAND_SCALE = 1.5;
 const RINGS = { cap: 8, arm: 44, round: 32 };
 
 function thickness(t: number) {

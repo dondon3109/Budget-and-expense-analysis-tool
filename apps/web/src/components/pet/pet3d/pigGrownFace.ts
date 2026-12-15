@@ -10,9 +10,9 @@ import { fabric } from "./pigGrownWear";
 // wide grin for the wave, and a black topknot.
 
 /** Where the eyes and brows sit on the face (the right one). */
-export const EYE = { x: 0.182, y: 3.622 };
+export const EYE = { x: 0.19, y: 3.622 };
 /** The eye's half width, half height, and depth. */
-const WHITE = { rx: 0.1, ry: 0.083, rz: 0.042 };
+const WHITE = { rx: 0.112, ry: 0.093, rz: 0.046 };
 const DARK = "#1D1312";
 
 type Model = Pick<PigModel, "face" | "onSurface">;
@@ -89,8 +89,8 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
   const bead = new THREE.Group();
   bead.add(
     disc(ball("#F1EAE2", 0.35), [WHITE.rx, WHITE.ry, WHITE.rz], [0, 0, 0]),
-    disc(ball("#4A2614", 0.22), [0.061, 0.068, 0.024], [-side * 0.006, -0.002, front]),
-    disc(ball("#0F0706", 0.2), [0.036, 0.04, 0.015], [-side * 0.006, -0.002, front + 0.012]),
+    disc(ball("#4A2614", 0.22), [0.07, 0.078, 0.026], [-side * 0.006, -0.002, front]),
+    disc(ball("#0F0706", 0.2), [0.042, 0.046, 0.016], [-side * 0.006, -0.002, front + 0.012]),
     spark,
     new THREE.Mesh(lid, new THREE.MeshStandardMaterial({ color: DARK, roughness: 0.6 })),
   );
@@ -100,7 +100,7 @@ function eye(side: number, model: Model, head: THREE.Object3D, headAt: THREE.Vec
       Array.from({ length: 13 }, (_, i): Stitch => {
         const u = i / 6 - 1;
         return {
-          at: new THREE.Vector3(u * 0.094, 0.058 * (1 - u * u) - 0.032, -0.022 * u * u),
+          at: new THREE.Vector3(u * 0.106, 0.064 * (1 - u * u) - 0.036, -0.022 * u * u),
           normal: new THREE.Vector3(0, 0, 1),
           wide: 0.02 * (1 - u * u * 0.4),
           thick: 0.012,
