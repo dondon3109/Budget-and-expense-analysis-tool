@@ -262,6 +262,18 @@ function waveArm(model: PigModel, i: number) {
  * still, overshoots by under a tenth, and settles), and eases back down over the last `fall` seconds
  * of a wave `length` seconds long.
  */
+/**
+ * How far a grown panda's waving arm is up (0 to 1) `waving` seconds into a wave `length` seconds
+ * long: it eases up over `RISE`, holds while it waves, and eases down over the last `FALL`, each on
+ * a smootherstep, so its speed and acceleration both start and end at zero.
+ */
+const RISE = 0.7;
+const FALL = 0.55;
+function waveEase(waving: number, length: number) {
+  const { smootherstep } = THREE.MathUtils;
+  return Math.min(smootherstep(waving, 0, RISE), 1 - smootherstep(waving, length - FALL, length));
+}
+
 function lifted(waving: number, fall: number, length: number) {
   const decay = 6.5;
   const ring = 9;
@@ -572,11 +584,19 @@ export function mountPigScene(
     let fold = 0;
     if (waving < waveLength) {
       const { smoothstep } = THREE.MathUtils;
-      up = Math.max(lifted(waving, 0.5, waveLength), upFrom * (1 - smoothstep(waving, 0, 0.3)));
-      fold = waveFold(waving, waveLength, foldFrom);
-      const wagging =
-        smoothstep(waving, 0.3, 0.55) *
-        (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
+      if (live?.tucked) {
+        // One eased lift drives the whole arm, so it starts and stops softly and never rings.
+        const eased = waveEase(waving, waveLength);
+        up = Math.max(eased, upFrom * (1 - smoothstep(waving, 0, 0.3)));
+        fold = Math.max(eased, foldFrom * (1 - smoothstep(waving, 0, 0.3)));
+      } else {
+        up = Math.max(lifted(waving, 0.5, waveLength), upFrom * (1 - smoothstep(waving, 0, 0.3)));
+        fold = waveFold(waving, waveLength, foldFrom);
+      }
+      // A tucked wave's swing builds as the arm settles up and fades as it starts down, so the
+      // elbow's bend keeps growing with the lift instead of stalling when the swing begins.
+      const swingIn = live?.tucked ? smoothstep(waving, 0.3, 0.85) : smoothstep(waving, 0.3, 0.55);
+      const wagging = swingIn * (1 - smoothstep(waving, waveLength - 0.6, waveLength - 0.35));
       wag = wagging * Math.sin((waving - 0.3) * Math.PI * 2 * WAVE_POSE.rate);
       // A lively wave's forearm swings a beat behind its upper arm, so the hand trails each swing.
       follow = wagging * Math.sin((waving - 0.3 - WAVE_POSE.lag) * Math.PI * 2 * WAVE_POSE.rate);

@@ -89,6 +89,8 @@ const ELBOW = {
 
 /** A tucked wave's way up for the forearm: out to the side, up, and well toward the viewer. */
 const TUCK = { out: 0.65, up: 0.62, ahead: 0.5 };
+/** Where, in the fold, a tucked wave's upper arm starts to lift. */
+const TUCK_LIFT = 0.15;
 
 /**
  * How far a waving forearm has folded up (0: hanging as at rest, 1: in the wave) `waving` seconds
@@ -174,6 +176,8 @@ export function liveWave(
   const elbowTurns = elbowStops.slice(1).map((v, i) => elbowStops[i]!.angleTo(v));
   const elbowTotal = elbowTurns.reduce((sum, turn) => sum + turn, 0);
   const tucking = new THREE.Vector3(side * TUCK.out, TUCK.up, TUCK.ahead).normalize();
+  const bezierA = new THREE.Vector3();
+  const bezierB = new THREE.Vector3();
   const turnBy = new THREE.Quaternion();
   const still = new THREE.Quaternion();
   /** The direction a share `k` of the way along the great circle from `from` to `to`. */
@@ -208,7 +212,14 @@ export function liveWave(
     const { smoothstep } = THREE.MathUtils;
     const led = pose.elbowLed === true;
     const low = led ? cruise(fold, 0, ELBOW.fold) : cruise(fold, 0, FOLD.low);
-    const lifting = led ? cruise(fold, ELBOW.lift, ELBOW.settle) : cruise(fold, FOLD.lift, 1);
+    // A tucked wave's fold and lift are already eased in time, so each is a smooth map of the fold
+    // rather than a cruise with a speed of its own, which would start and stop the arm in steps.
+    const tucked = pose.tucked === true && !led;
+    const lifting = tucked
+      ? THREE.MathUtils.smootherstep(fold, TUCK_LIFT, 1)
+      : led
+        ? cruise(fold, ELBOW.lift, ELBOW.settle)
+        : cruise(fold, FOLD.lift, 1);
     const settling = led ? cruise(fold, ELBOW.settle, 1) : lifting;
     const raise = Math.max(up, 0) * lifting;
     // It turns toward the viewer early, so it rises forward and out, not straight out sideways.
@@ -243,10 +254,13 @@ export function liveWave(
       if (lifting > 0) arc(f.clone(), elbowUpright, lifting, f);
       if (settling > 0) arc(f.clone(), target, settling, f);
     } else if (pose.tucked) {
-      // Quick off the hang, where it points down and out; it is up by halfway through the fold.
+      // One curve from the hang to the wave, bowed toward the tuck (a quadratic Bezier on the
+      // sphere), so the forearm never stops at the tuck on its way: its speed is continuous.
       const target = f.clone();
-      if (fold < 0.45) arc(hang, tucking, cruise(fold, 0, 0.45), f);
-      else arc(tucking, target, cruise(fold, 0.45, 1), f);
+      const k = THREE.MathUtils.clamp(fold, 0, 1);
+      arc(hang, tucking, k, bezierA);
+      arc(tucking, target, k, bezierB);
+      arc(bezierA, bezierB, k, f);
     } else if (!led && lifting < 1) {
       const target = f.clone();
       if (low < level) arc(hang, through, low / level, f);
