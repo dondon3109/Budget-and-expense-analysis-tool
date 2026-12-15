@@ -1,0 +1,251 @@
+/* The weekly Budget launch promo: an always-dark vault panel with the mint accent, no gradient. */
+
+[data-promo-ends-at][hidden] {
+  display: none;
+}
+
+.weekly-promo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  background: var(--mint);
+  color: var(--vault-bg);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.weekly-promo-spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: center;
+  margin: 0 auto 48px;
+  padding: clamp(24px, 4vw, 44px);
+  border: 2px solid var(--mint);
+  border-radius: 24px;
+  background: var(--vault-bg);
+  color: var(--vault-text);
+  scroll-margin-top: 96px;
+}
+
+.weekly-promo-copy {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.weekly-promo-copy h2 {
+  margin: 0;
+  color: var(--vault-text);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.weekly-promo-accent {
+  color: var(--mint);
+}
+
+.weekly-promo-copy > p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--vault-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.weekly-promo-points {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-promo-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--vault-text);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.weekly-promo-points svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--mint);
+}
+
+.weekly-promo-offer {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--vault-muted);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.weekly-promo-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-promo-price-now {
+  color: var(--mint);
+  font-family: var(--font-display);
+  font-size: clamp(56px, 8vw, 80px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.weekly-promo-price-now small {
+  margin-left: 4px;
+  color: var(--vault-text);
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.weekly-promo-price-was {
+  color: var(--vault-muted);
+  font-size: 22px;
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+
+.weekly-promo-save {
+  padding: 4px 10px;
+  border: 1px solid var(--mint);
+  border-radius: 8px;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.weekly-promo-cta {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  background: var(--mint);
+  color: var(--vault-bg);
+  font-size: 16px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.weekly-promo-cta:hover {
+  filter: brightness(1.06);
+}
+
+.weekly-promo-cta:focus-visible,
+.weekly-promo-secondary:focus-visible,
+.weekly-promo-strip-link:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+
+.weekly-promo-secondary {
+  color: var(--vault-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.weekly-promo-offer small {
+  color: var(--vault-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Landing strip */
+
+.weekly-promo-strip {
+  width: min(var(--content-max), calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  margin: 8px auto 28px;
+  padding: 14px 18px;
+  border: 1.5px solid var(--mint);
+  border-radius: 16px;
+  background: var(--vault-bg);
+  color: var(--vault-text);
+}
+
+.weekly-promo-strip-copy {
+  min-width: 0;
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--vault-text);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.weekly-promo-strip-copy strong {
+  color: var(--mint);
+  font-weight: 700;
+}
+
+.weekly-promo-strip-copy s {
+  color: var(--vault-muted);
+  font-weight: 600;
+}
+
+.weekly-promo-strip-detail {
+  display: block;
+  color: var(--vault-muted);
+  font-size: 13.5px;
+}
+
+.weekly-promo-strip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--mint);
+  color: var(--vault-bg);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .weekly-promo-spotlight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .weekly-promo-strip-link {
+    width: 100%;
+    justify-content: center;
+  }
+}

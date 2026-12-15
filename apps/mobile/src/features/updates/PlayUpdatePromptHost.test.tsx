@@ -19,9 +19,10 @@ import {
 import {
   PLAY_UPDATE_CHECK_COOLDOWN_MS,
   checkForPlayUpdate,
+  clearPlayUpdateDismissal,
   openPlayListing,
-  readDismissedPlayUpdateVersion,
-  saveDismissedPlayUpdateVersion,
+  readPlayUpdateDismissal,
+  recordPlayUpdateNotNow,
 } from "./play-store";
 import type * as PlayStoreModule from "./play-store";
 
@@ -31,8 +32,9 @@ jest.mock("./play-store", () => {
     ...actual,
     checkForPlayUpdate: jest.fn(),
     openPlayListing: jest.fn(async () => undefined),
-    readDismissedPlayUpdateVersion: jest.fn(async () => null),
-    saveDismissedPlayUpdateVersion: jest.fn(async () => undefined),
+    readPlayUpdateDismissal: jest.fn(async () => null),
+    recordPlayUpdateNotNow: jest.fn(async () => undefined),
+    clearPlayUpdateDismissal: jest.fn(async () => undefined),
   };
 });
 
@@ -57,7 +59,7 @@ describe("PlayUpdatePromptHost", () => {
     useAccountPromptStore.getState().close();
     resetAccountLinkForTests();
     resetPlayUpdatePromptStateForTests();
-    jest.mocked(readDismissedPlayUpdateVersion).mockResolvedValue(null);
+    jest.mocked(readPlayUpdateDismissal).mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -78,28 +80,36 @@ describe("PlayUpdatePromptHost", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
     expect(openPlayListing).toHaveBeenCalledTimes(1);
-    expect(saveDismissedPlayUpdateVersion).not.toHaveBeenCalled();
+    expect(recordPlayUpdateNotNow).not.toHaveBeenCalled();
+    expect(clearPlayUpdateDismissal).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Update available")).toBeNull();
   });
 
-  it("persists the versionCode when Not now is pressed and only prompts again on a newer build", async () => {
+  it("asks again after one Not now and stops after the second until a newer build", async () => {
     jest.mocked(checkForPlayUpdate).mockResolvedValue({ availableVersionCode: 20370 });
 
-    const { unmount } = await render(<PlayUpdatePromptHost />);
+    const first = await render(<PlayUpdatePromptHost />);
     expect(await screen.findByText("Update available")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
-    expect(saveDismissedPlayUpdateVersion).toHaveBeenCalledWith(20370);
+    expect(recordPlayUpdateNotNow).toHaveBeenCalledWith(20370);
     expect(screen.queryByText("Update available")).toBeNull();
-    await unmount();
+    await first.unmount();
 
-    // Next launch with the same Play version stays quiet.
-    jest.mocked(readDismissedPlayUpdateVersion).mockResolvedValue(20370);
-    jest.mocked(checkForPlayUpdate).mockResolvedValue({ availableVersionCode: 20370 });
+    // Next launch after one Not now asks again.
+    jest.mocked(readPlayUpdateDismissal).mockResolvedValue({ versionCode: 20370, count: 1 });
     const second = await render(<PlayUpdatePromptHost />);
-    await waitFor(() => expect(checkForPlayUpdate).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Update available")).toBeNull();
+    expect(await screen.findByText("Update available")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
+    expect(recordPlayUpdateNotNow).toHaveBeenCalledTimes(2);
     await second.unmount();
+
+    // After two consecutive Not now taps the same Play version stays quiet.
+    jest.mocked(readPlayUpdateDismissal).mockResolvedValue({ versionCode: 20370, count: 2 });
+    const third = await render(<PlayUpdatePromptHost />);
+    await waitFor(() => expect(checkForPlayUpdate).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText("Update available")).toBeNull();
+    await third.unmount();
 
     // A newer Play version prompts again.
     jest.mocked(checkForPlayUpdate).mockResolvedValue({ availableVersionCode: 20371 });

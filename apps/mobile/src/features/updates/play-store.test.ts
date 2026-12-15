@@ -7,9 +7,10 @@ import {
   PLAY_PACKAGE,
   PLAY_UPDATE_CHECK_COOLDOWN_MS,
   checkForPlayUpdate,
+  clearPlayUpdateDismissal,
   openPlayListing,
-  readDismissedPlayUpdateVersion,
-  saveDismissedPlayUpdateVersion,
+  readPlayUpdateDismissal,
+  recordPlayUpdateNotNow,
   shouldPromptForPlayUpdate,
   shouldRunPlayUpdateCheck,
 } from "./play-store";
@@ -22,6 +23,7 @@ const mockStorage = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(async (key: string) => mockStorage.get(key) ?? null),
   setItemAsync: jest.fn(async (key: string, value: string) => void mockStorage.set(key, value)),
+  deleteItemAsync: jest.fn(async (key: string) => void mockStorage.delete(key)),
 }));
 
 describe("play-store update checks", () => {
@@ -85,22 +87,37 @@ describe("play-store update checks", () => {
     );
   });
 
-  it("persists and parses the dismissed Play versionCode safely", async () => {
-    await expect(readDismissedPlayUpdateVersion()).resolves.toBeNull();
+  it("counts consecutive Not now taps per versionCode and parses storage safely", async () => {
+    await expect(readPlayUpdateDismissal()).resolves.toBeNull();
 
-    await saveDismissedPlayUpdateVersion(20370);
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(DISMISSED_PLAY_UPDATE_KEY, "20370");
-    await expect(readDismissedPlayUpdateVersion()).resolves.toBe(20370);
+    await recordPlayUpdateNotNow(20370);
+    expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith(DISMISSED_PLAY_UPDATE_KEY, "20370:1");
+    await recordPlayUpdateNotNow(20370);
+    await expect(readPlayUpdateDismissal()).resolves.toEqual({ versionCode: 20370, count: 2 });
+
+    // A newer version starts the count over.
+    await recordPlayUpdateNotNow(20371);
+    await expect(readPlayUpdateDismissal()).resolves.toEqual({ versionCode: 20371, count: 1 });
+
+    // Update clears the run.
+    await clearPlayUpdateDismissal();
+    await expect(readPlayUpdateDismissal()).resolves.toBeNull();
+
+    // Older builds stored a bare versionCode after one Not now.
+    mockStorage.set(DISMISSED_PLAY_UPDATE_KEY, "20370");
+    await expect(readPlayUpdateDismissal()).resolves.toEqual({ versionCode: 20370, count: 1 });
 
     mockStorage.set(DISMISSED_PLAY_UPDATE_KEY, "not-a-number");
-    await expect(readDismissedPlayUpdateVersion()).resolves.toBeNull();
+    await expect(readPlayUpdateDismissal()).resolves.toBeNull();
+    mockStorage.set(DISMISSED_PLAY_UPDATE_KEY, "20370:zero");
+    await expect(readPlayUpdateDismissal()).resolves.toBeNull();
   });
 
-  it("prompts only for versions newer than both persistent and session dismissals", () => {
+  it("stops prompting only after two consecutive Not now taps, or for the rest of the launch", () => {
     expect(
       shouldPromptForPlayUpdate({
         availableVersionCode: 20370,
-        dismissedVersionCode: null,
+        dismissal: null,
         sessionDismissedVersion: null,
       }),
     ).toBe(true);
@@ -108,7 +125,15 @@ describe("play-store update checks", () => {
     expect(
       shouldPromptForPlayUpdate({
         availableVersionCode: 20370,
-        dismissedVersionCode: 20370,
+        dismissal: { versionCode: 20370, count: 1 },
+        sessionDismissedVersion: null,
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldPromptForPlayUpdate({
+        availableVersionCode: 20370,
+        dismissal: { versionCode: 20370, count: 2 },
         sessionDismissedVersion: null,
       }),
     ).toBe(false);
@@ -116,7 +141,7 @@ describe("play-store update checks", () => {
     expect(
       shouldPromptForPlayUpdate({
         availableVersionCode: 20370,
-        dismissedVersionCode: null,
+        dismissal: null,
         sessionDismissedVersion: 20370,
       }),
     ).toBe(false);
@@ -124,7 +149,7 @@ describe("play-store update checks", () => {
     expect(
       shouldPromptForPlayUpdate({
         availableVersionCode: 20371,
-        dismissedVersionCode: 20370,
+        dismissal: { versionCode: 20370, count: 2 },
         sessionDismissedVersion: 20370,
       }),
     ).toBe(true);

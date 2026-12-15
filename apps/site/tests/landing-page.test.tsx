@@ -25,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** The page as Astro composes it: the islands fill the slots, and the header script is wired. */
@@ -343,5 +344,33 @@ describe("landing page", () => {
       expect(item.querySelector("summary")).not.toBeNull();
       expect(item.querySelector("p.faq-answer")).not.toBeNull();
     }
+  });
+});
+
+describe("LandingPage weekly promo", () => {
+  it("points from a strip under the hero to the pricing promo while it runs", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T10:00:00+08:00"));
+    renderLanding();
+
+    const strip = screen.getByRole("complementary", { name: "Zoption Budget launch promo" });
+    expect(strip).toHaveTextContent("Zoption Budget for ₱27 a week");
+    expect(strip).toHaveTextContent("(was ₱35)");
+    expect(strip).toHaveTextContent("Save 23%");
+    expect(within(strip).getByRole("link", { name: /See the offer/ })).toHaveAttribute(
+      "href",
+      "/pricing#weekly-promo",
+    );
+  });
+
+  it("drops the strip once the promo ends", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-12-03T00:00:00+08:00"));
+    renderLanding();
+
+    expect(
+      screen.queryByRole("complementary", { name: "Zoption Budget launch promo" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Paid plans start at ₱35\/week or ₱149\/month/)).toBeInTheDocument();
   });
 });

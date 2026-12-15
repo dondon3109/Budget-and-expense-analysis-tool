@@ -693,3 +693,18 @@ button:disabled {
   animation: none !important;
   transition: none !important;
 }
+
+/*
+ * iOS Safari zooms the page into a text field whose font is under 16px when it takes focus. In
+ * the home-screen app that zoom lands inside a fixed sheet and leaves the screen blank, and the
+ * page stays zoomed after the field loses focus. Touch screens get a 16px floor on every field
+ * (no field here is set larger). !important because each form scopes its own field size with a
+ * more specific selector, which would otherwise win.
+ */
+@media (hover: none), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

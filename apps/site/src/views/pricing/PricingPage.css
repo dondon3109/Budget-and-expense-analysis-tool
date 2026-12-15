@@ -102,6 +102,10 @@
   margin: 0 0 32px;
 }
 
+.pricing-toggle-bar {
+  margin: 0 auto 48px;
+}
+
 .pricing-toggles {
   display: flex;
   flex-wrap: wrap;
@@ -232,6 +236,50 @@
   font-size: 12px;
   color: var(--subtle);
   margin-top: 6px;
+}
+
+.pricing-card-weekly {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The Budget card's weekly promo line points at the spotlight above the cards. */
+.pricing-card-weekly.promo {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-self: flex-start;
+  padding: 6px 10px;
+  border: 1px solid var(--mint);
+  border-radius: 10px;
+  background: var(--vault-bg);
+  color: var(--vault-text);
+  text-decoration: none;
+}
+
+.pricing-card-weekly.promo s {
+  color: var(--vault-muted);
+}
+
+.pricing-card-weekly.promo strong {
+  color: var(--mint);
+  font-size: 15px;
+}
+
+.pricing-card-weekly-badge {
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pricing-card-weekly.promo:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
 }
 
 .pricing-card-cta {

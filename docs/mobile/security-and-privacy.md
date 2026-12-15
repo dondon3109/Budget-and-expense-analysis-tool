@@ -102,7 +102,9 @@ and product events unless the operator disables the pipeline. Properties:
   map contains Zoption's own code, not user data.
   PostHog still adds the minimal event envelope required by its protocol,
   including ephemeral pseudonymous distinct/session identifiers and SDK
-  metadata. Persistence is memory-only and default person properties are
+  metadata, plus the app version and build, the OS name and version (`releaseAppProperties`;
+  device make, model, locale, and time zone are left off events), and the screen width and
+  height. The SDK sends the device time zone with its feature flag request. Persistence is memory-only and default person properties are
   disabled. A signed-in account that tapped Allow in the usage analytics prompt
   (or turned on More, Usage analytics) is identified with the Supabase user id
   and the account email as the `email` person property (`telemetry/account-link.ts`),
@@ -121,7 +123,8 @@ and product events unless the operator disables the pipeline. Properties:
   Remote: disabling the PostHog feature flag
   `crash-telemetry-enabled` stops reporting after the next SDK flag refresh or
   app restart; the app fails closed and sends nothing while flags are unknown
-  or the flag is absent or false. Build-time:
+  or the flag is absent or false. Unknown is not off: what is queued at launch
+  waits for the first successful flag load instead of being dropped. Build-time:
   `EXPO_PUBLIC_TELEMETRY_DISABLED=1`, passed through CI from a repository
   variable, keeps the client unconstructed in every subsequently built
   bundle; devices already installed receive it only by shipping such an

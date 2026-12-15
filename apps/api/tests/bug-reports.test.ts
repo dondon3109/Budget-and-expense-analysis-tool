@@ -100,7 +100,7 @@ describe("bug report persistence and delivery", () => {
     const created = await service.create(env, TENANT_ID, USER, input());
 
     database
-      .prepare("UPDATE bug_reports SET diagnostics_json = ? WHERE id = ?")
+      .prepare("UPDATE bug_reports SET diagnostics_json = ?, status = 'triaged' WHERE id = ?")
       .run(JSON.stringify({ route: "/app/calendar" }), created.id);
 
     // The admin read must surface a malformed row instead of handing the UI a null it types as present.

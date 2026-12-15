@@ -13,7 +13,12 @@ import { persistConsentRecord, readConsentRecord } from "@zoption/web-common/con
 import { resetConsentGateForTests } from "@zoption/web-common/consent-gate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { setupConsent, setupFilters, setupPricingToggles } from "../src/client/site";
+import {
+  setupConsent,
+  setupFilters,
+  setupPricingToggles,
+  setupPromoExpiry,
+} from "../src/client/site";
 import { CookieConsent } from "../src/components/consent/CookieConsent";
 import { GuidesIndexPage } from "../src/views/guides/GuidesIndexPage";
 import { PricingPage } from "../src/views/pricing/PricingPage";
@@ -73,6 +78,24 @@ describe("pricing toggles", () => {
       "aria-checked",
       "false",
     );
+  });
+});
+
+describe("promo expiry", () => {
+  it("hides promo markup a build still carries once the promo has ended", () => {
+    render(
+      <>
+        <p data-promo-ends-at="2027-12-03T00:00:00+08:00">Promo</p>
+        <p>Always</p>
+      </>,
+    );
+
+    setupPromoExpiry(Date.parse("2027-12-02T23:59:00+08:00"));
+    expect(screen.getByText("Promo")).toBeVisible();
+
+    setupPromoExpiry(Date.parse("2027-12-03T00:00:00+08:00"));
+    expect(screen.getByText("Promo")).not.toBeVisible();
+    expect(screen.getByText("Always")).toBeVisible();
   });
 });
 

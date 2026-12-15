@@ -3,7 +3,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { personalBillingPlans, type BillingPlanKey } from "@zoption/shared";
+import {
+  familyBillingPlans,
+  personalBillingPlans,
+  type BillingInterval,
+  type BillingPlanKey,
+} from "@zoption/shared";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,11 +45,17 @@ import { PlanCheckoutDialog } from "../src/components/billing/PlanCheckoutDialog
 
 const workspace = { key: "user:user-1" as const, userId: "user-1" };
 
+// Inside and after the weekly Budget launch promo (2026-12-03 to 2027-12-03, Manila).
+const DURING_PROMO = new Date("2027-03-01T10:00:00+08:00");
+const AFTER_PROMO = new Date("2027-12-03T00:00:00+08:00");
+
 function renderDialog(
   options: {
     unavailable?: string | null;
-    current?: { plan: BillingPlanKey; interval: "month" | "year" };
+    current?: { plan: BillingPlanKey; interval: BillingInterval; onLaunchPromo?: boolean };
     onChanged?: () => void;
+    plans?: readonly BillingPlanKey[];
+    suggestedPlan?: BillingPlanKey;
   } = {},
 ) {
   const onClose = vi.fn();
@@ -53,8 +64,8 @@ function renderDialog(
       <PlanCheckoutDialog
         open
         workspace={workspace}
-        plans={personalBillingPlans}
-        suggestedPlan="budget"
+        plans={options.plans ?? personalBillingPlans}
+        suggestedPlan={options.suggestedPlan ?? "budget"}
         unavailable={options.unavailable ?? null}
         current={options.current}
         onClose={onClose}
@@ -67,6 +78,8 @@ function renderDialog(
 
 describe("PlanCheckoutDialog", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AFTER_PROMO);
     paypalMocks.usePayPal.mockReturnValue({
       sdkInstance: {},
       loadingStatus: "resolved",
@@ -95,6 +108,60 @@ describe("PlanCheckoutDialog", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("opens a new Budget checkout on the weekly launch promo while it runs", async () => {
+    vi.setSystemTime(DURING_PROMO);
+    renderDialog();
+
+    const promo = screen.getByRole("region", { name: "Zoption Budget, billed weekly" });
+    expect(promo).toHaveTextContent("Launch promo");
+    expect(promo).toHaveTextContent("Save 23%");
+    expect(promo).toHaveTextContent("₱27/week locked in while you stay subscribed");
+    expect(promo).toHaveTextContent("Offer ends Dec 3, 2027");
+    expect(screen.getAllByText("Was ₱35, now ₱27 a week").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: /^Weekly.*Launch promo/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Zoption Budget/ })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Zoption Budget" }));
+    await vi.waitFor(() =>
+      expect(openBillingCheckout).toHaveBeenCalledWith(
+        workspace,
+        { plan: "budget", interval: "week" },
+        "dodo",
+      ),
+    );
+  });
+
+  it("moves Pro to monthly and weekly back to Budget, since only Budget is sold weekly", () => {
+    vi.setSystemTime(DURING_PROMO);
+    renderDialog();
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Zoption Pro/ }));
+    expect(screen.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Continue with Zoption Pro" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Weekly/ }));
+    expect(screen.getByRole("radio", { name: /^Zoption Budget/ })).toBeChecked();
+  });
+
+  it("sells the weekly plan plainly at the regular price once the promo ends", () => {
+    renderDialog();
+
+    expect(screen.queryByText("Launch promo")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: /^Weekly/ }));
+    expect(screen.getByText("₱35")).toBeInTheDocument();
+  });
+
+  it("offers no weekly interval or promo for family plans", () => {
+    vi.setSystemTime(DURING_PROMO);
+    renderDialog({ plans: familyBillingPlans, suggestedPlan: "family_budget" });
+
+    expect(screen.queryByRole("radio", { name: /^Weekly/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Launch promo")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Monthly/ })).toBeChecked();
   });
 
   it("starts Dodo Payments checkout for the suggested plan and chosen interval", async () => {
@@ -222,5 +289,28 @@ describe("PlanCheckoutDialog", () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(apiMocks.changeBillingPlan).toHaveBeenCalledWith(workspace, choice);
     expect(onChanged).toHaveBeenCalledWith({ outcome: "applied", approvalUrl: null }, choice);
+  });
+
+  it("keeps a promo subscriber's current weekly plan at ₱27 after the promo ends", () => {
+    vi.setSystemTime(new Date("2028-01-15T12:00:00+08:00"));
+    renderDialog({ current: { plan: "budget", interval: "week", onLaunchPromo: true } });
+
+    const currentCard = screen.getByRole("radio", { name: /^Zoption Budget.*Current plan/ });
+    expect(currentCard).toBeChecked();
+    expect(currentCard.closest("label")).toHaveTextContent("₱27/ week");
+    expect(currentCard.closest("label")).toHaveTextContent("Launch promo, locked in");
+    expect(screen.getByRole("radio", { name: /^Weekly/ }).closest("label")).toHaveTextContent(
+      "₱27/week",
+    );
+    expect(screen.queryByText("₱35")).not.toBeInTheDocument();
+  });
+
+  it("shows a regular weekly subscriber ₱35 for their plan while the promo runs", () => {
+    vi.setSystemTime(DURING_PROMO);
+    renderDialog({ current: { plan: "budget", interval: "week" } });
+
+    const currentCard = screen.getByRole("radio", { name: /^Zoption Budget.*Current plan/ });
+    expect(currentCard.closest("label")).toHaveTextContent("₱35/ week");
+    expect(currentCard.closest("label")).not.toHaveTextContent("Launch promo");
   });
 });

@@ -2,16 +2,49 @@
  * Payload reducers every web surface applies to analytics events before they
  * leave the browser: URLs keep only origin and path, and hosts keep only the host.
  */
+
+// A shared budget link carries the whole budget (category names, amounts, notes,
+// the owner's name) in its path, so the segment after `/shared/budget/` never
+// leaves the browser.
+const SHARED_BUDGET_PAYLOAD = /(\/shared\/budget\/)[^/?#\s"']+/g;
+
+function redactPathPayloads(value: string): string {
+  return value.replace(SHARED_BUDGET_PAYLOAD, "$1[redacted]");
+}
+
 export function sanitizeAnalyticsUrl(value: string): string {
   const withoutFragment = value.split("#")[0] ?? value;
   const withoutQuery = withoutFragment.split("?")[0] ?? withoutFragment;
 
   try {
     const url = new URL(withoutQuery);
-    return `${url.origin}${url.pathname}`;
+    return redactPathPayloads(`${url.origin}${url.pathname}`);
   } catch {
-    return withoutQuery;
+    return redactPathPayloads(withoutQuery);
   }
+}
+
+/**
+ * The SDK nests URLs where the top-level keys below never see them: web vitals
+ * carry `$current_url` inside each `$web_vitals_*_event` object, and `$set_once`
+ * carries `$initial_current_url`. Every nested string is reduced the same way:
+ * an absolute http(s) URL to origin and path, anything else to its text with
+ * path payloads redacted.
+ */
+function sanitizeNestedValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return /^https?:\/\//i.test(value) ? sanitizeAnalyticsUrl(value) : redactPathPayloads(value);
+  }
+  if (Array.isArray(value)) return value.map(sanitizeNestedValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+        key,
+        sanitizeNestedValue(entry),
+      ]),
+    );
+  }
+  return value;
 }
 
 /**
@@ -29,7 +62,11 @@ function sanitizeAnalyticsHost(value: string): string | undefined {
 export function sanitizeAnalyticsProperties(
   properties: Record<string, unknown>,
 ): Record<string, unknown> {
-  const sanitized = { ...properties };
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(properties)) {
+    // Heatmap points are plain coordinates; their URL keys are reduced below.
+    sanitized[key] = key === "$heatmap_data" ? value : sanitizeNestedValue(value);
+  }
 
   // posthog-js attaches $pathname and $host itself, so they need the same
   // reduction as the URLs it builds: a manual pageview cannot know they are there.

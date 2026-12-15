@@ -138,6 +138,12 @@ describe("encrypted local workspace repository", () => {
     expect(fullMonthSql).not.toContain("LIMIT");
     expect(fullMonthParams).toEqual(["2026-08-01", "2026-08-01"]);
 
+    await repository.queryTransactions({ limit: null });
+    const [allSql, ...allParams] = getAllAsync.mock.calls[4] as [string, ...Array<string | number>];
+    expect(allSql).not.toContain("LIMIT");
+    expect(allSql).not.toContain("transaction_row.date >= ?");
+    expect(allParams).toEqual([]);
+
     await expect(repository.queryTransactions({ month: "2026-08-02" })).rejects.toThrow(
       "Use the first day of the month.",
     );

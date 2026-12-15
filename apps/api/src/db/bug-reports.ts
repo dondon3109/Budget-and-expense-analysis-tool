@@ -211,14 +211,16 @@ export const bugReportRepository: BugReportRepository = {
 
   // A report that already crossed has an audit row, so this filter is what makes the list
   // exactly once: the caller holds no record of what it handled and a retry is safe.
-  // A report is offered once: no audit row yet, still open, and not a repeat of an earlier report
-  // from the same tenant with the same title and actual behavior. Without the repeat check a double
-  // submission gets two competing fixes, and without the status check a report an admin already
-  // resolved, closed, or marked duplicate would still be drafted.
+  // A report is offered once: no audit row yet, triaged by an admin, and not a repeat of an earlier
+  // report from the same tenant with the same title and actual behavior. Without the repeat check a
+  // double submission gets two competing fixes. Only 'triaged' passes because the report text is
+  // untrusted input to a coding agent in a public repository's workflow: any signed-in user can
+  // file one, so an admin reads it before it can reach the agent, and a report already resolved,
+  // closed, or marked duplicate is never drafted.
   async listForEgress(env, limit) {
     const rows = await env.DB.prepare(
       `SELECT ${egressColumns} FROM bug_reports
-       WHERE status IN ('new', 'triaged')
+       WHERE status = 'triaged'
          AND NOT EXISTS (
            SELECT 1 FROM bug_report_egress_audit audit WHERE audit.bug_report_id = bug_reports.id
          )
@@ -247,13 +249,13 @@ export const bugReportRepository: BugReportRepository = {
     return row ?? null;
   },
 
-  // Only a report nobody has touched moves, so a retry by id never reopens a resolved report. It
+  // Only a report still waiting moves, so a retry by id never reopens a resolved report. It
   // does not read the row back: the admin projection parses diagnostics strictly, and egress
   // must keep working for a report whose diagnostics are malformed.
   async markInProgress(env, id) {
     await env.DB.prepare(
       `UPDATE bug_reports SET status = 'in_progress', updated_at = datetime('now')
-       WHERE id = ? AND status = 'new'`,
+       WHERE id = ? AND status IN ('new', 'triaged')`,
     )
       .bind(id)
       .run();

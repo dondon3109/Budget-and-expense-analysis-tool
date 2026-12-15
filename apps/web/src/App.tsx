@@ -113,6 +113,10 @@ const SharedBudgetPage = lazy(async () => {
   const module = await import("./pages/shared/SharedBudgetPage");
   return { default: module.SharedBudgetPage };
 });
+const MonthlyReportUnsubscribePage = lazy(async () => {
+  const module = await import("./pages/MonthlyReportUnsubscribePage");
+  return { default: module.MonthlyReportUnsubscribePage };
+});
 export function RootRoute() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
@@ -219,6 +223,10 @@ export function App() {
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/thank-you" element={<ThankYouPage />} />
           <Route path="/shared/budget/:token" element={<SharedBudgetPage />} />
+          <Route
+            path="/email/monthly-report/unsubscribe"
+            element={<MonthlyReportUnsubscribePage />}
+          />
           <Route
             path="/update-password"
             element={

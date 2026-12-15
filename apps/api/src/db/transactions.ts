@@ -4,6 +4,7 @@ import {
   isLiabilityAccountType,
   normalizeSignedAmount,
   OPENING_BALANCE_CATEGORY_SYSTEM_KEY,
+  TRANSACTION_MAX_MINOR,
   transactionInputSchema,
   type BillingTier,
   type Currency,
@@ -268,6 +269,11 @@ export async function validateTransactionReferences(
   existingCategoryId?: string,
   readPlanTier: (env: Bindings, tenantId: string) => Promise<BillingTier> = readTier,
 ): Promise<void> {
+  // The schemas cap REST input; this also covers writers that build their input (remittance
+  // arrivals, family copies) and the push handlers, which map it to a per-operation rejection.
+  if (Math.abs(input.amountMinor) > TRANSACTION_MAX_MINOR) {
+    throw new HttpError(400, "amount_too_large", "The amount is too large.");
+  }
   const db = drizzle(env.DB);
   const [category] = await db
     .select({

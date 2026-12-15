@@ -6,11 +6,12 @@ Zoption consolidates its analytics and observability infrastructure into a singl
 
 Legacy third-party tracking mechanisms—specifically **Google Analytics 4** and the **Cloudflare Web Analytics** client beacon (`beacon.min.js`)—have been completely removed from the frontend application, dependencies, Content Security Policy (CSP), and documentation.
 
-PostHog serves three distinct, privacy-isolated telemetry channels:
+PostHog serves four distinct, privacy-isolated telemetry channels:
 
 1. **Public site pageviews, web app funnel and feature-usage events, Core Web Vitals, and web app error reports** (Client-side, memory-only; `$exception` in Error Tracking, sanitized like mobile)
 2. **AI Observability** (Server-side Worker metadata, `$ai_generation`)
 3. **Android crash telemetry and product events** (Client-side mobile, sanitized `$exception` in Error Tracking plus named feature events)
+4. **Billing subscription changes** (Server-side Worker, anonymous `billing_subscription_updated`, section 2.3.1)
 
 All telemetry is strictly bounded to protect financial privacy and operate within PostHog's generous Free Tier. The one personal data it carries is the signed-in account's identity (section 2.0), so the web and mobile app events read per account in PostHog's Persons view.
 
@@ -20,10 +21,10 @@ All telemetry is strictly bounded to protect financial privacy and operate withi
 
 ### 2.0 Account identity
 
-- **Who is identified**: a signed-in account, on the web app (after Analytics consent) and on mobile (behind the `crash-telemetry-enabled` kill switch). The distinct id is the Supabase user id and the person property `email` is the account email. Nothing else is set on the person; default person properties stay off on mobile.
-- **Web** (`apps/web/src/analytics/PostHogAnalytics.tsx`): `AnalyticsIdentitySync` in `App.tsx` passes the auth user to `setAnalyticsAccount`, which calls `posthog.identify(id, { email })` once per account while consent holds, and `posthog.reset()` on sign-out or consent revocation. Events captured before sign-in in the same page load (the signup funnel) merge into the person through `$anon_distinct_id`.
+- **Who is identified**: a signed-in account, on the web app (after Analytics consent) and on mobile (behind the `crash-telemetry-enabled` kill switch). The distinct id is the Supabase user id and the person property `email` is the account email. On the web the person also gets `plan`, the account's billing tier (`free`, `budget`, `pro`, and so on). Nothing else is set on the person; default person properties stay off on mobile, which does not send `plan` yet.
+- **Web** (`apps/web/src/analytics/PostHogAnalytics.tsx`): `AnalyticsIdentitySync` in `App.tsx` passes the auth user to `setAnalyticsAccount`, which calls `posthog.identify(id, { email, plan })` once per account while consent holds (`AppShell` passes the tier from the billing summary to `setAnalyticsPlan`, and a later change is sent with `posthog.setPersonProperties`), and `posthog.reset()` on sign-out or consent revocation. Events captured before sign-in in the same page load (the signup funnel) merge into the person through `$anon_distinct_id`.
 - **Mobile** (`apps/mobile/src/telemetry/account-link.ts`): `applySubject` in `session-state.tsx` hands the account to `setSignedInAccount`, which identifies it only when that account chose "granted" on this device (SecureStore key `zoption.analytics.account-link.<user id>`). With no stored choice, `UsageAnalyticsPromptHost` (`src/features/usage-analytics/`, mounted in the authenticated gate) asks once with Allow or Not now, the counterpart of the web's Analytics consent; Preferences has the same switch as **Usage analytics**. Not now, or turning it off, calls `reset()` and events stay on the per-launch device id. `telemetry.identify` holds the identity until the kill switch opens and sends it before the events queued at launch. Sign-out calls `reset()`. Guests and the dev dummy session are never identified.
-- **Never identified**: the public site (`zoption.site`, cookieless, `person_profiles: "never"`) and server-side AI observability (`$process_person_profile: false`).
+- **Never identified**: the public site (`zoption.site`, cookieless, `person_profiles: "never"`), server-side AI observability, and server-side billing events (both `$process_person_profile: false`).
 - **Deletion**: deleting a Zoption account does not delete its PostHog person. A deletion request to support is handled by deleting the person (and its events) in PostHog under **Persons**, as the Privacy Policy promises; otherwise the project's 12-month retention applies.
 
 ### 2.1 Public vs. Authenticated Web Surfaces
@@ -60,6 +61,7 @@ posthog.init(posthogKey, {
   capture_performance: {
     web_vitals: true,
     web_vitals_allowed_metrics: ["LCP", "CLS", "INP"],
+    web_vitals_attribution: false,
   },
   // App only; the public site captures no exceptions.
   capture_exceptions: {
@@ -72,9 +74,10 @@ posthog.init(posthogKey, {
 
 - **No Cookies or LocalStorage**: `persistence: "memory"` ensures no cookies or localStorage/sessionStorage persistence keys are set, so each page load starts anonymous until the session restore identifies the account again. The app does not use `cookieless_mode`, because posthog-js ignores `identify()` in it, and does not call `opt_in_capturing`/`opt_out_capturing`, which would write the decision to localStorage; the `before_send` consent gate drops every event, `$identify` included, once Analytics is withdrawn.
 - **Identified-only Person Profiles**: `person_profiles: "identified_only"` creates a person only for a signed-in account (section 2.0); anonymous events never make one.
+- **URLs keep origin and path only**: `sanitizeAnalyticsProperties` (`packages/web-common/src/analytics/sanitize.ts`) runs in `before_send` on both surfaces. It strips the query and fragment from `$current_url`, `$referrer`, and `$pathname`, and from every http(s) URL nested in a property value (each `$web_vitals_*_event`, `$set_once.$initial_current_url`). A shared budget link carries the whole budget in its path, so every string has the segment after `/shared/budget/` replaced with `[redacted]`.
 - **No Session Replay**: Remote recording scripts and network payload capture are completely disabled.
 - **Heatmaps on two pages only**: `$$heatmap` events carry click and mouse-move coordinates (with `target_fixed` and the point type), keyed by page URL, and nothing about the element clicked or its text. The site turns them on only for the landing page (`https://zoption.site/`). The app records them on every page, and `keepDashboardHeatmap` in `PostHogAnalytics.tsx` drops every point not on the dashboard (`https://app.zoption.site/app`) before the event leaves. The shared sanitizer reduces each `$heatmap_data` key to origin and path, like `$current_url`. Both pages are in the PostHog project's heatmap capture URL list (Settings → Heatmaps), which the free plan caps at 3 pages.
-- **Web vitals are bundled**: the SDK's web-vitals extension is imported from `posthog-js/dist/web-vitals` in both `apps/web/src/analytics/PostHogAnalytics.tsx` and `apps/site/src/client/analytics.ts`. Without that import the SDK tries to download the extension at runtime, which the next setting forbids, and no `$web_vitals` is ever sent.
+- **Web vitals are bundled**: the SDK's web-vitals extension is imported from `posthog-js/dist/web-vitals` in both `apps/web/src/analytics/PostHogAnalytics.tsx` and `apps/site/src/client/analytics.ts`. Without that import the SDK tries to download the extension at runtime, which the next setting forbids, and no `$web_vitals` is ever sent. That file is the `web-vitals` flavor without attribution, and the SDK asks for the attribution flavor for LCP and INP unless `web_vitals_attribution: false` is set, so both surfaces set it; without it no `$web_vitals` event is sent.
 - **No External Script Ingestion**: `disable_external_dependency_loading: true` ensures that PostHog does not load external CDN scripts dynamically at runtime, maintaining full compliance with the strict Pages CSP (`script-src 'self'`). On the site, `api_host` is the same-origin `/ingest` proxy.
 
 - **Web app error tracking**: uncaught errors and unhandled rejections are autocaptured as `$exception`, and `AppErrorBoundary` reports render failures through `captureAppException` with `source: "app-error-boundary"` (React keeps those away from `window.onerror`). The extension is bundled from `posthog-js/dist/exception-autocapture`, as web vitals are. Before sending, `scrubExceptionEvent` replaces each exception's message with its class, keeps only frame code locations (file without query, function, line, column), and drops every other `$exception_*` property, including the SDK's message copies and breadcrumb steps. The events pass the same consent gate as the rest, so nothing is sent without Analytics consent. Production releases upload hidden web source maps when the `POSTHOG_CLI_API_KEY` secret is set, so frames resolve to file, function, and line; the maps themselves are never deployed (`docs/deployment.md`). Exception volume is capped in PostHog at 1,000 events per hour for the project and 100 per hour per issue (read it back with the PostHog `error-tracking-settings-get` tool).
@@ -87,17 +90,25 @@ Server-side telemetry in `apps/api/src/assistant/posthog-ai.ts` records operatio
 - **Prohibited Fields**: No user prompts, no AI assistant answers, no tool arguments or outputs, no financial ledger context, no tenant/user identifiers.
 - **Person Profile Disabled**: `$process_person_profile: false` is attached to every event.
 
+### 2.3.1 Server-Side Billing Events (`billing_subscription_updated`)
+
+`apps/api/src/billing/posthog-billing.ts` sends one `billing_subscription_updated` event each time a PayPal or Dodo webhook changes a stored subscription (repository outcome `applied`; duplicate and stale deliveries send nothing). It runs only in production (`POSTHOG_AI_ENVIRONMENT=production`) with the same `POSTHOG_HOST` and `POSTHOG_PROJECT_TOKEN` as AI observability, and a failed or slow capture (2 s timeout) never changes the webhook's answer.
+
+- **Allowed Fields**: `provider` (`paypal` or `dodo`), `provider_event_type` (the provider's own event name, such as `BILLING.SUBSCRIPTION.ACTIVATED` or `subscription.renewed`), `plan` and `interval` (from `configuredPlan`, null for an unknown plan id), `status`, `cancel_at_period_end`, `revocation` (a refund or lost dispute).
+- **Not linked to a person**: the Worker cannot see a subscriber's Analytics choice, so each event has a random `distinct_id`, `$process_person_profile: false`, `$geoip_disable: true`, and `$ip: "0.0.0.0"`. No user, tenant, subscription, customer, or checkout ids, no email, and no amounts are sent. The events count plan starts, renewals, changes, and endings, and no id joins them to a person's funnel. With few subscribers, an event's time and plan could still be matched by hand to a consented web user's `plan` change. The capture runs after the webhook response (`afterResponse`).
+- **Not covered**: Google Play purchases, because the app re-reports a purchase and the daily recheck re-reads every token, so each read would count again.
+
 ### 2.4 Android Crash Telemetry (`$exception`)
 
 Android telemetry in `apps/mobile/src/telemetry/telemetry.ts` sends each crash to PostHog Error Tracking as a sanitized `$exception`. Earlier builds sent a custom `mobile_crash` event with the same `source`, `type`, and `fingerprint` and no frames.
 
-- **Allowed Fields**: Coarse exception class (e.g., `TypeError`, also used as the exception message), message-free stack frame lines (code locations only), `source` label (e.g., `root-error-boundary`), hashed `fingerprint`, `type`, and the SDK envelope. `customAppProperties` returns nothing, so no app version or build number is attached, and crashes cannot be grouped by release.
+- **Allowed Fields**: Coarse exception class (e.g., `TypeError`, also used as the exception message), message-free stack frame lines (code locations only), `source` label (e.g., `root-error-boundary`), hashed `fingerprint`, `type`, and the SDK envelope. `customAppProperties` (`releaseAppProperties`) keeps only `$app_version`, `$app_build`, `$os_name`, and `$os_version` from the SDK defaults, so crashes and events can be split by release; device make and model, locale, and time zone are left off events. The SDK still adds `$screen_width` and `$screen_height` to every event and sends the device time zone with its `/flags` request.
 - **Prohibited Fields**: No raw error messages, no error causes, no transaction details. The signed-in account is attached by `identify()` (section 2.0), not as a crash property.
 - **Source maps**: release builds upload their Hermes source map when the `POSTHOG_CLI_API_KEY` secret is set, so frames resolve to file, function, and line (`docs/mobile/security-and-privacy.md`).
 - **Launch event**: `apps/mobile/app/_layout.tsx` sends one property-free `app_session_started` per launch, the first step of the launch-to-first-transaction funnel (`transaction_created` is the second). A guest's device id lives only for that launch; a signed-in launch is identified, so the funnel reads per account.
 - **Product events**: each screen sends one event after a completed local write: `transaction_created`/`transaction_updated {transaction_kind}`, `transaction_deleted {transaction_kind: transaction|transfer}`, `budget_limit_set {action}`, `budget_removed`, `budget_occasion_created`, `goal_created`/`goal_updated {status}`, `goal_deleted`, `debt_created`/`debt_updated {debt_type, status}`, `debt_deleted`, `subscription_created`/`subscription_updated {billing_cycle, status}`, `subscription_deleted`, and `import_completed {file_kind, imported_count, rejected_count}`. They are not user opt-in, like crash reports (`docs/mobile/security-and-privacy.md`).
 - **Feature adoption and screens**: the same adoption events as the web (section 2.1) fire from `apps/mobile/src/api/` when the feature returns a result, plus `pdf_statement_previewed` and `widget_voice_logged {entry_count}` (the home screen mic widget's headless task, after it saves). A demo session's offline stand-in results are not counted. `screen_viewed {screen}` (`src/telemetry/screen-viewed.tsx`, mounted in the authenticated gate) names each signed-in screen from a fixed map, the counterpart of the web's `page_viewed`. Bills is a view of the Budgets tab, so it reports as `budgets`.
-- **One gate for both**: product events wait in the same bounded buffer as crash reports until the `crash-telemetry-enabled` flag answers, and are dropped while it is off, so the remote kill switch and `EXPO_PUBLIC_TELEMETRY_DISABLED` stop everything the app sends.
+- **One gate for both**: product events wait in the same bounded buffer as crash reports until the `crash-telemetry-enabled` flag answers, and are dropped while it is off. The remote kill switch and `EXPO_PUBLIC_TELEMETRY_DISABLED` therefore stop everything the app sends. Flags that have not loaded yet, or a failed flag load, are no answer, so the launch event queued before them waits (`killSwitchAnswer` in `telemetry.ts`).
 - **SDK Safeguards**: `personProfiles: "identified_only"` (a profile only for a signed-in account, section 2.0), `persistence: "memory"`, `captureAppLifecycleEvents: false`, `enableSessionReplay: false`. Builds before 2026-10-14 still send the older `mobile_crash` event instead of `$exception`, and builds from 2026-09-18 until account identification returned send no `$identify`, so their events stay anonymous until devices update.
 
 ### 2.5 Goal-Based Onboarding Events (D1, first-party)
@@ -160,7 +171,7 @@ pnpm --filter @zoption/api exec wrangler d1 execute budget-expense-production \
 PostHog undercounts signups: the app's events need their own Analytics consent on `app.zoption.site` (section 2.1), so most signups are never captured. The growth numbers therefore come from D1. `docs/queries/weekly-kpis.sql` is a read-only query returning the last 12 weeks (Monday to Sunday, UTC), one row each, in the column order of the growth tracker's **Weekly KPIs** tab: `week_of`, `site_visitors` (always empty; take it from PostHog web analytics), `signups`, `activated`, `paying_customers`, `mrr_php`, `new_paid`, `churned`. Its header defines each column. In short:
 
 - **Signups** are personal workspaces created that week; **activated** are those who entered 3 or more transactions within 7 days, so the latest two weeks can still rise.
-- **Paying customers and MRR** are paid subscriptions live at the week's end, annual plans counted as a twelfth. D1 keeps only each subscription's latest state, so past weeks are reconstructed from `created_at` and the last update of a canceled or paused subscription.
+- **Paying customers and MRR** are paid subscriptions live at the week's end, annual plans counted as a twelfth and weekly plans as 52 weeks over 12 (a weekly Budget subscription created during the launch promo at the ₱27 promo price). D1 keeps only each subscription's latest state, so past weeks are reconstructed from `created_at` and the last update of a canceled or paused subscription.
 - Platform admin accounts are left out of every count.
 
 Run it against production, read-only, from the repository root (`--command` rather than `--file`, so a remote run returns rows):
@@ -385,3 +396,20 @@ Every crash panel has two series: `$exception` filtered to `$lib` = `posthog-rea
 3. Set the name to **`Zoption Overview`** and description to `Unified telemetry for Zoption Public Web, Assistant AI Observability, and Android Crash Diagnostics`.
 4. Click **Add insight** and configure each of the 20 panels described above using the respective event names (`$pageview`, `$web_vitals`, `$ai_generation`, `$exception`, `page_viewed`, and the feature write events).
 5. Organize the dashboard layout into 4 horizontal sections: **Website Traffic & Web Vitals**, **AI Assistant Observability**, **Mobile Diagnostics**, and **Feature Usage**.
+
+## 6. PostHog Project Settings
+
+These are set in the PostHog project (US cloud, project `549527`), not in code. Read them back with the PostHog API (`GET /api/projects/549527/`) or under **Settings > Project**.
+
+| Setting                                            | Value | Why                                                                                                                              |
+| :------------------------------------------------- | :---- | :------------------------------------------------------------------------------------------------------------------------------- |
+| Discard client IP data (`anonymize_ips`)           | On    | PostHog drops the IP from every event, so no country, city or coordinates are stored. The privacy policy does not list location. |
+| Session recording (`session_recording_opt_in`)     | Off   | Matches the SDKs, which never start replay (section 2.2).                                                                        |
+| Console log capture (`capture_console_log_opt_in`) | Off   | Only used with session replay.                                                                                                   |
+| Autocapture (`autocapture_opt_out`)                | Off   | Matches the SDKs, which turn autocapture off. Only the named events in section 2.1 are sent.                                     |
+| Web vitals (`autocapture_web_vitals_opt_in`)       | On    | Needed for `$web_vitals` (section 2.2).                                                                                          |
+| Filter out internal and test users by default      | On    | New insights start with the test account filter applied.                                                                         |
+
+The test account filter excludes the **Internal / Test users** cohort and the `zoption-site.pages.dev` preview host. The cohort matches people by `email`: the owner's accounts and the Google Play review account. The addresses are kept in PostHog, not in this public repository; edit the cohort there when an account is added or retired.
+
+The **Budget saved** action combines `budget_saved` (web) and `budget_limit_set` (Android) so one insight counts both platforms. Use it instead of either event name in insights and funnels.

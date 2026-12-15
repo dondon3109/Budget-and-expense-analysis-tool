@@ -6,11 +6,16 @@ import { pathToFileURL } from "node:url";
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const defaultConfigPath = resolve(repositoryRoot, "apps/api/wrangler.deploy.jsonc");
 const requiredEnvironments = ["preview", "production"];
-// One PayPal plan and one Dodo product per paid plan and interval (apps/api/src/billing/plan-ids.ts).
-const PLAN_ID_KEYS = ["BUDGET", "PRO", "FAMILY_BUDGET", "FAMILY_PRO"].flatMap((plan) => [
-  `${plan}_MONTHLY`,
-  `${plan}_ANNUAL`,
-]);
+// One PayPal plan and one Dodo product per paid plan and interval, plus the weekly Budget launch
+// promo plan (apps/api/src/billing/plan-ids.ts).
+const PLAN_ID_KEYS = [
+  "BUDGET_WEEKLY",
+  "BUDGET_WEEKLY_PROMO",
+  ...["BUDGET", "PRO", "FAMILY_BUDGET", "FAMILY_PRO"].flatMap((plan) => [
+    `${plan}_MONTHLY`,
+    `${plan}_ANNUAL`,
+  ]),
+];
 const PAYPAL_PLAN_ID_VARIABLES = PLAN_ID_KEYS.map((key) => `PAYPAL_${key}_PLAN_ID`);
 const DODO_PRODUCT_ID_VARIABLES = PLAN_ID_KEYS.map((key) => `DODO_${key}_PRODUCT_ID`);
 // Every R2 binding a deployed Worker needs; each environment must use its own buckets.

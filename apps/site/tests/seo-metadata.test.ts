@@ -146,11 +146,12 @@ describe("public SEO metadata", () => {
     }
   });
 
-  it("declares FAQ structured data only on the dedicated /faq page", () => {
+  it("declares FAQ structured data only on /faq and the 50/30/20 calculator", () => {
+    const faqPaths: string[] = ["/faq", "/tools/50-30-20-calculator"];
     for (const path of PUBLIC_ROUTE_PATHS) {
       const graph = structuredDataFor(path);
       const faqCount = nodesByType(graph["@graph"], "FAQPage").length;
-      expect(faqCount).toBe(path === "/faq" ? 1 : 0);
+      expect(faqCount).toBe(faqPaths.includes(path) ? 1 : 0);
     }
 
     const faq = nodesByType(structuredDataFor("/faq")["@graph"], "FAQPage")[0];

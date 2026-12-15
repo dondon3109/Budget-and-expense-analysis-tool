@@ -121,6 +121,23 @@ describe("MoreScreen sign out", () => {
     expect(router.push).toHaveBeenCalledWith("/(app)/about");
   });
 
+  it("opens the 50/30/20 calculator from Tools in personal and family workspaces", async () => {
+    withLocalChanges(0, 0);
+    const { rerender } = await render(<MoreScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "50/30/20 calculator" }));
+    expect(router.push).toHaveBeenLastCalledWith("/(app)/budget-calculator");
+
+    jest.mocked(useActiveWorkspace).mockReturnValue({
+      family: { id: "fam-1", kind: "family", name: "Home", role: "owner" },
+      families: [{ id: "fam-1", kind: "family", name: "Home", role: "owner" }],
+      synced: ["fam-1"],
+      writable: true,
+    } as unknown as ReturnType<typeof useActiveWorkspace>);
+    await rerender(<MoreScreen />);
+    expect(screen.queryByRole("button", { name: "Savings goals" })).toBeNull();
+    expect(screen.getByRole("button", { name: "50/30/20 calculator" })).toBeTruthy();
+  });
+
   it("checks personal and family workspaces and opens discard confirmation on UnsyncedChangesError", async () => {
     withLocalChanges(0, 0);
     jest.mocked(useSessionSnapshot).mockReturnValue({

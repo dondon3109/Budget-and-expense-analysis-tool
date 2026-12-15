@@ -2,15 +2,18 @@ import type { BillingInterval } from "@zoption/shared";
 import { Hono } from "hono";
 
 import {
+  cancelRefundedDodoSubscription,
   getDodoPayment,
   getDodoSubscription,
   isValidDodoWebhookHeaders,
   normalizeDodoSubscriptionStatus,
   verifyDodoWebhook,
 } from "../billing/dodo";
+import { applySubscriptionEventAndRecord } from "../billing/posthog-billing";
 import type { BillingRepository } from "../db/billing";
 import { HttpError } from "../errors";
 import type { AppEnvironment, Bindings } from "../types";
+import { afterResponse } from "./remittances";
 
 const SUBSCRIPTION_EVENT_TYPES = new Set([
   "subscription.active",
@@ -28,12 +31,16 @@ const SUBSCRIPTION_EVENT_TYPES = new Set([
 ]);
 
 /**
- * Money taken back ends the paid period at once, while Dodo may still report the subscription
- * itself as active. A partial refund is a goodwill adjustment and keeps access.
+ * Money taken back for good (a full refund, or a dispute lost or accepted) ends the paid period
+ * at once, while Dodo may still report the subscription itself as active, and also cancels the
+ * subscription at Dodo so it bills no further period. A partial refund is a goodwill adjustment
+ * and keeps access. An opened dispute is only logged: the seller can still win it, and a won
+ * one changes nothing.
  */
 const REVOCATION_EVENT_TYPES = new Map<string, string>([
   ["refund.succeeded", "refunded"],
-  ["dispute.opened", "disputed"],
+  ["dispute.lost", "dispute_lost"],
+  ["dispute.accepted", "dispute_accepted"],
 ]);
 
 interface LocalSubscription {
@@ -101,6 +108,18 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
     const data = asRecord(event?.data);
     if (!eventType || !data) throw invalidWebhook();
 
+    if (eventType === "dispute.opened") {
+      console.log(
+        JSON.stringify({
+          message: "Dodo dispute opened; no access change",
+          eventId,
+          disputeId: stringAt(data, "dispute_id"),
+          paymentId: stringAt(data, "payment_id"),
+        }),
+      );
+      return context.json({ received: true });
+    }
+
     const revokedProviderStatus = REVOCATION_EVENT_TYPES.get(eventType);
     if (revokedProviderStatus) {
       const paymentId = stringAt(data, "payment_id");
@@ -128,24 +147,59 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       }
 
       const occurredAt = new Date().toISOString();
-      const applyOutcome = await repository.applySubscriptionEvent(context.env, {
-        provider: "dodo",
-        providerEventId: eventId,
-        type: eventType,
-        occurredAt,
-        providerSubscriptionId: subscription.providerSubscriptionId,
-        providerCustomerId: subscription.providerCustomerId,
-        providerProductId: subscription.providerPlanId,
-        providerPlanId: subscription.providerPlanId,
-        providerStatus: revokedProviderStatus,
-        status: "canceled",
-        interval: subscription.interval,
-        currentPeriodEndsAt: occurredAt,
-        scheduledChangeAt: null,
-        cancelAtPeriodEnd: false,
-        checkoutReference: null,
-        revocation: true,
-      });
+      const applyOutcome = await applySubscriptionEventAndRecord(
+        repository,
+        context.env,
+        (work) => afterResponse(context, work),
+        {
+          provider: "dodo",
+          providerEventId: eventId,
+          type: eventType,
+          occurredAt,
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          providerCustomerId: subscription.providerCustomerId,
+          providerProductId: subscription.providerPlanId,
+          providerPlanId: subscription.providerPlanId,
+          providerStatus: revokedProviderStatus,
+          status: "canceled",
+          interval: subscription.interval,
+          currentPeriodEndsAt: occurredAt,
+          scheduledChangeAt: null,
+          cancelAtPeriodEnd: false,
+          checkoutReference: null,
+          revocation: true,
+        },
+      );
+      // A retried delivery finds the row already revoked (`duplicate_or_stale`) and cancels
+      // again, so a cancel that failed the first time is retried with the webhook, and the
+      // daily reconciliation retries one Dodo stopped redelivering.
+      const revoked = applyOutcome === "applied" || applyOutcome === "duplicate_or_stale";
+      let providerCancel: "cancelled" | "already_ended" | "skipped" = "skipped";
+      if (revoked) {
+        try {
+          providerCancel = await cancelRefundedDodoSubscription(
+            context.env,
+            subscription.providerSubscriptionId,
+          );
+        } catch (error) {
+          // Access stays revoked; answering 5xx makes Dodo redeliver (8 attempts over about
+          // 27 hours), and the daily reconciliation retries after that.
+          console.error(
+            JSON.stringify({
+              message: "Dodo subscription could not be cancelled after a revocation",
+              eventId,
+              eventType,
+              subscriptionId: subscription.providerSubscriptionId,
+              errorCode: error instanceof HttpError ? error.code : "unknown",
+            }),
+          );
+          throw new HttpError(
+            502,
+            "billing_provider_error",
+            "The billing provider could not cancel the subscription.",
+          );
+        }
+      }
       console.log(
         JSON.stringify({
           message: "Dodo revocation processed",
@@ -153,6 +207,7 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
           eventType,
           subscriptionId: subscription.providerSubscriptionId,
           applyOutcome,
+          providerCancel,
         }),
       );
       return context.json({ received: true });
@@ -196,23 +251,28 @@ export function createDodoWebhookRoutes(repository: BillingRepository) {
       throw pendingProvider("The billing provider has not confirmed the paid period yet.");
     }
 
-    const applyOutcome = await repository.applySubscriptionEvent(context.env, {
-      provider: "dodo",
-      providerEventId: eventId,
-      type: eventType,
-      occurredAt: new Date().toISOString(),
-      providerSubscriptionId: subscription.id,
-      providerCustomerId: subscription.customerId,
-      providerProductId: subscription.productId,
-      providerPlanId: subscription.productId,
-      providerStatus: subscription.status,
-      status,
-      interval: null,
-      currentPeriodEndsAt: subscription.nextBillingDate,
-      scheduledChangeAt: null,
-      cancelAtPeriodEnd: subscription.cancelAtNextBillingDate,
-      checkoutReference,
-    });
+    const applyOutcome = await applySubscriptionEventAndRecord(
+      repository,
+      context.env,
+      (work) => afterResponse(context, work),
+      {
+        provider: "dodo",
+        providerEventId: eventId,
+        type: eventType,
+        occurredAt: new Date().toISOString(),
+        providerSubscriptionId: subscription.id,
+        providerCustomerId: subscription.customerId,
+        providerProductId: subscription.productId,
+        providerPlanId: subscription.productId,
+        providerStatus: subscription.status,
+        status,
+        interval: null,
+        currentPeriodEndsAt: subscription.nextBillingDate,
+        scheduledChangeAt: null,
+        cancelAtPeriodEnd: subscription.cancelAtNextBillingDate,
+        checkoutReference,
+      },
+    );
     if (applyOutcome === "unmatched" || applyOutcome === "rejected_plan") {
       console.warn(
         JSON.stringify({

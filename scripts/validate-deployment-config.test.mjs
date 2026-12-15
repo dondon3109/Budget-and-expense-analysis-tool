@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { parseJsonc, validateWranglerDeploymentConfig } from "./validate-deployment-config.mjs";
 
-const PLAN_ID_KEYS = ["BUDGET", "PRO", "FAMILY_BUDGET", "FAMILY_PRO"].flatMap((plan) => [
-  `${plan}_MONTHLY`,
-  `${plan}_ANNUAL`,
-]);
+const PLAN_ID_KEYS = [
+  "BUDGET_WEEKLY",
+  "BUDGET_WEEKLY_PROMO",
+  ...["BUDGET", "PRO", "FAMILY_BUDGET", "FAMILY_PRO"].flatMap((plan) => [
+    `${plan}_MONTHLY`,
+    `${plan}_ANNUAL`,
+  ]),
+];
 
 /** A distinct id for every plan and interval, such as PAYPAL_PRO_MONTHLY_PLAN_ID. */
 function planIds(provider, suffix, prefix) {
@@ -142,6 +146,8 @@ describe("Wrangler deployment config validation", () => {
 
   it.each([
     "PAYPAL_ENVIRONMENT",
+    "PAYPAL_BUDGET_WEEKLY_PLAN_ID",
+    "PAYPAL_BUDGET_WEEKLY_PROMO_PLAN_ID",
     "PAYPAL_BUDGET_MONTHLY_PLAN_ID",
     "PAYPAL_FAMILY_PRO_ANNUAL_PLAN_ID",
   ])("requires %s in every deployment environment", (name) => {
@@ -223,7 +229,7 @@ describe("Wrangler deployment config validation", () => {
     const partial = validConfig();
     partial.env.preview.vars.DODO_PAYMENTS_ENVIRONMENT = "test_mode";
     expect(() => validateWranglerDeploymentConfig(partial)).toThrow(
-      "preview is missing required DODO_BUDGET_MONTHLY_PRODUCT_ID configuration",
+      "preview is missing required DODO_BUDGET_WEEKLY_PRODUCT_ID configuration",
     );
   });
 

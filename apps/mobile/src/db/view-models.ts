@@ -226,5 +226,6 @@ export interface TransactionQuery {
   kind?: TransactionKindFilter;
   accountId?: string;
   month?: string;
-  limit?: number;
+  /** Row cap; `null` reads every matching row. Defaults to 100 without a month. */
+  limit?: number | null;
 }

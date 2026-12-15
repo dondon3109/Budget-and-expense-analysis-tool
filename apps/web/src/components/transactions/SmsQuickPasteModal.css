@@ -277,3 +277,16 @@
   font-weight: 500;
   color: var(--muted);
 }
+
+/* Kept above the iOS keyboard like .modal-backdrop (lib/visualViewport.ts). */
+@media (max-width: 760px) {
+  .sms-modal-backdrop {
+    top: var(--visual-viewport-top, 0px);
+    bottom: auto;
+    height: var(--visual-viewport-height, 100dvh);
+  }
+
+  .sms-modal-body {
+    max-height: max(120px, calc(var(--visual-viewport-height, 100dvh) * 0.85 - 140px));
+  }
+}

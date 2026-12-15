@@ -31,6 +31,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import "../../styles/private-primitives.css";
 import "./AppShell.css";
 import "../transactions/TransactionForm.css";
+import { setAnalyticsPlan } from "../../analytics/PostHogAnalytics";
 import { useAuth } from "../../auth/AuthProvider";
 import { useBillingSummary } from "../../hooks/useBillingSummary";
 import { avatarPathFromMetadata } from "../../lib/avatar";
@@ -184,6 +185,10 @@ export function AppShell({ children }: AppShellProps) {
   const drawerKeyDownRef = useRef<((event: ReactKeyboardEvent<HTMLElement>) => void) | null>(null);
   const drawerWasOpenRef = useRef(false);
   const billing = useBillingSummary(userWorkspace(user!));
+  const plan = billing.data?.plan ?? null;
+  useEffect(() => {
+    setAnalyticsPlan(plan);
+  }, [plan]);
   const { family, workspaces, familiesAvailable, switchTo } = useActiveWorkspace();
   const showFamilyNav = familiesAvailable || workspaces.some(({ kind }) => kind === "family");
   const baseNavItems = showFamilyNav ? [...navItems, familyNavItem] : navItems;

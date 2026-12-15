@@ -286,6 +286,17 @@ export function setupPricingToggles() {
   }
 }
 
+/**
+ * Pages render at build time, so promo markup outlives its offer until the next deploy. Each
+ * `data-promo-ends-at` element hides itself once that instant has passed.
+ */
+export function setupPromoExpiry(now: number = Date.now()) {
+  for (const element of document.querySelectorAll<HTMLElement>("[data-promo-ends-at]")) {
+    const endsAt = Date.parse(element.dataset.promoEndsAt ?? "");
+    if (Number.isFinite(endsAt) && now >= endsAt) element.hidden = true;
+  }
+}
+
 /** A shared `#answer` link opens that disclosure instead of landing on a closed row. */
 export function setupDisclosureAnchors() {
   function openTarget() {
@@ -381,6 +392,7 @@ export function startSite() {
   setupDrawer();
   setupFilters();
   setupPricingToggles();
+  setupPromoExpiry();
   setupDisclosureAnchors();
   setupStickyCta();
   if (document.body.dataset.analytics !== "off") {

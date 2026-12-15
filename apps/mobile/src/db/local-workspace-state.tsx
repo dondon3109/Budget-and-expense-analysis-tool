@@ -664,6 +664,7 @@ export function useCalendarMonth(month: string): {
   return { month: data, loading, error, retry };
 }
 
+/** Without a month, reads every transaction (the "All" view), newest first. */
 export function useLocalTransactions(
   search = "",
   kind: TransactionKindFilter = "all",
@@ -679,6 +680,7 @@ export function useLocalTransactions(
         search,
         kind,
         month,
+        limit: month ? undefined : null,
       }),
     [search, kind, month],
   );

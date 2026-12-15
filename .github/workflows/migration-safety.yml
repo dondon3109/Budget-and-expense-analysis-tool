@@ -1,8 +1,8 @@
 name: Migration safety
 
 # Fails a pull request that adds a migration containing DROP or RENAME, unless it carries the
-# destructive-migration label. Labeling reruns only this workflow, not the whole CI. The check
-# name, migration-safety, is the one the main CI gate ruleset requires.
+# destructive-migration label. Labeling reruns only this workflow, not the whole CI. The main CI
+# gate ruleset does not require the migration-safety check, so check it before merging.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]

@@ -32,6 +32,8 @@
  * docs/mobile/security-and-privacy.md.
  */
 
+import type PostHog from "posthog-react-native";
+import type { PostHogCustomAppProperties } from "posthog-react-native";
 import { LogBox } from "react-native";
 
 export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
@@ -485,6 +487,42 @@ export const telemetryConfig = parseTelemetryConfig(
   environmentValue(process.env.EXPO_PUBLIC_TELEMETRY_DISABLED),
 );
 
+/** What `onFeatureFlags` hands the transport, as posthog-react-native passes it. */
+export interface LoadedFlags {
+  variants: Record<string, string | boolean>;
+  errorsLoading: boolean;
+}
+
+/**
+ * The kill switch's answer from one flag load, or undefined when the load says
+ * nothing about it. A disabled flag is left out of `variants`, so absence after
+ * a good load means off; after a failed load it only means the flags never
+ * arrived, so the gate keeps waiting (still sending nothing) for the next load.
+ */
+export function killSwitchAnswer(loaded: LoadedFlags): boolean | undefined {
+  if (REMOTE_KILL_SWITCH_FLAG in loaded.variants) {
+    return loaded.variants[REMOTE_KILL_SWITCH_FLAG] === true;
+  }
+  return loaded.errorsLoading ? undefined : false;
+}
+
+/**
+ * The SDK's default app properties trimmed to the release and OS, so events
+ * and crashes can be split by build. Device make and model, locale, time zone,
+ * and the emulator flag are left off events. The SDK still adds screen size to
+ * every event and sends the time zone with its flag request.
+ */
+export function releaseAppProperties(
+  defaults: PostHogCustomAppProperties,
+): PostHogCustomAppProperties {
+  return {
+    $app_version: defaults.$app_version ?? null,
+    $app_build: defaults.$app_build ?? null,
+    $os_name: defaults.$os_name ?? null,
+    $os_version: defaults.$os_version ?? null,
+  };
+}
+
 async function createPostHogTransport(config: TelemetryConfig): Promise<TelemetryTransport> {
   // Lazy import keeps the library off the critical path: disabled builds
   // never execute it, and a failing load is caught by the service's init.
@@ -499,11 +537,17 @@ async function createPostHogTransport(config: TelemetryConfig): Promise<Telemetr
     // raises as a red error notice. A dropped flush is a network blip, not an app error.
     LogBox.ignoreLogs(["Error while flushing PostHog"]);
   }
-  const client = new posthog.default(config.apiKey, createPostHogOptions(config.host));
+  return postHogClientTransport(
+    new posthog.default(config.apiKey, createPostHogOptions(config.host)),
+  );
+}
 
+/** Wires a PostHog client to the telemetry service, kill switch included. */
+export function postHogClientTransport(client: PostHog): TelemetryTransport {
   let gateListener: ((allowed: boolean) => void) | undefined;
-  client.onFeatureFlags((flags) => {
-    gateListener?.(flags[REMOTE_KILL_SWITCH_FLAG] === true);
+  client.onFeatureFlags((loaded) => {
+    const allowed = killSwitchAnswer(loaded);
+    if (allowed !== undefined) gateListener?.(allowed);
   });
 
   return {
@@ -526,9 +570,14 @@ async function createPostHogTransport(config: TelemetryConfig): Promise<Telemetr
     flush: () => client.flush(),
     onRemoteGateChange: (listener) => {
       gateListener = listener;
-      // Resolve immediately from cached state when available. Undefined is
-      // deliberately closed until the current flag request completes.
-      listener(client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, { sendEvent: false }) === true);
+      // Answer at once only when flags are already loaded. Before they are,
+      // the value is undefined, which is "not answered yet", not "off": an
+      // answer of off here would drop the launch event and every report
+      // queued behind it before the flag request came back.
+      const cached = client.getFeatureFlag(REMOTE_KILL_SWITCH_FLAG, {
+        sendFeatureFlagEvent: false,
+      });
+      if (cached !== undefined) listener(cached === true);
     },
   };
 }
@@ -543,7 +592,7 @@ export function createPostHogOptions(host: string) {
     persistence: "memory" as const,
     personProfiles: "identified_only" as const,
     setDefaultPersonProperties: false,
-    customAppProperties: () => ({}),
+    customAppProperties: releaseAppProperties,
     disableSurveys: true,
     // Only the manual crash reports and product events: no lifecycle
     // analytics, no session replay, no console capture, and NO SDK

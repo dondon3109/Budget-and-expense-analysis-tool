@@ -44,6 +44,6 @@
 /apps/web/src/lib/supabase.ts @dondon3109
 /apps/mobile/src/auth/ @dondon3109
 
-# Agent instructions. The bugfix automation may not change them, and PR Review loads them.
+# Agent instructions. The bugfix automation may not change them.
 AGENTS.md @dondon3109
 CLAUDE.md @dondon3109

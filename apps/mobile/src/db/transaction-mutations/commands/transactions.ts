@@ -191,12 +191,17 @@ export function updateTransaction(
           : existing.kind === "expense"
             ? existing.debtId
             : null;
+      // Only an expense carries a debt link. The strict schema rejects the key on income even
+      // when its value is undefined, so the key is dropped rather than set to undefined.
+      const { debtId: _existingDebtId, ...existingFields } = existing as typeof existing & {
+        debtId?: unknown;
+      };
+      const { debtId: _updateDebtId, ...updateFields } = update;
       const merged = asNonTransfer(
         transactionInputSchema.parse({
-          ...existing,
-          ...update,
-          // Only an expense carries a debt link; the strict schema rejects the key on income.
-          debtId: kind === "expense" ? debtId : undefined,
+          ...existingFields,
+          ...updateFields,
+          ...(kind === "expense" ? { debtId } : {}),
           amountMinor: Math.abs(update.amountMinor ?? existing.amountMinor),
           notes: update.notes !== undefined ? update.notes : existing.notes,
         }),

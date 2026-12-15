@@ -11,27 +11,27 @@ export interface ProductRelease {
 
 export const currentRelease: ProductRelease = {
   version: __APP_VERSION__,
-  releasedOn: "November 21, 2026",
+  releasedOn: "November 30, 2026",
   changes: [
     {
-      title: "A quicker first setup",
+      title: "Income edits save again",
       description:
-        "Setup now runs currency, starting cash, your goal, your money habits, then Make it yours, on web and mobile. Zoption suggests a currency from your device, and leaving the cash blank counts as zero. On Android, tapping Not now leaves a Resume setup card on Home.",
+        'In Android 0.2.70, editing an income entry saves instead of stopping with an "Unrecognized key: debtId" error.',
     },
     {
-      title: "Create an account in the Android app",
+      title: "50/30/20 on web and mobile",
       description:
-        "Sign up with your email and a password right from the Android sign-in screen. Guest mode now says up front that entries saved on the phone stay there and do not move into an account.",
+        "Open the 50/30/20 calculator from Budgets on the web or the phone. Pick an account to split its balance or type your take-home pay, adjust the percentages, and apply the split to the expense categories you already have.",
     },
     {
-      title: "Steadier receipt scanning",
+      title: "Faster sign-in and sync",
       description:
-        "On Android you can correct a misread receipt total, HEIC and very large photos are converted before upload, and a slow upload stops with a message instead of spinning. On the web, amounts show exact centavos in your workspace currency.",
+        'Signing in on a new phone or opening a large workspace downloads one snapshot instead of replaying every change. A fresh install stays on the loading screen until your records arrive, and screens no longer get stuck on "Local data unavailable".',
     },
     {
-      title: "Android 0.2.69 installs on more devices",
+      title: "Update prompts and pet voices",
       description:
-        "Wi-Fi, camera, and microphone are no longer required, so Google Play offers Zoption on phones and tablets without them. The notification permission now waits until setup is done.",
+        "Android tells you when Google Play has a newer Zoption. Every pet species and growth stage now has its own happy and sad call.",
     },
   ],
 };
@@ -46,6 +46,32 @@ export const currentRelease: ProductRelease = {
  */
 export const releaseHistory: readonly ProductRelease[] = [
   currentRelease,
+  {
+    version: "4.10.0",
+    releasedOn: "November 21, 2026",
+    changes: [
+      {
+        title: "A quicker first setup",
+        description:
+          "Setup now runs currency, starting cash, your goal, your money habits, then Make it yours, on web and mobile. Zoption suggests a currency from your device, and leaving the cash blank counts as zero. On Android, tapping Not now leaves a Resume setup card on Home.",
+      },
+      {
+        title: "Create an account in the Android app",
+        description:
+          "Sign up with your email and a password right from the Android sign-in screen. Guest mode now says up front that entries saved on the phone stay there and do not move into an account.",
+      },
+      {
+        title: "Steadier receipt scanning",
+        description:
+          "On Android you can correct a misread receipt total, HEIC and very large photos are converted before upload, and a slow upload stops with a message instead of spinning. On the web, amounts show exact centavos in your workspace currency.",
+      },
+      {
+        title: "Android 0.2.69 installs on more devices",
+        description:
+          "Wi-Fi, camera, and microphone are no longer required, so Google Play offers Zoption on phones and tablets without them. The notification permission now waits until setup is done.",
+      },
+    ],
+  },
   {
     version: "4.9.0",
     releasedOn: "November 21, 2026",

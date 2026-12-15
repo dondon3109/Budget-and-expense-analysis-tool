@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 
-import { PLAN_PRICES_MINOR } from "@zoption/shared";
+import {
+  BUDGET_WEEKLY_PROMO,
+  planPriceMinor,
+  planRegularPriceMinor,
+  PLAN_INTERVALS,
+} from "@zoption/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createD1TestDatabase } from "./helpers/d1-test-harness";
@@ -84,7 +89,10 @@ describe("weekly growth KPIs report", () => {
     expect(thisWeek).toMatchObject({ site_visitors: null, signups: 2, activated: 1, churned: 1 });
     expect(thisWeek).toMatchObject({ paying_customers: 2, new_paid: 0 });
     expect(thisWeek?.mrr_php).toBe(
-      Math.trunc((PLAN_PRICES_MINOR.budget.month * 12 + PLAN_PRICES_MINOR.pro.year) / 1200),
+      Math.trunc(
+        (planRegularPriceMinor("budget", "month") * 12 + planRegularPriceMinor("pro", "year")) /
+          1200,
+      ),
     );
     expect(lastWeek).toMatchObject({ signups: 0, paying_customers: 3, new_paid: 2, churned: 0 });
   });
@@ -92,15 +100,38 @@ describe("weekly growth KPIs report", () => {
   it("prices every plan and interval as in PLAN_PRICES_MINOR", () => {
     const database = open();
     database.exec(`INSERT INTO tenants (id, kind, name) VALUES ('t', 'user', 'T');`);
+    const [created] = database.prepare(`SELECT ${at(-1)} AS at`).all() as { at: string }[];
+    // A weekly Budget subscription keeps the price it was bought at, promo or regular.
+    const createdAt = new Date(`${created?.at.replace(" ", "T")}Z`);
+    const perYear = { week: 52, month: 12, year: 1 } as const;
     let expectedAnnualMinor = 0;
-    for (const [plan, prices] of Object.entries(PLAN_PRICES_MINOR)) {
-      database.exec(subscription(`${plan}-m`, "t", plan, "month", "active", -1, -1));
-      database.exec(subscription(`${plan}-y`, "t", plan, "year", "active", -1, -1));
-      expectedAnnualMinor += prices.month * 12 + prices.year;
+    for (const [plan, intervals] of Object.entries(PLAN_INTERVALS)) {
+      for (const interval of intervals) {
+        database.exec(subscription(`${plan}-${interval}`, "t", plan, interval, "active", -1, -1));
+        expectedAnnualMinor +=
+          planPriceMinor(plan as keyof typeof PLAN_INTERVALS, interval, createdAt) *
+          perYear[interval];
+      }
     }
 
     const rows = database.prepare(report).all() as unknown as WeekRow[];
 
     expect(rows.at(-1)?.mrr_php).toBe(Math.trunc(expectedAnnualMinor / 1200));
+  });
+
+  it("prices a weekly Budget subscription bought during the launch promo at the promo rate", () => {
+    const database = open();
+    database.exec(`
+      INSERT INTO tenants (id, kind, name) VALUES ('t', 'user', 'T');
+      INSERT INTO billing_subscriptions
+        (provider, provider_subscription_id, tenant_id, provider_plan_id, provider_status, status,
+         interval, plan, last_provider_occurred_at, created_at, updated_at)
+        VALUES ('dodo', 'promo', 't', 'p', 'active', 'active', 'week', 'budget',
+         '2026-12-03 04:00:00', '2026-12-03 04:00:00', '2026-12-03 04:00:00');
+    `);
+
+    const rows = database.prepare(report).all() as unknown as WeekRow[];
+
+    expect(rows.at(-1)?.mrr_php).toBe(Math.trunc((BUDGET_WEEKLY_PROMO.priceMinor * 52) / 1200));
   });
 });

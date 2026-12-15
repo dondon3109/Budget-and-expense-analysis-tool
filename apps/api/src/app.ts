@@ -14,6 +14,7 @@ import { requireOnboarding } from "./http/onboarding-gate";
 import {
   createAppRateLimit,
   createBillingWebhookRateLimit,
+  createPublicMonthlyReportRateLimit,
   createPublicShareRateLimit,
   createSupportRateLimit,
 } from "./http/rate-limit-policy";
@@ -49,6 +50,10 @@ import { createIdentityRoutes, createPlatformAdminRoutes } from "./routes/platfo
 import { createProviderCredentialRoutes } from "./routes/provider-credentials";
 import { createReceiptRoutes } from "./routes/receipts";
 import { createPushRoutes } from "./routes/push";
+import {
+  createMonthlyReportRoutes,
+  createPublicMonthlyReportRoutes,
+} from "./routes/monthly-report";
 import { createWorkspaceRoutes } from "./routes/workspaces";
 import { createFamilyAlertRoutes } from "./routes/family-alerts";
 import { createFamilyBillingRoutes } from "./routes/family-billing";
@@ -85,6 +90,14 @@ export function createApp(options: AppOptions = {}) {
 
   app.use("/api/public/shares/*", createPublicShareRateLimit(dependencies.rateLimiter));
   app.route("/api/public/shares", createPublicShareLinkRoutes(dependencies.shareLinks));
+  app.use(
+    "/api/public/monthly-report/*",
+    createPublicMonthlyReportRateLimit(dependencies.rateLimiter),
+  );
+  app.route(
+    "/api/public/monthly-report",
+    createPublicMonthlyReportRoutes(dependencies.monthlyReports),
+  );
 
   app.use("/api/app/*", async (context, next) => {
     if (context.req.header("Upgrade")?.toLowerCase() === "websocket") {
@@ -255,6 +268,7 @@ export function createApp(options: AppOptions = {}) {
   app.route("/api/app/receipts", createReceiptRoutes(dependencies.receiptService));
   app.route("/api/app/shares", createShareLinkRoutes(dependencies.shareLinks));
   app.route("/api/app/push", createPushRoutes(dependencies.push));
+  app.route("/api/app/monthly-report", createMonthlyReportRoutes(dependencies.monthlyReports));
   app.route("/api/app/workspaces", createWorkspaceRoutes(dependencies.memberships));
   app.route(
     "/api/app/families/balance-shares",

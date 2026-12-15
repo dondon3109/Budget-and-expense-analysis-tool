@@ -10,7 +10,7 @@ import {
   type SubscriptionRenewalNotification,
   type SubscriptionRepository,
 } from "../db/subscriptions";
-import { escapeHtml, recipientAddress } from "../account-email";
+import { accountRecipient, escapeHtml } from "../account-email";
 import { enqueueJob } from "../jobs";
 import { createResendSender, ResendError } from "../resend";
 import type { Bindings, EmailSender } from "../types";
@@ -143,7 +143,7 @@ export function createSubscriptionRenewalService(
     notification: SubscriptionRenewalNotification,
   ): Promise<boolean> {
     try {
-      const recipient = await recipientAddress(env, notification.tenantId, injected.fetcher);
+      const recipient = await accountRecipient(env, notification.tenantId, injected.fetcher);
       if (!recipient) {
         await repository.finishRenewalNotification(
           env,
@@ -153,8 +153,12 @@ export function createSubscriptionRenewalService(
         );
         return false;
       }
+      if (recipient.kind === "test_account") {
+        await repository.finishRenewalNotification(env, notification.id, "skipped", "test_account");
+        return false;
+      }
       await configuredSender(env, injected.sender).send(
-        notificationMessage(env, notification, recipient),
+        notificationMessage(env, notification, recipient.email),
       );
       await repository.finishRenewalNotification(env, notification.id, "sent", null);
       return true;

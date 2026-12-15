@@ -44,6 +44,7 @@ import { createFamilyAlerts, type FamilyAlerts } from "./family-alerts";
 import { createFamilyNotifier, type FamilyNotifier } from "./family-notifier";
 import { createFamilyService, type FamilyService } from "./families";
 import { pushRepository, type PushRepository } from "./db/push";
+import { monthlyReportRepository, type MonthlyReportRepository } from "./db/monthly-reports";
 import { createShareLinkRepository, type ShareLinkRepository } from "./db/share-links";
 import { loadCashflowTrend, loadDashboard, loadTransferFeeInsight } from "./db/dashboard";
 import { debtRepository, type DebtRepository } from "./db/debts";
@@ -131,6 +132,7 @@ export interface AppOptions {
   customerReviews?: CustomerReviewRepository;
   shareLinks?: ShareLinkRepository;
   push?: PushRepository;
+  monthlyReports?: MonthlyReportRepository;
   memberships?: MembershipRepository;
   families?: FamilyService;
   familyShares?: FamilyShareRepository;
@@ -270,6 +272,7 @@ export function createDependencies(overrides: AppOptions = {}) {
   const customerReviews = overrides.customerReviews ?? customerReviewRepository;
   const shareLinks = overrides.shareLinks ?? createShareLinkRepository(accountStore);
   const push = overrides.push ?? pushRepository;
+  const monthlyReports = overrides.monthlyReports ?? monthlyReportRepository;
   const memberships = overrides.memberships ?? membershipRepository;
   const families = overrides.families ?? createFamilyService();
   const familyShares = overrides.familyShares ?? familyShareRepository;
@@ -330,6 +333,7 @@ export function createDependencies(overrides: AppOptions = {}) {
     customerReviews,
     shareLinks,
     push,
+    monthlyReports,
     memberships,
     families,
     familyShares,

@@ -426,6 +426,8 @@ export function createAllowedBillingRepository(): BillingRepository {
     getProviderSubscription: vi.fn(async () => null),
     getPendingCheckout: vi.fn(async () => null),
     listDuePendingCheckouts: vi.fn(async () => []),
+    listRevokedUncancelledSubscriptions: vi.fn(async () => []),
+    recordProviderCancelCheck: vi.fn(async () => undefined),
     recordCheckoutReconciliation: vi.fn(async () => undefined),
     supersedePendingCheckout: vi.fn(async () => undefined),
     bindCheckoutProviderSubscription: vi.fn(async () => undefined),

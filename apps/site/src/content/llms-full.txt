@@ -22,6 +22,7 @@
   - Starter accounts (Cash, GCash, Maya, Bank), unlimited custom accounts, and 4 custom budget categories.
   - Web app today, plus native Android app (coming to Google Play).
 - **Zoption Budget (₱149 / month or ₱1,490 / year, 2 months free)**:
+  - Also billed weekly at ₱35 / week. Launch promo: anyone who subscribes weekly from Dec 3, 2026 to Dec 3, 2027 (Manila time) pays ₱27 / week and keeps that price while the subscription stays active. Zoption Pro and the family plans are monthly or yearly only.
   - 1,000 AI actions per month in the same shared pool, plus live streaming voice chat (paid plans only: a live platform-funded socket has no per-request boundary to meter).
   - 5 committed statement imports per month.
   - 10 custom categories.

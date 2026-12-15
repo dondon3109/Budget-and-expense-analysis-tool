@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createVoiceStreamRoutes, websocketUpgradeUrl } from "../src/routes/voice-stream";
+import {
+  STREAM_MAX_FRAME_BYTES,
+  STREAM_MAX_SESSION_BYTES,
+  STREAM_MAX_TRANSCRIPT_CHARS,
+  createVoiceStreamRoutes,
+  websocketUpgradeUrl,
+} from "../src/routes/voice-stream";
 import { HttpError } from "../src/errors";
 import { providerRegistry } from "../src/provider-registry";
 import type { ProviderConfig } from "@zoption/shared";
@@ -19,9 +25,12 @@ function makeApp(sttCfg: ProviderConfig, envOverrides: Partial<Bindings> = {}) {
     user: { id: "user-1" },
     tenant: { tenantId: "tenant-1", defaultAccountId: "acc-1", onboardingComplete: true },
     env: {
-      // The Pro gate reads one entitlement row; the transport tests below are about the socket.
+      // The Pro gate reads one entitlement row and the AI pool draws one unit; the transport
+      // tests below are about the socket. Metering is covered in voice-ticket.test.ts.
       DB: {
-        prepare: () => ({ bind: () => ({ first: async () => ({ source: "paypal" }) }) }),
+        prepare: () => ({
+          bind: () => ({ first: async () => ({ source: "paypal" }), run: async () => ({}) }),
+        }),
       } as unknown as D1Database,
       ...envOverrides,
     },
@@ -635,6 +644,140 @@ describe("GET /api/app/assistant/voice/stream", () => {
       vi.useRealTimers();
       globalThis.fetch = originalFetch;
       delete (globalThis as any).WebSocketPair;
+    }
+  });
+});
+
+describe("voice stream session limits", () => {
+  const liveConfig: ProviderConfig = {
+    id: "cfg-limits",
+    service: "stt",
+    provider: "google",
+    model: "gemini-3.5-transcribe-live",
+    displayName: "Gemini Live",
+    credentialId: "cred-google-key",
+    enabled: true,
+    isActive: true,
+    priority: 1,
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
+    updatedBy: null,
+  };
+
+  /** Opens a live session against stubbed sockets and hands back both sides' handlers. */
+  async function openSession() {
+    const app = makeApp(liveConfig);
+    vi.spyOn(providerRegistry, "getDecryptedSecret").mockResolvedValue({
+      secret: "AIzaSyFakeGoogleApiKey1234567890",
+      last4: "7890",
+      source: "db",
+    });
+    const upstreamHandlers = new Map<string, (event: unknown) => void>();
+    const serverHandlers = new Map<string, (event: unknown) => void>();
+    const upstreamWs = {
+      readyState: 1,
+      binaryType: "blob",
+      send: vi.fn(),
+      addEventListener: vi.fn((event: string, listener: (event: unknown) => void) =>
+        upstreamHandlers.set(event, listener),
+      ),
+      close: vi.fn(),
+      accept: vi.fn(),
+    };
+    const serverWs: any = {
+      binaryType: "blob",
+      accept: vi.fn(),
+      addEventListener: vi.fn((event: string, listener: (event: unknown) => void) =>
+        serverHandlers.set(event, listener),
+      ),
+      close: vi.fn(),
+      send: vi.fn(),
+      readyState: 1,
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn<typeof fetch>(
+      async () => ({ status: 101, webSocket: upstreamWs }) as unknown as Response,
+    );
+    (globalThis as any).WebSocketPair = class {
+      0 = { accept: vi.fn(), addEventListener: vi.fn(), close: vi.fn() };
+      1 = serverWs;
+    };
+    const restore = () => {
+      globalThis.fetch = originalFetch;
+      delete (globalThis as any).WebSocketPair;
+    };
+    try {
+      const res = await app.request("/stream", {
+        method: "GET",
+        headers: { Upgrade: "websocket", Connection: "Upgrade" },
+      });
+      expect(res.status).toBe(101);
+      await vi.waitFor(() => expect(upstreamWs.send).toHaveBeenCalled());
+    } catch (error) {
+      restore();
+      throw error;
+    }
+    return { upstreamWs, serverWs, upstreamHandlers, serverHandlers, restore };
+  }
+
+  it("closes cleanly once a session sends more bytes than a real recording", async () => {
+    const session = await openSession();
+    try {
+      const frame = new Uint8Array(STREAM_MAX_FRAME_BYTES).buffer;
+      const framesToCap = Math.floor(STREAM_MAX_SESSION_BYTES / STREAM_MAX_FRAME_BYTES);
+      for (let index = 0; index < framesToCap; index++) {
+        session.serverHandlers.get("message")!({ data: frame });
+      }
+      expect(session.serverWs.close).not.toHaveBeenCalled();
+      const forwarded = session.upstreamWs.send.mock.calls.length;
+
+      session.serverHandlers.get("message")!({ data: frame });
+      expect(session.serverWs.close).toHaveBeenCalledWith(1000, "max_bytes");
+      // Nothing past the cap reaches Gemini, and later frames are dropped too.
+      session.serverHandlers.get("message")!({ data: JSON.stringify({ type: "stop" }) });
+      expect(session.upstreamWs.send.mock.calls.length).toBe(forwarded);
+      expect(session.serverWs.close).toHaveBeenCalledTimes(1);
+    } finally {
+      session.restore();
+    }
+  });
+
+  it("closes on a single oversized frame without forwarding it", async () => {
+    const session = await openSession();
+    try {
+      const forwarded = session.upstreamWs.send.mock.calls.length;
+      const pcm = "A".repeat(STREAM_MAX_FRAME_BYTES);
+      session.serverHandlers.get("message")!({
+        data: JSON.stringify({ type: "audio", pcm }),
+      });
+      expect(session.serverWs.close).toHaveBeenCalledWith(1009, "frame_too_large");
+      expect(session.upstreamWs.send.mock.calls.length).toBe(forwarded);
+    } finally {
+      session.restore();
+    }
+  });
+
+  it("closes cleanly once the finalized transcript reaches its cap", async () => {
+    const session = await openSession();
+    try {
+      const text = "x".repeat(STREAM_MAX_TRANSCRIPT_CHARS / 2);
+      for (let index = 0; index < 2; index++) {
+        session.upstreamHandlers.get("message")!({
+          data: JSON.stringify({ serverContent: { inputTranscription: { text } } }),
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      expect(session.serverWs.close).not.toHaveBeenCalled();
+      const sent = session.serverWs.send.mock.calls.length;
+
+      session.upstreamHandlers.get("message")!({
+        data: JSON.stringify({ serverContent: { inputTranscription: { text: "more" } } }),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(session.serverWs.close).toHaveBeenCalledWith(1000, "max_transcript");
+      expect(session.serverWs.send.mock.calls.length).toBe(sent);
+    } finally {
+      session.restore();
     }
   });
 });

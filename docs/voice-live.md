@@ -46,7 +46,7 @@ Batch fallback: `POST /transcriptions` → `google-stt.ts` REST `generateContent
 
 - `ASSISTANT_VOICE_ENABLED` — `true` to expose voice UI. Frontend `__ASSISTANT_VOICE_ENABLED__` (vite `define`) gates `AssistantVoiceControl`. Tests set `false`.
 - `ASSISTANT_VOICE_REVIEW_REQUIRED` — `true` (default) forces `submissionMode="review"`; `Send automatically` was removed. No `STT` impact.
-- `ASSISTANT_VOICE_STREAM_TIMEOUT_MS` — ceiling for one live socket, default `900000` (15 minutes). At the ceiling the Worker closes with code `1000`, so the session ends cleanly instead of showing a failure. Clients do not auto-reconnect; starting a new session mints a fresh single-use ticket.
+- `ASSISTANT_VOICE_STREAM_TIMEOUT_MS` — ceiling for one live socket, default `300000` (5 minutes). Raising it above 5 minutes also raises the concurrency bound in section 9, whose rate limit window is 5 minutes. At the ceiling the Worker closes with code `1000`, so the session ends cleanly instead of showing a failure. Clients do not auto-reconnect; starting a new session mints a fresh single-use ticket.
 - `GOOGLE_STT_API_KEY` / `GOOGLE_CLOUD_PROJECT` — legacy env fallbacks (migrate to DB credential).
 
 ## 5. Testing
@@ -82,6 +82,23 @@ Every recording also captures `MediaRecorder` (web) or `AudioRecorder` file (mob
 ## 9. Security
 
 - `createAuthMiddleware` (`auth.ts`) accepts the Supabase JWT only from the `Authorization` header. The stream uses a single-use 60-second ticket from `POST /api/app/assistant/voice/ticket` instead: redemption deletes the row, and an unknown, expired or replayed ticket returns `401 invalid_voice_ticket`.
+- A client that can set headers (scripts, tests) may open `GET /stream` with the `Authorization: Bearer` token instead of a ticket. The limits below are keyed by path and tenant, so both ways are rate limited and metered the same.
 - Both the ticket route and `GET /stream` run `AssistantVoiceService.requireConsent` before any `providerRegistry` lookup, so an unconsented tenant gets `409 assistant_consent_required` or `409 assistant_voice_consent_required` and never reaches a provider. Google API key never touches the browser and reaches Google in the `x-goog-api-key` header, never the query string.
+
+### Limits and metering
+
+The stream reaches a platform-funded Gemini Live session, and every new workspace's 7-day Pro trial passes the Pro gate, so a session is bounded on every axis below. Values live in `apps/api/src/http/rate-limit-policy.ts` and `apps/api/src/routes/voice-stream.ts`.
+
+| Limit                          | Value                                                       | On breach                                      |
+| ------------------------------ | ----------------------------------------------------------- | ---------------------------------------------- |
+| `POST /ticket` per tenant      | 6 a minute (`tenant-assistant-voice-ticket-minute`)         | `429 rate_limit_exceeded`                      |
+| `GET /stream` opens per tenant | 6 a minute and 10 per fixed 5-minute window                 | `429 rate_limit_exceeded` before the upgrade   |
+| Monthly AI pool                | 1 `ai_usage` action per opened stream (`docs/assistant.md`) | `409 monthly_limit_reached` before the upgrade |
+| Session duration               | 5 minutes (`ASSISTANT_VOICE_STREAM_TIMEOUT_MS`)             | close `1000 max_duration`                      |
+| Bytes sent by the client       | 16 MiB per session (`STREAM_MAX_SESSION_BYTES`)             | close `1000 max_bytes`                         |
+| One client frame               | 256 KiB (`STREAM_MAX_FRAME_BYTES`)                          | close `1009 frame_too_large`                   |
+| Finalized transcript           | 20,000 characters (`STREAM_MAX_TRANSCRIPT_CHARS`)           | close `1000 max_transcript`                    |
+
+The unit is drawn after the provider and upgrade checks and before the Gemini connection, so a misconfigured provider spends nothing. There is no live-socket counter: the existing limiter only counts fixed windows and cannot release a slot when a socket closes. Because a socket lives at most 5 minutes and every open inside that span falls in one of two 5-minute windows, one tenant can hold at most 20 sockets at once. Five minutes of mobile base64 audio is about 13 MB, so a real session reaches the duration ceiling before the byte cap.
 
 See also: `docs/assistant.md` (assistant consent), `apps/api/src/assistant/google-stt.ts` (REST path).

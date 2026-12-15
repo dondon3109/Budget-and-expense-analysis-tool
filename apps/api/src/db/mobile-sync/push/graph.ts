@@ -5,7 +5,7 @@ import {
   interestUpdateSchema,
   mobileSyncPushResultSchema,
   normalizeSignedAmount,
-  transactionInputSchema,
+  mobileSyncTransactionPayloadSchemas,
   type AccountInput,
   type CategoryInput,
   type MobileSyncPushOperation,
@@ -343,7 +343,9 @@ function createGraphMutation(
   if (operation.entityType === "transfer") {
     throw new Error("A transfer reached the dependency-graph mutation builder.");
   }
-  const transaction = transactionInputSchema.parse(operation.payload);
+  const transaction = mobileSyncTransactionPayloadSchemas.transactionInputSchema.parse(
+    operation.payload,
+  );
   if (transaction.kind === "transfer") {
     throw new Error("A transfer reached the non-transfer dependency graph.");
   }

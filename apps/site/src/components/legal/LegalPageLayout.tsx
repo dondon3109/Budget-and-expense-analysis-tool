@@ -9,12 +9,15 @@ export function LegalPageLayout({
   title,
   summary,
   lastUpdated,
+  author,
   children,
 }: {
   title: string;
   summary: string;
   /** Required: a shared default silently dates every new page, then goes stale. */
   lastUpdated: string;
+  /** Optional byline shown beside the date, e.g. "Zoption Personal Finance Team". */
+  author?: string;
   children: ReactNode;
 }) {
   return (
@@ -26,7 +29,10 @@ export function LegalPageLayout({
             <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: title }]} />
             <h1>{title}</h1>
             <p className="legal-summary">{summary}</p>
-            <p className="legal-updated">Last updated: {lastUpdated}</p>
+            <p className="legal-updated">
+              Last updated: {lastUpdated}
+              {author ? ` · By ${author}` : null}
+            </p>
           </header>
           {children}
         </article>

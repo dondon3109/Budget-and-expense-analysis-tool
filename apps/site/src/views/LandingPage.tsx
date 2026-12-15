@@ -8,6 +8,8 @@ import { BrandMark } from "../components/brand/BrandMark";
 import { CustomerReviews } from "../components/landing/CustomerReviews";
 import { LegalFooter } from "../components/legal/LegalFooter";
 import { PublicHeader, type PublicHeaderLink } from "../components/navigation/PublicHeader";
+import { WeeklyPromoStrip } from "../components/promo/WeeklyPromo";
+import { regularPrice, weeklyPromo } from "../components/promo/promoOffer";
 import { appUrl, NEW_TAB } from "../lib/appUrl";
 
 /**
@@ -53,6 +55,7 @@ export function LandingPage({
   budgetPlanner,
   reviews,
 }: LandingPageProps) {
+  const promo = weeklyPromo();
   return (
     <div className="landing-page">
       <PublicHeader links={LANDING_HEADER_LINKS} />
@@ -151,6 +154,8 @@ export function LandingPage({
             </p>
           </div>
         </section>
+
+        {promo && <WeeklyPromoStrip promo={promo} />}
 
         {/* ============================================================
            Marketing Trust & Capability Pillars Strip
@@ -601,8 +606,13 @@ export function LandingPage({
                 Yes. The Free plan is ₱0 forever with unlimited manual entries, 500 shared AI
                 actions per month, and 1 committed statement import per month. Every new account
                 also starts with a 7-day Zoption Pro trial with no card required. Paid plans start
-                at ₱149/month for Budget, ₱249/month for Pro, and ₱499/month for Family plans up to
-                6 people.
+                at{" "}
+                {promo
+                  ? `${promo.price}/week (launch promo)`
+                  : `${regularPrice("budget", "week")}/week`}{" "}
+                or {regularPrice("budget", "month")}/month for Budget,{" "}
+                {regularPrice("pro", "month")}/month for Pro, and{" "}
+                {regularPrice("family_budget", "month")}/month for Family plans up to 6 people.
               </p>
             </details>
             <details className="faq-item">

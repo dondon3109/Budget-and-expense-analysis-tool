@@ -7,6 +7,7 @@ export const capabilityLabels: Record<BillingCapability, string> = {
   account_interest: "automatic interest",
   cashflow_analytics: "cashflow analytics",
   transaction_export: "transaction exports",
+  monthly_report: "the monthly spending report email",
 };
 
 export const featureLabels: Record<BillingFeature, string> = {

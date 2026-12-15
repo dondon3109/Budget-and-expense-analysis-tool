@@ -106,10 +106,10 @@ describe("mobile sync full snapshot", () => {
       limit: 2,
     });
     expect(first).toMatchObject({
-      snapshotCursor: "s1.d",
+      snapshotCursor: "s1.e",
       nextOffset: 2,
       hasMore: true,
-      resumeCursor: "v1.d",
+      resumeCursor: "v1.e",
     });
     expect(first.changes.map((change) => change.entityId)).toEqual([
       "account-1",
@@ -126,11 +126,11 @@ describe("mobile sync full snapshot", () => {
       offset: first.nextOffset,
       limit: 2,
     });
-    expect(second).toMatchObject({ nextOffset: 4, hasMore: true, resumeCursor: "v1.d" });
+    expect(second).toMatchObject({ nextOffset: 4, hasMore: true, resumeCursor: "v1.e" });
     // A snapshot groups rows by entity, so every account precedes the first category.
     expect(second.changes.map((change) => change.entityId)).toEqual([
       "category-1",
-      "tenant-1:category:debt-payment",
+      "tenant-1:category:clothing",
     ]);
     expect(JSON.stringify(second)).not.toContain("account-after-snapshot");
   });
@@ -564,7 +564,10 @@ describe("mobile sync pull repository", () => {
       limit: 2,
     });
     expect(seventh).toMatchObject({ hasMore: false });
-    expect(seventh.changes.map((change) => change.entityId)).toEqual(["tenant-1:account:maya"]);
+    expect(seventh.changes.map((change) => change.entityId)).toEqual([
+      "tenant-1:account:maya",
+      "tenant-1:category:clothing",
+    ]);
   });
 
   it("captures web updates and deletion tombstones without device timestamps", async () => {
@@ -577,7 +580,7 @@ describe("mobile sync pull repository", () => {
     const pulled = await repository.pull(env, "tenant-1", {
       protocolVersion: 1,
       cursor: "v1.3",
-      limit: 12,
+      limit: 13,
     });
     expect(pulled.changes).toMatchObject([
       {
@@ -651,6 +654,13 @@ describe("mobile sync pull repository", () => {
         payload: { name: "Maya" },
       },
       {
+        entityType: "category",
+        entityId: "tenant-1:category:clothing",
+        revision: 1,
+        operation: "upsert",
+        payload: { name: "Clothing" },
+      },
+      {
         entityType: "account",
         entityId: "account-1",
         revision: 2,
@@ -665,7 +675,7 @@ describe("mobile sync pull repository", () => {
         payload: null,
       },
     ]);
-    expect(pulled.nextCursor).toBe("v1.f");
+    expect(pulled.nextCursor).toBe("v1.g");
   });
 
   it("delivers a web-created subscription and its linked charge as adjacent group rows", async () => {
@@ -720,6 +730,13 @@ describe("mobile sync pull repository", () => {
         payload: { name: "Maya" },
       },
       {
+        entityType: "category",
+        entityId: "tenant-1:category:clothing",
+        revision: 1,
+        operation: "upsert",
+        payload: { name: "Clothing" },
+      },
+      {
         entityType: "subscription",
         entityId: "web-sub",
         revision: 1,
@@ -734,7 +751,7 @@ describe("mobile sync pull repository", () => {
         payload: { description: "Spotify", amountMinor: -19900 },
       },
     ]);
-    expect(pulled.nextCursor).toBe("v1.f");
+    expect(pulled.nextCursor).toBe("v1.g");
     expect(pulled.hasMore).toBe(false);
 
     const snapshot = await repository.snapshot(env, "tenant-1", {

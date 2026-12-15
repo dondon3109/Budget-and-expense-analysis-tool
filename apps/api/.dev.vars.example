@@ -42,6 +42,8 @@ PROVIDER_CREDENTIAL_ENCRYPTION_KEY=
 # PayPal and Dodo Payments are the subscription providers. Keep the client secret and webhook ID
 # in this ignored file or Worker secrets; plan IDs and environment are non-secret.
 PAYPAL_ENVIRONMENT=sandbox
+PAYPAL_BUDGET_WEEKLY_PLAN_ID=
+PAYPAL_BUDGET_WEEKLY_PROMO_PLAN_ID=
 PAYPAL_BUDGET_MONTHLY_PLAN_ID=
 PAYPAL_BUDGET_ANNUAL_PLAN_ID=
 PAYPAL_PRO_MONTHLY_PLAN_ID=
@@ -57,6 +59,8 @@ PAYPAL_WEBHOOK_ID=
 # Dodo Payments (merchant of record). Product IDs start with pdt_ and environment is
 # test_mode or live_mode; the API key and the whsec_ webhook signing key are secrets.
 DODO_PAYMENTS_ENVIRONMENT=test_mode
+DODO_BUDGET_WEEKLY_PRODUCT_ID=
+DODO_BUDGET_WEEKLY_PROMO_PRODUCT_ID=
 DODO_BUDGET_MONTHLY_PRODUCT_ID=
 DODO_BUDGET_ANNUAL_PRODUCT_ID=
 DODO_PRO_MONTHLY_PRODUCT_ID=

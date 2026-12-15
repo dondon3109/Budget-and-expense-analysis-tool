@@ -3,6 +3,7 @@ import {
   normalizeImportDate,
   normalizeSignedAmount,
   parseAmountToMinor,
+  TRANSACTION_MAX_MINOR,
   type CategoryRecord,
   type Currency,
   type ImportMapping,
@@ -190,6 +191,10 @@ export async function prepareImportRows(
           amountMinor = hasDebit ? -Math.abs(debitMinor!) : Math.abs(creditMinor!);
         }
       }
+    }
+
+    if (amountMinor !== undefined && Math.abs(amountMinor) > TRANSACTION_MAX_MINOR) {
+      errors.push("Amount is too large for one transaction.");
     }
 
     const kind = amountMinor === undefined ? null : parseKind(kindText, amountMinor);
