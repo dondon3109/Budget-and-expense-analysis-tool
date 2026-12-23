@@ -15,8 +15,8 @@
     "@zoption/shared": "workspace:*",
     "@zoption/web-common": "workspace:*",
     "astro": "^7.4.14",
-    "lucide-react": "^1.89.0",
-    "posthog-js": "^1.457.14",
+    "lucide-react": "^1.94.0",
+    "posthog-js": "^1.467.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
