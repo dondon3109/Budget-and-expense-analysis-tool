@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
-    "@remotion/cli": "^4.0.548",
+    "@remotion/cli": "^4.0.551",
     "@remotion/three": "^4.0.548",
     "@remotion/transitions": "^4.0.548",
     "react": "^19.3.1",
@@ -20,7 +20,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@remotion/bundler": "^4.0.543",
+    "@remotion/bundler": "^4.0.551",
     "@remotion/renderer": "^4.0.543",
     "@types/react": "^19.3.3",
     "@types/three": "^0.187.0",
